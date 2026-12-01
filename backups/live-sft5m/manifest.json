@@ -1,0 +1,68 @@
+{
+  "source": "checkpoints/live-sft5m/best",
+  "part_bytes": 33554432,
+  "files": [
+    {
+      "name": "model.npz",
+      "bytes": 32482030,
+      "sha256": "8f9bde1c423e8ee5d52ca198ad583a53af80e7ffcc8e4aac1a3003ce19782cb6",
+      "offset": 0
+    },
+    {
+      "name": "config.json",
+      "bytes": 1954,
+      "sha256": "9c41cd588f73e5db3601c2353c329cecf6c430df29581c9ef5e0f3d416c3d336",
+      "offset": 32482030
+    },
+    {
+      "name": "train_state.json",
+      "bytes": 2181,
+      "sha256": "e91111bfd6b90e7c2f577cf820a9fcf31dc24b61501dfd7f06ccdf511dc913b5",
+      "offset": 32483984
+    },
+    {
+      "name": "tokenizer.json",
+      "bytes": 21249,
+      "sha256": "a75f6d7383c0394da40e4e6e5a478d879bc50ab6be548ee2eebc5c2aee2cb474",
+      "offset": 32486165
+    },
+    {
+      "name": "tokenizer.vocab.txt",
+      "bytes": 23341,
+      "sha256": "1d4eee9a73fec7a16c8caa377ae0cefb929b5d85add02ec4eae73697edce8fed",
+      "offset": 32507414
+    },
+    {
+      "name": "optimizer.npz",
+      "bytes": 64958062,
+      "sha256": "c11cf656c0b748b0b644a258deb9b81efdd404e11def23c7856d17d928aa9f0a",
+      "offset": 32530755
+    },
+    {
+      "name": "optimizer_meta.json",
+      "bytes": 179,
+      "sha256": "143c09bde98ffb334e50fedabd0316e189d831c5c6212b7cdfa78272d26df576",
+      "offset": 97488817
+    }
+  ],
+  "parts": [
+    {
+      "name": "part_0000.bin",
+      "bytes": 33554432,
+      "sha256": "7bdc5498235c8cab80f943183f6e2598b79d862a4f6c8ff19053c5e4fdb3e021"
+    },
+    {
+      "name": "part_0001.bin",
+      "bytes": 33554432,
+      "sha256": "33ae68ad296b736d8b04875020236b132c79bf0fb810e10b7483df7c246c14a7"
+    },
+    {
+      "name": "part_0002.bin",
+      "bytes": 22571640,
+      "sha256": "73be1a162c0a200bffe31f0ac6127aa9e833a82e953dc3d194477de08302429d"
+    }
+  ],
+  "total_bytes": 97488996,
+  "archive_sha256": "6971275aa91734c556870c0c29b65c2805049f7002fd9930694f197285a979e7",
+  "compressed_bytes": 89680504
+}
