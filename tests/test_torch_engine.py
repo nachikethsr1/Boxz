@@ -442,3 +442,50 @@ def test_find_latest_falls_back_to_final_after_a_wiped_session(tmp_path):
     import shutil
     shutil.rmtree(src)
     assert TorchTrainer.find_latest(tmp_path).name == "final"
+
+
+# --------------------------------------------------------------------------
+# The resume hash must cover compatibility, not session bookkeeping.  A Kaggle
+# session that wants "3000 more steps of the same run" changes max_steps and
+# nothing else; refusing that as "config changed" forces the operator to edit a
+# checkpoint, which is far worse than a precise hash.
+# --------------------------------------------------------------------------
+def test_config_hash_ignores_session_budget_changes():
+    import copy
+    from boxz.torch_engine.trainer import _config_hash
+    cfg = TrainConfig.load("configs/boxz-30m.json")
+    other = copy.deepcopy(cfg)
+    other.max_steps += 5000
+    other.max_minutes = 600
+    other.checkpoint_interval = 500
+    other.run_name = "a-later-session"
+    assert _config_hash(cfg) == _config_hash(other)
+
+
+def test_config_hash_detects_architecture_and_data_changes():
+    import copy
+    from boxz.torch_engine.trainer import _config_hash
+    cfg = TrainConfig.load("configs/boxz-30m.json")
+    arch = copy.deepcopy(cfg); arch.model.n_layer += 1
+    data = copy.deepcopy(cfg); data.data.dataset = "somewhere_else.txt"
+    tok = copy.deepcopy(cfg); tok.data.tokenizer_path = "other/tokenizer.json"
+    base = _config_hash(cfg)
+    assert _config_hash(arch) != base
+    assert _config_hash(data) != base
+    assert _config_hash(tok) != base
+
+
+def test_30m_config_is_at_least_30m_params_and_uses_the_fixed_tokenizer():
+    """The reported parameter count must come from the code, not a label."""
+    import json
+    from pathlib import Path
+    from boxz.config import ModelConfig
+    from boxz.torch_engine.model import build_torch_model
+    raw = json.loads(Path("configs/boxz-30m.json").read_text())
+    cfg = ModelConfig(**raw["model"])
+    n = build_torch_model(cfg, seed=0).num_parameters()
+    assert n == 32_835_584, n
+    assert n >= 30_000_000
+    assert cfg.d_model % cfg.n_head == 0
+    assert raw["data"]["tokenizer_path"] == "data/tokenizers/live-2048/tokenizer.json"
+    assert cfg.vocab_size == 2048

@@ -1,0 +1,43 @@
+{
+  "run_name": "boxz-30m",
+  "model": {
+    "vocab_size": 2048,
+    "n_layer": 10,
+    "n_head": 8,
+    "d_model": 512,
+    "d_ff": 2048,
+    "context_length": 512,
+    "dropout": 0.0,
+    "norm": "layernorm",
+    "activation": "gelu",
+    "pos_embeddings": "learned",
+    "tied_embeddings": true
+  },
+  "data": {
+    "dataset": "data/processed/live_corpus.txt",
+    "vocab_size": 2048,
+    "tokenizer_path": "data/tokenizers/live-2048/tokenizer.json",
+    "val_fraction": 0.03,
+    "cache_dir": "/kaggle/working/data/processed",
+    "text_field": "text"
+  },
+  "batch_size": 4,
+  "grad_accum_steps": 4,
+  "max_steps": 20000,
+  "lr": 0.0004,
+  "min_lr": 4e-05,
+  "warmup_steps": 500,
+  "schedule": "cosine",
+  "weight_decay": 0.01,
+  "grad_clip": 1.0,
+  "beta1": 0.9,
+  "beta2": 0.95,
+  "eval_interval": 250,
+  "eval_batches": 8,
+  "log_interval": 25,
+  "checkpoint_interval": 250,
+  "checkpoint_dir": "/kaggle/working/checkpoints-30m",
+  "keep_last": 3,
+  "seed": 1337,
+  "max_minutes": null
+}

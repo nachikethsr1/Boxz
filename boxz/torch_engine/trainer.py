@@ -139,10 +139,32 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+#: Fields that change the *optimisation run* rather than the checkpoint's
+#: compatibility.  Resuming on a different `until_step`/session budget/checkpoint
+#: cadence must not be refused; changing the dataset or the architecture must be.
+_RUN_ONLY_FIELDS = frozenset({
+    "max_steps", "max_minutes", "checkpoint_interval", "eval_interval",
+    "log_interval", "eval_batches", "checkpoint_dir", "run_name", "resume",
+    "keep_last",
+})
+
+
 def _config_hash(cfg: TrainConfig) -> str:
-    payload = json.dumps({"model": asdict(cfg.model), "data": {
-        "dataset": cfg.data.dataset, "vocab_size": cfg.data.vocab_size}},
-        sort_keys=True, separators=(",", ":"))
+    """Hash of everything a *resume* must agree on: parameters, optimiser setup,
+    data identity.  Two configs differing only in session budget hash the same.
+
+    Before this, every config field was in the hash, so a Kaggle session that
+    wanted to run "3000 more steps" was refused as "config changed since the
+    checkpoint" -- forcing the operator to either lie about the config or edit
+    the checkpoint.  Both are worse than a precise hash.
+    """
+    d = asdict(cfg)
+    for k in _RUN_ONLY_FIELDS:
+        d.pop(k, None)
+    d["data"] = {"dataset": cfg.data.dataset, "vocab_size": cfg.data.vocab_size,
+                 "val_fraction": cfg.data.val_fraction,
+                 "tokenizer_path": cfg.data.tokenizer_path}
+    payload = json.dumps(d, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
 
