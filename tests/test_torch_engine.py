@@ -219,11 +219,45 @@ def test_training_saves_and_resumes_bit_identically(tmp_path):
         assert torch.equal(got, want), f"{key} diverged after resume"
 
 
-def test_resume_refuses_when_nothing_exists(tmp_path):
+def test_resume_latest_on_an_empty_dir_starts_a_fresh_run(tmp_path):
+    """Changed contract (deliberate): resume="latest" is what the Kaggle
+    launcher always passes, and a first session has nothing on disk.  It must
+    start at step 0 instead of raising.  The protection that mattered --
+    never resetting an EXISTING run -- is covered by the two tests below.
+    """
     cfg = _tiny_cfg(tmp_path, steps=2)
-    with pytest.raises(RuntimeError, match="no step_"):
+    tr = TorchTrainer(cfg, checkpoint_dir=str(tmp_path / "empty"),
+                      resume="latest", verbose=False)
+    assert tr.state.step == 0
+
+
+def test_explicit_resume_path_that_is_missing_still_refuses(tmp_path):
+    """The old safety net, preserved for the case it was written for: a caller
+    naming a specific checkpoint must never silently get a fresh run."""
+    cfg = _tiny_cfg(tmp_path, steps=2)
+    with pytest.raises(RuntimeError, match="Refusing to start"):
         TorchTrainer(cfg, checkpoint_dir=str(tmp_path / "empty"),
-                     resume="latest", verbose=False)
+                     resume=str(tmp_path / "empty" / "step_000500"),
+                     verbose=False)
+
+
+def test_default_constructor_resumes_instead_of_resetting(tmp_path):
+    """Regression: a bare TorchTrainer() on an existing run used to restart at
+    step 0 and overwrite the checkpoint -- a silent progress reset."""
+    cfg = _tiny_cfg(tmp_path, steps=4)
+    TorchTrainer(cfg, checkpoint_dir=str(tmp_path / "ck"), resume="none",
+                 verbose=False).fit()
+    again = TorchTrainer(cfg, checkpoint_dir=str(tmp_path / "ck"), verbose=False)
+    assert again.state.step == 4, f"silently reset to step {again.state.step}"
+
+
+def test_resume_none_explicitly_starts_fresh(tmp_path):
+    cfg = _tiny_cfg(tmp_path, steps=4)
+    TorchTrainer(cfg, checkpoint_dir=str(tmp_path / "ck"), resume="none",
+                 verbose=False).fit()
+    fresh = TorchTrainer(cfg, checkpoint_dir=str(tmp_path / "ck"),
+                         resume="none", verbose=False)
+    assert fresh.state.step == 0
 
 
 def test_resume_refuses_a_changed_config(tmp_path):

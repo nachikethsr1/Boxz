@@ -143,3 +143,60 @@ def test_torch_generation_matches_the_numpy_engine_on_a_real_checkpoint():
         n = generate_with_kv_cache(ck.model, ck.tokenizer, prompt, cfg)
         t = gen.generate(prompt, max_new_tokens=24, params=params, seed=7)
         assert n.text == t.text, (prompt, n.text[:60], t.text[:60])
+
+
+# --------------------------------------------------------------------------
+# Pre-training gate: the tokenizer must be the ONE the checkpoints were trained
+# with.  A fresh Kaggle clone has no data/processed cache; without a committed
+# tokenizer, prepare_dataset silently RETRAINS one with the same vocab size and
+# different ids (verified: sha a75f6d73 vs bc28e7e4), so the corpus is encoded
+# with a vocabulary the model has never seen.
+# --------------------------------------------------------------------------
+TOKENIZER = "data/tokenizers/live-2048/tokenizer.json"
+
+
+def test_committed_tokenizer_exists():
+    from pathlib import Path
+    assert Path(TOKENIZER).exists(), (
+        f"{TOKENIZER} is missing. It is committed deliberately: a retrained 2048-token "
+        "BPE produces different ids for the same text.")
+
+
+def test_committed_tokenizer_matches_its_manifest():
+    import hashlib
+    import json
+    from pathlib import Path
+    man = json.loads(Path("data/tokenizers/live-2048/manifest.json").read_text())
+    got = hashlib.sha256(Path(TOKENIZER).read_bytes()).hexdigest()
+    assert got == man["sha256"], "tokenizer.json changed without updating the manifest"
+
+
+def test_committed_tokenizer_special_ids_are_frozen():
+    from boxz.tokenizer.bpe import BPETokenizer
+    tok = BPETokenizer.load(TOKENIZER)
+    assert tok.vocab_size == 2048
+    for name, idx in {"<pad>": 0, "<bos>": 2, "<eos>": 3, "<|user|>": 4,
+                      "<|assistant|>": 5, "<|system|>": 6, "<|end|>": 7}.items():
+        assert tok.special_id(name) == idx, name
+
+
+def test_every_live_config_points_at_the_committed_tokenizer():
+    """The exact bug this fixes: boxz-live-8m.json shipped tokenizer_path=None."""
+    import json
+    from pathlib import Path
+    for name in ("boxz-live-8m.json", "boxz-live-5m.json", "kaggle-8m.json"):
+        cfg = json.loads((Path("configs") / name).read_text())
+        assert cfg["data"]["tokenizer_path"] == TOKENIZER, name
+
+
+def test_committed_tokenizer_reproduces_the_recorded_corpus():
+    """1,643,060 train / 50,817 val tokens is the recorded run; a different
+    tokenizer cannot reproduce it."""
+    from boxz.config import DataConfig
+    from boxz.data.corpus import prepare_dataset
+    cfg = DataConfig(dataset="data/processed/live_corpus.txt", vocab_size=2048,
+                     val_fraction=0.03, cache_dir="/tmp/boxz_tokenizer_gate",
+                     tokenizer_path=TOKENIZER)
+    corpus, _tok = prepare_dataset(cfg, verbose=False)
+    assert corpus.n_tokens("train") == 1_643_060
+    assert corpus.n_tokens("val") == 50_817

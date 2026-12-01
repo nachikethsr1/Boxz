@@ -1,0 +1,20 @@
+{
+  "name": "live-2048",
+  "description": "The byte-level BPE tokenizer used by every 8.1M Boxz checkpoint on this branch. Committed so a fresh Kaggle clone cannot silently RETRAIN a different tokenizer with the same vocab size.",
+  "vocab_size": 2048,
+  "sha256": "a75f6d7383c0394da40e4e6e5a478d879bc50ab6be548ee2eebc5c2aee2cb474",
+  "vocab_txt_sha256": "1d4eee9a73fec7a16c8caa377ae0cefb929b5d85add02ec4eae73697edce8fed",
+  "special_ids": {
+    "<pad>": 0,
+    "<unk>": 1,
+    "<bos>": 2,
+    "<eos>": 3,
+    "<|user|>": 4,
+    "<|assistant|>": 5,
+    "<|system|>": 6,
+    "<|end|>": 7
+  },
+  "trained_on": "data/processed/live_corpus.txt (5,476,664 chars), first 4M chars, min_frequency=2",
+  "matches_checkpoint_tokenizer": true,
+  "why_it_is_committed": "A retrained tokenizer with the same vocab size produced DIFFERENT ids for the same text in verification (sha a75f6d73 vs bc28e7e4). Training with the wrong one silently invalidates the checkpoint."
+}

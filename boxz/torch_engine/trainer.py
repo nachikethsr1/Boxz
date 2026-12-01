@@ -160,7 +160,7 @@ def _cosine_lr(step: int, cfg: TrainConfig) -> float:
 class TorchTrainer:
     def __init__(self, cfg: TrainConfig, *, device: Optional[str] = None,
                  checkpoint_dir: Optional[str] = None, keep_last: int = 3,
-                 resume: Optional[str] = None, amp: Optional[str] = "auto",
+                 resume: Optional[str] = "auto", amp: Optional[str] = "auto",
                  compile_model: bool = False, verbose: bool = True) -> None:
         self.cfg = cfg
         self.verbose = verbose
@@ -168,6 +168,7 @@ class TorchTrainer:
         self.ckpt_root = Path(checkpoint_dir or "checkpoints/torch")
         self.keep_last = int(keep_last)
         self.compile_model = compile_model
+        self.fresh_requested = resume in (None, "none", "off", False)
 
         self.tokenizer, self.train_tokens, self.val_tokens = self._prepare_tokens()
         self.stream = TorchBatchStream(self.train_tokens, cfg.batch_size,
@@ -196,8 +197,22 @@ class TorchTrainer:
         self.state = TorchTrainState(run_id=self._new_run_id(),
                                      config_hash=_config_hash(cfg),
                                      started_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-        if resume:
-            self._resume_from(resume)
+        # Resuming is the DEFAULT.  Before this, a bare TorchTrainer() on an
+        # existing checkpoint directory started again at step 0 and overwrote
+        # it -- the silent progress reset the recovery contract forbids.  A
+        # caller that really wants a new run passes resume="none", which logs
+        # what it is discarding.
+        if self.fresh_requested:
+            existing = self.find_latest(self.ckpt_root)
+            if existing is not None:
+                self._log(f"[torch] FRESH RUN requested; ignoring checkpoint "
+                          f"{existing} (step {self._step_of(existing)})")
+            else:
+                self._log("[torch] fresh run: no checkpoint under "
+                          f"{self.ckpt_root}")
+        else:
+            self._resume_from(resume if isinstance(resume, str) and resume not in
+                              ("auto", "latest") else "latest")
 
     # -- setup -------------------------------------------------------------
     def _resolve_amp(self, amp: Optional[str]) -> str:
@@ -313,6 +328,15 @@ class TorchTrainer:
             self._log(f"[torch] pruned {old}")
 
     @staticmethod
+    def _step_of(path: str | Path) -> str:
+        try:
+            meta = torch.load(Path(path) / "trainer.pt", map_location="cpu",
+                              weights_only=False)
+            return str(meta.get("train_state", {}).get("step", "?"))
+        except Exception:                       # noqa: BLE001 - cosmetic only
+            return "?"
+
+    @staticmethod
     def verify_checkpoint(path: str | Path) -> Tuple[bool, str]:
         """Can this directory actually be resumed from?
 
@@ -407,12 +431,25 @@ class TorchTrainer:
         src = Path(path)
         if src.name.startswith("step_"):
             ckpt = src
+            if not (ckpt / "trainer.pt").exists():
+                raise RuntimeError(
+                    f"resume requested from {ckpt} but it holds no trainer.pt. "
+                    f"Refusing to start from scratch silently.")
         else:
             ckpt = self.latest()
             if ckpt is None:
+                # resume="latest" with nothing on disk is a first run, not an
+                # error: the launcher (tools/train_gpu.py) always asks for
+                # "latest" and must work on a fresh session.  An EXPLICIT path
+                # that is missing still raises, below.
+                if path in ("latest", "auto"):
+                    self._log(f"[torch] no checkpoint under {self.ckpt_root}; "
+                              "starting a fresh run at step 0")
+                    return
                 raise RuntimeError(
-                    f"resume requested but no step_* checkpoint exists under "
-                    f"{self.ckpt_root}. Refusing to start from scratch silently.")
+                    f"resume requested from {path!r} but no step_* checkpoint "
+                    f"exists under {self.ckpt_root}. Refusing to start from "
+                    f"scratch silently.")
         self._log(f"[torch] resuming from {ckpt}")
 
         meta = torch.load(ckpt / "trainer.pt", map_location=self.device, weights_only=False)

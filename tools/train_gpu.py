@@ -61,6 +61,13 @@ def main(argv=None) -> int:
         cfg.data.dataset = str(args.data)
     if args.tokenizer:
         cfg.data.tokenizer_path = str(args.tokenizer)
+    elif not cfg.data.tokenizer_path:
+        # Never let prepare_dataset retrain a tokenizer: same vocab size,
+        # DIFFERENT ids (verified), which silently invalidates the checkpoint.
+        raise SystemExit(
+            "refusing to start: no tokenizer_path in the config and none passed "
+            "with --tokenizer. A retrained 2048-token BPE does not match the "
+            "existing weights. Use data/tokenizers/live-2048/tokenizer.json.")
     if args.batch_size:
         cfg.batch_size = args.batch_size
     if args.lr:
