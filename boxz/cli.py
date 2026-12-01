@@ -160,6 +160,85 @@ def cmd_sample(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_torch_sample(args: argparse.Namespace) -> int:
+    """Generate with the PyTorch engine (same sampler, verified KV cache)."""
+    from boxz.inference.sampler import SamplingParams
+    from boxz.torch_engine.generate import TorchGenerator
+
+    gen = TorchGenerator.from_checkpoint(args.checkpoint, device=args.device)
+    params = SamplingParams(temperature=args.temperature, top_k=args.top_k,
+                            top_p=args.top_p,
+                            repetition_penalty=args.repetition_penalty,
+                            greedy=(args.temperature <= 0))
+    res = gen.generate(args.prompt, max_new_tokens=args.max_new_tokens,
+                       params=params, seed=args.seed or 0,
+                       use_cache=not args.no_cache)
+    print(args.prompt + res.text)
+    print(f"\n[{res.tokens_generated} tokens, {res.tokens_per_second:.1f} tok/s, "
+          f"device={res.device}, cache={'on' if res.used_cache else 'off'}, "
+          f"stop={res.finish_reason}]", file=sys.stderr)
+    return 0
+
+
+def cmd_infer_bench(args: argparse.Namespace) -> int:
+    """Measure generation throughput: NumPy vs PyTorch, cached vs uncached.
+
+    Both backends load the SAME checkpoint and use the SAME sampler; only the
+    neural engine differs.  Nothing is extrapolated -- each configuration runs
+    its own warm-up and its own measured tokens.
+    """
+    import statistics
+
+    from boxz.config import GenerationConfig
+    from boxz.inference.generator import generate_with_kv_cache
+    from boxz.inference.sampler import SamplingParams
+    from boxz.training.checkpoint import load_checkpoint
+    from boxz.torch_engine.generate import TorchGenerator
+
+    prompt = args.prompt
+    rows = []
+
+    def measure(label, fn, n=args.tokens):
+        fn()  # warm-up: first call pays arena/alloc set-up, not throughput
+        samples = []
+        for _ in range(args.repeats):
+            r = fn()
+            samples.append(r.tokens_generated / max(r.seconds, 1e-9))
+        rows.append({"engine": label, "tokens_per_second_mean": round(statistics.mean(samples), 1),
+                     "tokens_per_second_max": round(max(samples), 1),
+                     "tokens_per_second_min": round(min(samples), 1),
+                     "repeats": args.repeats, "tokens": n})
+
+    ck = load_checkpoint(args.checkpoint)
+    gcfg = GenerationConfig(max_new_tokens=args.tokens, temperature=0.5,
+                            top_k=20, top_p=0.95, seed=1)
+    measure("numpy+kv_cache",
+            lambda: generate_with_kv_cache(ck.model, ck.tokenizer, prompt, gcfg))
+
+    gen = TorchGenerator.from_checkpoint(args.checkpoint, device=args.device)
+    params = SamplingParams(temperature=0.5, top_k=20, top_p=0.95)
+    measure(f"torch+kv_cache ({gen.device})",
+            lambda: gen.generate(prompt, max_new_tokens=args.tokens,
+                                 params=params, seed=1))
+    measure(f"torch no-cache ({gen.device})",
+            lambda: gen.generate(prompt, max_new_tokens=args.tokens,
+                                 params=params, seed=1, use_cache=False))
+
+    base = rows[0]["tokens_per_second_mean"]
+    for r in rows:
+        r["speedup_vs_numpy"] = round(r["tokens_per_second_mean"] / base, 2)
+    out = {"checkpoint": args.checkpoint, "prompt": prompt,
+           "max_new_tokens": args.tokens, "device": str(gen.device),
+           "torch_version": __import__("torch").__version__,
+           "cuda_available": __import__("torch").cuda.is_available(),
+           "results": rows}
+    _print(out)
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(out, indent=2), encoding="utf-8")
+    return 0
+
+
 def cmd_eval(args: argparse.Namespace) -> int:
     ckpt = load_checkpoint(args.checkpoint)
     data_cfg = ckpt.train_config.data if ckpt.train_config else None
@@ -612,6 +691,30 @@ def build_parser() -> argparse.ArgumentParser:
     tp.add_argument("--device", default=None)
     tp.add_argument("--out")
     tp.set_defaults(func=cmd_torch_profile)
+
+    ts = tr_sub.add_parser("sample", help="generate with the PyTorch engine")
+    ts.add_argument("--checkpoint", required=True)
+    ts.add_argument("--prompt", default="")
+    ts.add_argument("--max-new-tokens", type=int, default=120)
+    ts.add_argument("--temperature", type=float, default=0.8)
+    ts.add_argument("--top-k", type=int, default=40)
+    ts.add_argument("--top-p", type=float, default=0.95)
+    ts.add_argument("--repetition-penalty", type=float, default=1.0)
+    ts.add_argument("--seed", type=int, default=0)
+    ts.add_argument("--device", default=None, help="cpu | cuda (default: cpu)")
+    ts.add_argument("--no-cache", action="store_true",
+                    help="recompute the whole prefix each step (reference path)")
+    ts.set_defaults(func=cmd_torch_sample)
+
+    ib = tr_sub.add_parser("infer-bench",
+                           help="measure generation speed: NumPy vs PyTorch")
+    ib.add_argument("--checkpoint", required=True)
+    ib.add_argument("--prompt", default="<|user|>who are you?<|assistant|>")
+    ib.add_argument("--tokens", type=int, default=48)
+    ib.add_argument("--repeats", type=int, default=3)
+    ib.add_argument("--device", default=None)
+    ib.add_argument("--out", default="reports/infer_bench.json")
+    ib.set_defaults(func=cmd_infer_bench)
 
     tb = tr_sub.add_parser("bench", help="benchmark NumPy vs PyTorch backends")
     tb.add_argument("--config", required=True)

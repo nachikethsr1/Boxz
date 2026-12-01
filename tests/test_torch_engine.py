@@ -314,3 +314,97 @@ def test_cross_session_resume_continues_step_and_tokens(tmp_path):
     b.fit()
     assert b.state.step == 6
     assert b.state.tokens_seen > tokens_a
+
+
+# --------------------------------------------------------------------------
+# Recovery integrity (migration §10.6): a corrupt newest checkpoint must never
+# be chosen over a valid older one.  Reproduced from a real failure: resume
+# picked a truncated step_000900 left by a killed Kaggle session and died with
+# UnpicklingError, while step_000800 was perfectly loadable.
+# --------------------------------------------------------------------------
+from boxz.torch_engine.trainer import CKPT_FORMAT_VERSION, TorchTrainer
+
+
+def _fake_ckpt(root, step, *, valid=True, no_optimizer=False):
+    """Write the minimal directory `verify_checkpoint` inspects."""
+    import json
+    import torch as _t
+    d = root / f"step_{step:06d}"
+    d.mkdir(parents=True)
+    if not valid:
+        # exactly what a session killed mid-write leaves behind
+        (d / "model.pt").write_bytes(b"PK\x03\x04truncated")
+        (d / "trainer.pt").write_bytes(b"PK\x03\x04trunc")
+        (d / "train_state.json").write_text("{", encoding="utf-8")
+        return d
+    _t.save({"format_version": CKPT_FORMAT_VERSION, "model": {"w": _t.zeros(3)},
+             "config": {}, "step": step}, d / "model.pt")
+    _t.save({"optimizer": {} if no_optimizer else {"state": {}, "param_groups": []},
+             "train_state": {"step": step}}, d / "trainer.pt")
+    (d / "train_state.json").write_text(json.dumps({"step": step}), encoding="utf-8")
+    return d
+
+
+def test_find_latest_skips_a_corrupt_newest_checkpoint(tmp_path):
+    """The bug: newest-by-name won, even when unreadable."""
+    _fake_ckpt(tmp_path, 100)
+    _fake_ckpt(tmp_path, 200)
+    _fake_ckpt(tmp_path, 300, valid=False)
+
+    picked = TorchTrainer.find_latest(tmp_path)
+    assert picked is not None, "a valid checkpoint existed but none was returned"
+    assert picked.name == "step_000200", f"picked the corrupt one: {picked.name}"
+
+
+def test_find_latest_returns_none_when_every_generation_is_corrupt(tmp_path):
+    """Never fall back to a corrupt checkpoint — return None and let the caller
+    ask the user, rather than resuming from garbage."""
+    _fake_ckpt(tmp_path, 100, valid=False)
+    _fake_ckpt(tmp_path, 200, valid=False)
+    assert TorchTrainer.find_latest(tmp_path) is None
+
+
+def test_verify_checkpoint_reports_the_actual_reason(tmp_path):
+    d = _fake_ckpt(tmp_path, 10, valid=False)
+    ok, why = TorchTrainer.verify_checkpoint(d)
+    assert ok is False
+    assert "unreadable" in why or "JSON" in why, why
+
+
+def test_verify_checkpoint_rejects_a_missing_optimizer(tmp_path):
+    """A checkpoint whose AdamW moments are absent cannot resume correctly."""
+    d = _fake_ckpt(tmp_path, 10, no_optimizer=True)
+    ok, why = TorchTrainer.verify_checkpoint(d)
+    assert ok is False and "optimizer" in why, why
+
+
+def test_verify_checkpoint_rejects_a_future_format_version(tmp_path):
+    import torch as _t
+    d = _fake_ckpt(tmp_path, 10)
+    _t.save({"format_version": CKPT_FORMAT_VERSION + 1, "model": {"w": _t.zeros(3)}},
+            d / "model.pt")
+    ok, why = TorchTrainer.verify_checkpoint(d)
+    assert ok is False and "newer" in why, why
+
+
+def test_find_latest_prefers_step_over_best_and_final(tmp_path):
+    _fake_ckpt(tmp_path, 50)
+    src = _fake_ckpt(tmp_path, 900)
+    for name in ("best", "final"):
+        d = tmp_path / name
+        d.mkdir()
+        for f in src.iterdir():
+            (d / f.name).write_bytes(f.read_bytes())
+    assert TorchTrainer.find_latest(tmp_path).name == "step_000900"
+
+
+def test_find_latest_falls_back_to_final_after_a_wiped_session(tmp_path):
+    """Only `final` survives a time-limit stop; resume must still find it."""
+    d = tmp_path / "final"
+    src = _fake_ckpt(tmp_path, 700)
+    d.mkdir()
+    for f in src.iterdir():
+        (d / f.name).write_bytes(f.read_bytes())
+    import shutil
+    shutil.rmtree(src)
+    assert TorchTrainer.find_latest(tmp_path).name == "final"

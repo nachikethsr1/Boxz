@@ -258,7 +258,7 @@ class TorchTrainer:
 
         model = self.model
         raw = getattr(model, "_orig_mod", model)  # unwrap torch.compile
-        state = test = raw.state_dict() if hasattr(raw, "state_dict") else None
+        state = raw.state_dict() if hasattr(raw, "state_dict") else None
         torch.save({
             "format_version": CKPT_FORMAT_VERSION,
             "model": state,
@@ -313,21 +313,85 @@ class TorchTrainer:
             self._log(f"[torch] pruned {old}")
 
     @staticmethod
-    def find_latest(root: str | Path) -> Optional[Path]:
-        """Return the newest valid checkpoint under ``root`` without building a
-        trainer (used by launchers to decide whether to resume)."""
+    def verify_checkpoint(path: str | Path) -> Tuple[bool, str]:
+        """Can this directory actually be resumed from?
+
+        Returns ``(ok, reason)``.  This opens the archives instead of trusting
+        the directory name, because a checkpoint written when a Kaggle session
+        died is a *truncated* file that still sits in a perfectly good-looking
+        ``step_000900`` directory.
+
+        Every failure mode seen in practice is covered: missing files, a
+        truncated/empty archive, an archive that parses but has no model or
+        train_state, and a format version this code cannot read.
+        """
+        p = Path(path)
+        if not p.is_dir():
+            return False, "not a directory"
+        for name in ("model.pt", "trainer.pt", "train_state.json"):
+            f = p / name
+            if not f.exists():
+                return False, f"missing {name}"
+            if f.stat().st_size == 0:
+                return False, f"{name} is empty"
+        try:
+            blob = torch.load(p / "model.pt", map_location="cpu",
+                              weights_only=False)
+        except Exception as exc:                      # noqa: BLE001 - any load error
+            return False, f"model.pt unreadable: {type(exc).__name__}: {exc}"
+        if not isinstance(blob, dict):
+            return False, "model.pt is not a dict"
+        if not blob.get("model"):
+            return False, "model.pt has no weights"
+        if int(blob.get("format_version", 0)) > CKPT_FORMAT_VERSION:
+            return False, (f"format_version {blob.get('format_version')} is newer "
+                           f"than this code ({CKPT_FORMAT_VERSION})")
+        try:
+            meta = torch.load(p / "trainer.pt", map_location="cpu",
+                              weights_only=False)
+        except Exception as exc:                      # noqa: BLE001
+            return False, f"trainer.pt unreadable: {type(exc).__name__}: {exc}"
+        if not isinstance(meta, dict) or "train_state" not in meta:
+            return False, "trainer.pt has no train_state"
+        if not meta.get("optimizer"):
+            return False, "trainer.pt has no optimizer state"
+        try:
+            json.loads((p / "train_state.json").read_text(encoding="utf-8"))
+        except Exception as exc:                      # noqa: BLE001
+            return False, f"train_state.json is not valid JSON: {exc}"
+        return True, "ok"
+
+    @staticmethod
+    def find_latest(root: str | Path, *, verbose: bool = False) -> Optional[Path]:
+        """Return the newest checkpoint under ``root`` that passes verification.
+
+        Newest-first, and **skips unreadable generations** rather than returning
+        them.  Before this check, ``find_latest`` sorted directory names and
+        returned the last one unopened: a truncated ``step_000900`` left by a
+        killed session was selected over a valid ``step_000800``, and the resume
+        died with ``UnpicklingError`` -- destroying the only good recovery point
+        in exactly the Kaggle scenario the recovery system exists for.
+        """
         root = Path(root)
         if not root.exists():
             return None
         gens = sorted([p for p in root.iterdir()
                        if p.is_dir() and p.name.startswith("step_")],
-                      key=lambda p: p.name)
-        if gens:
-            return gens[-1]
+                      key=lambda p: p.name, reverse=True)
+        for cand in gens:
+            ok, why = TorchTrainer.verify_checkpoint(cand)
+            if ok:
+                return cand
+            if verbose:
+                print(f"[torch] skipping unreadable checkpoint {cand.name}: {why}")
         for name in ("best", "final"):
             cand = root / name
-            if (cand / "trainer.pt").exists():
-                return cand
+            if cand.is_dir():
+                ok, why = TorchTrainer.verify_checkpoint(cand)
+                if ok:
+                    return cand
+                if verbose:
+                    print(f"[torch] skipping unreadable checkpoint {name}: {why}")
         return None
 
     def latest(self) -> Optional[Path]:
