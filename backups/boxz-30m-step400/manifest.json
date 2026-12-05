@@ -1,0 +1,61 @@
+{
+  "source": "/tmp/ck30m/step_000400",
+  "part_bytes": 33554432,
+  "files": [
+    {
+      "name": "model.npz",
+      "bytes": 131377022,
+      "sha256": "b08633f68d2acf921c9057e36a78415611abb4c13d8901ad119d595667a0ac68",
+      "offset": 0
+    },
+    {
+      "name": "config.json",
+      "bytes": 1403,
+      "sha256": "98d08657c1b104dd1da32ab51e6ca48e4fa473c8b7037f32171016b75504dce4",
+      "offset": 131377022
+    },
+    {
+      "name": "train_state.json",
+      "bytes": 11394,
+      "sha256": "b5c6357d4ee6824ce34e462313c3f7113329a301fafcd839d608104d20cb4ca4",
+      "offset": 131378425
+    },
+    {
+      "name": "tokenizer.json",
+      "bytes": 21249,
+      "sha256": "a75f6d7383c0394da40e4e6e5a478d879bc50ab6be548ee2eebc5c2aee2cb474",
+      "offset": 131389819
+    },
+    {
+      "name": "tokenizer.vocab.txt",
+      "bytes": 23341,
+      "sha256": "1d4eee9a73fec7a16c8caa377ae0cefb929b5d85add02ec4eae73697edce8fed",
+      "offset": 131411068
+    }
+  ],
+  "parts": [
+    {
+      "name": "part_0000.bin",
+      "bytes": 33554432,
+      "sha256": "ef23f707587015e3fb7f3f66b022c94204ed9860d030bc19393a0681f7171422"
+    },
+    {
+      "name": "part_0001.bin",
+      "bytes": 33554432,
+      "sha256": "6f3351e86107031033537ed414b55ad6b35919bae2b278a15c2bbe875ddcfc16"
+    },
+    {
+      "name": "part_0002.bin",
+      "bytes": 33554432,
+      "sha256": "2df7351e442d65091254826ef043d2a43f23c5761734adc657f847bf0870256b"
+    },
+    {
+      "name": "part_0003.bin",
+      "bytes": 21223294,
+      "sha256": "8ae25e30a194ac1545de3746d8d42b2983819c7184d1956cc7ffa0a35bec925d"
+    }
+  ],
+  "total_bytes": 131434409,
+  "archive_sha256": "ae3b1d87a71b3910087568d0176e78703c881cd1a589ca1023f6bbe02cf89b5d",
+  "compressed_bytes": 121886590
+}

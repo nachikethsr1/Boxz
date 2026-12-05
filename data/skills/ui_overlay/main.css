@@ -1,0 +1,45 @@
+/* Layout for the shell the markup creates.
+ *
+ * Only structure: the theme skill owns colour, so nothing here sets a palette.
+ * Theme CSS is composed after this file, so a theme may override any of it.
+ */
+
+canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.boxz-touchpad {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  margin-top: 10px;
+}
+
+.boxz-btn {
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  min-width: 64px;
+  padding: 12px 0;
+  border: 2px solid currentColor;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  /* A touch target must not select text or zoom the page on double tap. */
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.boxz-btn:active {
+  transform: translateY(1px);
+}
+
+/* Only shown when the project is built for touch; ui_overlay sets this class. */
+body:not(.boxz-touch) .boxz-touchpad {
+  display: none;
+}

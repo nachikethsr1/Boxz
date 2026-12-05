@@ -1,0 +1,70 @@
+{
+  "id": "collectible",
+  "name": "Collectibles",
+  "category": "entities",
+  "version": "1.0.0",
+  "description": "Scatters coins that vanish on contact and add to the score, with the count published for the win check and the HUD.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "count",
+      "type": "int",
+      "default": 5,
+      "min": 1,
+      "max": 20
+    },
+    {
+      "name": "value",
+      "type": "int",
+      "default": 10,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "name": "color",
+      "type": "color",
+      "default": "#ffcf5c"
+    },
+    {
+      "name": "size",
+      "type": "int",
+      "default": 14,
+      "min": 6,
+      "max": 60
+    }
+  ],
+  "requires": [
+    "object:player"
+  ],
+  "provides": [
+    "object:collectible",
+    "state:score"
+  ],
+  "assertions": [
+    {
+      "id": "collectibles_exist",
+      "expr": "BOXZ.withRole('collectible').length >= 1",
+      "description": "coins are in the scene"
+    },
+    {
+      "id": "touching_coin_scores",
+      "expr": "var c=BOXZ.withRole('collectible')[0];var p=BOXZ.get('player');var s0=BOXZ.state.hud.score;p.x=c.x;p.y=c.y;BOXZ.step(2);(BOXZ.state.hud.score>s0)",
+      "description": "the score rises when a coin is taken"
+    },
+    {
+      "id": "coin_disappears",
+      "expr": "var c=BOXZ.withRole('collectible')[0];var ns=c.ns;var p=BOXZ.get('player');p.x=c.x;p.y=c.y;BOXZ.step(2);(BOXZ.get(ns).alive === false && BOXZ.state.hud.collected >= 1)",
+      "description": "a taken coin stays gone and is counted"
+    }
+  ],
+  "docs": "Score is published on state.hud so hud_score and the evaluator can read it without a dependency.",
+  "after": [
+    "create_player"
+  ]
+}

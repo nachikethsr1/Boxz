@@ -1,0 +1,69 @@
+{
+  "id": "create_player",
+  "name": "Create player",
+  "category": "entities",
+  "version": "1.0.0",
+  "description": "Puts a controllable box in the scene with position, velocity, facing and health fields, plus a respawn() hook.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "color",
+      "type": "color",
+      "default": "#4da3ff",
+      "description": "Fill colour of the player box."
+    },
+    {
+      "name": "width",
+      "type": "int",
+      "default": 28,
+      "min": 8,
+      "max": 200
+    },
+    {
+      "name": "height",
+      "type": "int",
+      "default": 28,
+      "min": 8,
+      "max": 200
+    },
+    {
+      "name": "start_x",
+      "type": "int",
+      "default": 40,
+      "min": 0,
+      "max": 1900
+    },
+    {
+      "name": "start_y",
+      "type": "int",
+      "default": 40,
+      "min": 0,
+      "max": 1060
+    }
+  ],
+  "requires": [
+    "runtime:loop"
+  ],
+  "provides": [
+    "object:player"
+  ],
+  "assertions": [
+    {
+      "id": "player_exists",
+      "expr": "!!BOXZ.get('player')",
+      "description": "a player object is in the scene"
+    },
+    {
+      "id": "player_starts_airborne",
+      "expr": "BOXZ.get('player').vy === 0 && BOXZ.get('player').onGround === false",
+      "description": "spawns with no velocity"
+    }
+  ],
+  "docs": "Sets the fields the movement and physics skills read. Provides object:player."
+}

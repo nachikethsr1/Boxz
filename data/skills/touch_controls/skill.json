@@ -1,0 +1,47 @@
+{
+  "id": "touch_controls",
+  "name": "Touch controls",
+  "category": "input",
+  "version": "1.0.0",
+  "description": "Touch policy on top of the shared input path: reveals the on-screen pad on touch devices and decides whether the jump button is shown. It does not duplicate movement -- it writes the same input map the keyboard writes, which is why a touch game behaves identically to a keyboard game.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "show_jump",
+      "type": "bool",
+      "default": true,
+      "description": "show the on-screen jump button"
+    }
+  ],
+  "requires": [
+    "system:controls",
+    "ui:controls",
+    "system:input"
+  ],
+  "provides": [
+    "ui:touchpad"
+  ],
+  "conflicts": [],
+  "assertions": [
+    {
+      "id": "touchpad_is_visible",
+      "expr": "document.body.classList.contains('boxz-touch')",
+      "description": "the page declares itself touch-enabled so CSS can reveal the pad"
+    },
+    {
+      "id": "touch_button_moves_player",
+      "expr": "var el=document.getElementById('btn-right');var p=BOXZ.get('player');var x0=p.x;el.dispatchEvent(new window.Event('mousedown',{bubbles:true}));BOXZ.step(10);el.dispatchEvent(new window.Event('mouseup',{bubbles:true}));(BOXZ.get('player').x>x0)",
+      "description": "pressing the on-screen right button moves the player"
+    }
+  ],
+  "docs": "Requires system:controls, which keyboard_controls provides: the direction system reads the shared input map, so the on-screen buttons and the arrow keys drive exactly one movement implementation. Not in conflict with keyboard_controls for that reason -- they are complements, not rivals. ui_overlay owns the pad markup; this skill owns when it is shown.",
+  "after": [
+    "ui_overlay"
+  ]
+}

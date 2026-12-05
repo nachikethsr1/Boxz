@@ -1,0 +1,17 @@
+{
+  "id": "_runtime",
+  "name": "Project runtime",
+  "category": "core",
+  "version": "1.0.0",
+  "description": "The single game loop, scene, input map and clock that every other skill registers into. Composers inject this exactly once; it is never selected by the planner.",
+  "internal": true,
+  "files": [{ "path": "main.js", "language": "javascript", "role": "runtime" }],
+  "params": [
+    { "name": "width", "type": "int", "default": 640, "min": 240, "max": 1920 },
+    { "name": "height", "type": "int", "default": 360, "min": 180, "max": 1080 },
+    { "name": "speed_scale", "type": "float", "default": 1.0, "min": 0.25, "max": 4.0 }
+  ],
+  "requires": [],
+  "provides": ["runtime:loop", "system:input", "system:scene"],
+  "docs": "Provides window.BOXZ with state, input edge detection, a fixed-timestep loop with a frame clamp, and BOXZ.step(n) for deterministic headless testing. Exactly one animation frame loop exists per project by construction."
+}

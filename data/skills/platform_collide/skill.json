@@ -1,0 +1,64 @@
+{
+  "id": "platform_collide",
+  "name": "Platforms and collision",
+  "category": "physics",
+  "version": "1.0.0",
+  "description": "Creates ground plus level platforms and resolves the player against them: landing, wall blocking, world bounds, fall-out respawn.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "ground_height",
+      "type": "int",
+      "default": 40,
+      "min": 8,
+      "max": 200
+    },
+    {
+      "name": "platforms",
+      "type": "string",
+      "default": "[[220,270,120],[400,200,120],[120,140,100]]",
+      "description": "JSON list of [x, y, width] pixel triples."
+    },
+    {
+      "name": "color",
+      "type": "color",
+      "default": "#3a4a5a"
+    }
+  ],
+  "requires": [
+    "object:player",
+    "system:physics",
+    "system:movement"
+  ],
+  "provides": [
+    "system:collision"
+  ],
+  "assertions": [
+    {
+      "id": "player_lands_on_ground",
+      "expr": "var p=BOXZ.get('player');p.x=400;p.y=0;p.vy=0;p.onGround=false;BOXZ.step(240);var q=BOXZ.get('player');var y0=q.y, g0=q.onGround;BOXZ.step(30);(g0===true && Math.abs(BOXZ.get('player').y-y0)<0.5)",
+      "description": "an object dropped from the top ends up resting and stays put (x=400 is clear of the small platforms)"
+    },
+    {
+      "id": "landing_zeroes_velocity",
+      "expr": "var p=BOXZ.get('player');p.y=BOXZ.params.height-140;p.vy=200;p.onGround=false;BOXZ.step(120);(Math.abs(BOXZ.get('player').vy)<1.0 && BOXZ.get('player').onGround===true)",
+      "description": "vertical velocity is zeroed on landing"
+    },
+    {
+      "id": "world_bounds_clamp_x",
+      "expr": "var p=BOXZ.get('player');p.x=-50;BOXZ.step(2);(BOXZ.get('player').x>=0)",
+      "description": "the player cannot leave the world on the left"
+    }
+  ],
+  "docs": "Ordered after gravity_jump so the integrator runs before resolution.",
+  "after": [
+    "simple_movement",
+    "gravity_jump"
+  ]
+}

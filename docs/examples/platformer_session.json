@@ -1,0 +1,515 @@
+[
+  {
+    "input": "Make a platformer with jumping, red enemies, three hearts, and a queen at the end.",
+    "parsed": {
+      "text": "Make a platformer with jumping, red enemies, three hearts, and a queen at the end.",
+      "task": "build_game",
+      "goal": "Make a platformer with jumping, red enemies, three hearts, and a queen at the end.",
+      "genre": "platformer",
+      "concepts": [
+        "player",
+        "movement",
+        "jump",
+        "gravity",
+        "platforms",
+        "goal",
+        "enemies",
+        "health"
+      ],
+      "skills": [
+        "create_player",
+        "keyboard_controls",
+        "gravity_jump",
+        "platform_collide",
+        "win_condition",
+        "enemy_patrol",
+        "health_system",
+        "ui_overlay",
+        "hud_score",
+        "style_dark_arcade"
+      ],
+      "gaps": [],
+      "colors": {
+        "enemy": "#e05252"
+      },
+      "counts": {
+        "health": 3
+      },
+      "preferences": {},
+      "constraints": [],
+      "unknown_entities": [],
+      "is_modification": false,
+      "needs_research": false,
+      "research_reasons": [],
+      "needs_clarification": false,
+      "clarification": "",
+      "assumptions": [
+        "dark arcade theme, since no visual style was described"
+      ]
+    },
+    "research_decision": {
+      "needed": false,
+      "reasons": []
+    },
+    "research": null,
+    "blueprint": {
+      "task": "build_game",
+      "goal": "Make a platformer with jumping, red enemies, three hearts, and a queen at the end.",
+      "skills": [
+        {
+          "id": "create_player",
+          "params": {
+            "width": 26,
+            "height": 30
+          }
+        },
+        {
+          "id": "simple_movement",
+          "params": {}
+        },
+        {
+          "id": "keyboard_controls",
+          "params": {
+            "speed": 200.0
+          }
+        },
+        {
+          "id": "gravity_jump",
+          "params": {}
+        },
+        {
+          "id": "platform_collide",
+          "params": {}
+        },
+        {
+          "id": "win_condition",
+          "params": {
+            "label": "queen"
+          }
+        },
+        {
+          "id": "enemy_patrol",
+          "params": {
+            "color": "#e05252"
+          }
+        },
+        {
+          "id": "health_system",
+          "params": {
+            "max_health": 3
+          }
+        },
+        {
+          "id": "ui_overlay",
+          "params": {}
+        },
+        {
+          "id": "hud_score",
+          "params": {}
+        },
+        {
+          "id": "style_dark_arcade",
+          "params": {}
+        }
+      ],
+      "acceptance": [
+        "player_exists",
+        "player_starts_airborne",
+        "right_key_moves_player",
+        "left_key_moves_player",
+        "release_stops_player",
+        "gravity_pulls_down",
+        "jump_from_ground",
+        "no_double_jump",
+        "player_lands_on_ground",
+        "landing_zeroes_velocity",
+        "world_bounds_clamp_x",
+        "enemies_exist",
+        "enemy_stays_in_lane",
+        "enemy_moves_over_time",
+        "starts_at_max_health",
+        "enemy_contact_damages",
+        "invulnerability_blocks_repeat",
+        "zero_health_loses",
+        "goal_exists",
+        "reaching_goal_wins",
+        "no_win_when_far",
+        "score_element_renders",
+        "lives_element_renders",
+        "win_banner_appears"
+      ],
+      "research": "none",
+      "queries": [],
+      "assumptions": [],
+      "clarifications": [],
+      "title": "Platformer",
+      "viewport": [
+        640,
+        360
+      ]
+    },
+    "blueprint_compact": "task=build_game\ngoal=Make a platformer with jumping, red enemies, three hearts, and a queen at the end.\ntitle=Platformer\nskills=create_player(width=26,height=30) simple_movement keyboard_controls(speed=200.0) gravity_jump platform_collide win_condition(label=queen) enemy_patrol health_system ui_overlay hud_score style_dark_arcade",
+    "selected_skills": [
+      "create_player",
+      "simple_movement",
+      "keyboard_controls",
+      "gravity_jump",
+      "platform_collide",
+      "win_condition",
+      "enemy_patrol",
+      "health_system",
+      "ui_overlay",
+      "hud_score",
+      "style_dark_arcade"
+    ],
+    "execution": "verified",
+    "execution_order": [
+      "create_player",
+      "enemy_patrol",
+      "keyboard_controls",
+      "gravity_jump",
+      "simple_movement",
+      "platform_collide",
+      "health_system",
+      "win_condition",
+      "ui_overlay",
+      "style_dark_arcade",
+      "hud_score"
+    ],
+    "test_result": "31 passed, 0 failed, 1 need a real browser",
+    "failures": [],
+    "repairs": [],
+    "outcome": "build",
+    "reason": "",
+    "caveats": [],
+    "message": "Built a 11-skill project (game.js, style.css, index.html). 31 behaviour checks passed in a headless browser. 1 visual check(s) need a real browser to confirm. Open index.html to play.",
+    "trace": [
+      "understood: task=build_game genre=platformer",
+      "blueprint: create_player, simple_movement, keyboard_controls, gravity_jump, platform_collide, win_condition, enemy_patrol, health_system, ui_overlay, hud_score, style_dark_arcade"
+    ]
+  },
+  {
+    "input": "Add gravity and jumping to my existing player.",
+    "parsed": {
+      "text": "Add gravity and jumping to my existing player.",
+      "task": "modify_project",
+      "goal": "Add gravity and jumping to my existing player.",
+      "genre": null,
+      "concepts": [
+        "player",
+        "jump",
+        "gravity"
+      ],
+      "skills": [
+        "create_player",
+        "gravity_jump"
+      ],
+      "gaps": [],
+      "colors": {},
+      "counts": {},
+      "preferences": {},
+      "constraints": [],
+      "unknown_entities": [],
+      "is_modification": true,
+      "needs_research": false,
+      "research_reasons": [],
+      "needs_clarification": false,
+      "clarification": "",
+      "assumptions": []
+    },
+    "research_decision": {
+      "needed": false,
+      "reasons": []
+    },
+    "research": null,
+    "blueprint": null,
+    "blueprint_compact": null,
+    "selected_skills": [],
+    "execution": null,
+    "execution_order": null,
+    "test_result": null,
+    "failures": [],
+    "repairs": [],
+    "outcome": "modify",
+    "reason": "no_change_needed",
+    "caveats": [],
+    "message": "I looked at this project and that change does not map to anything I can alter. It already has: create_player, enemy_patrol, keyboard_controls, gravity_jump, simple_movement, platform_collide, health_system, win_condition, ui_overlay, style_dark_arcade, hud_score. Things I can change: speed, colour, gravity, jump power, lives, enemy count, or add a capability.",
+    "trace": [
+      "understood: task=modify_project genre=None",
+      "P1: modifying project ['create_player', 'enemy_patrol', 'keyboard_controls', 'gravity_jump', 'simple_movement', 'platform_collide', 'health_system', 'win_condition', 'ui_overlay', 'style_dark_arcade', 'hud_score'] -> +[]"
+    ]
+  },
+  {
+    "input": "Make the game look more polished.",
+    "parsed": {
+      "text": "Make the game look more polished.",
+      "task": "modify_project",
+      "goal": "Make the game look more polished.",
+      "genre": null,
+      "concepts": [
+        "theme"
+      ],
+      "skills": [
+        "style_dark_arcade"
+      ],
+      "gaps": [],
+      "colors": {},
+      "counts": {},
+      "preferences": {},
+      "constraints": [],
+      "unknown_entities": [],
+      "is_modification": true,
+      "needs_research": false,
+      "research_reasons": [],
+      "needs_clarification": false,
+      "clarification": "",
+      "assumptions": [
+        "dark arcade theme (no other theme named)"
+      ]
+    },
+    "research_decision": {
+      "needed": false,
+      "reasons": []
+    },
+    "research": null,
+    "blueprint": {
+      "task": "modify_project",
+      "goal": "Make the game look more polished.",
+      "skills": [
+        {
+          "id": "create_player",
+          "params": {
+            "color": "#4da3ff",
+            "width": 26,
+            "height": 30,
+            "start_x": 40,
+            "start_y": 40
+          }
+        },
+        {
+          "id": "enemy_patrol",
+          "params": {
+            "count": 3,
+            "speed": 70.0,
+            "color": "#e05252",
+            "width": 26,
+            "height": 26,
+            "y": 240
+          }
+        },
+        {
+          "id": "keyboard_controls",
+          "params": {
+            "speed": 200.0,
+            "wasd": false
+          }
+        },
+        {
+          "id": "gravity_jump",
+          "params": {
+            "gravity": 1800.0,
+            "jump_power": 620.0,
+            "max_fall": 900.0,
+            "keys": "space"
+          }
+        },
+        {
+          "id": "simple_movement",
+          "params": {
+            "wrap_edges": false
+          }
+        },
+        {
+          "id": "platform_collide",
+          "params": {
+            "ground_height": 40,
+            "platforms": "[[220,270,120],[400,200,120],[120,140,100]]",
+            "color": "#3a4a5a"
+          }
+        },
+        {
+          "id": "health_system",
+          "params": {
+            "max_health": 3,
+            "invulnerable_ms": 1000,
+            "on_damage": "hurt"
+          }
+        },
+        {
+          "id": "win_condition",
+          "params": {
+            "label": "queen",
+            "color": "#ffd166",
+            "width": 30,
+            "height": 46,
+            "require_collectibles": false
+          }
+        },
+        {
+          "id": "ui_overlay",
+          "params": {
+            "show_touch": false
+          }
+        },
+        {
+          "id": "style_dark_arcade",
+          "params": {
+            "bg_color": "#0e1116",
+            "fg_color": "#e6edf3",
+            "panel_color": "#151b23",
+            "accent_color": "#3ddc97",
+            "glow_color": "#1f6f52",
+            "win_color": "#3ddc97",
+            "lose_color": "#e05252"
+          }
+        },
+        {
+          "id": "hud_score",
+          "params": {
+            "show_score": true,
+            "show_lives": true,
+            "show_banner": true
+          }
+        },
+        {
+          "id": "background_design",
+          "params": {}
+        },
+        {
+          "id": "animation",
+          "params": {}
+        }
+      ],
+      "acceptance": [
+        "player_exists",
+        "player_starts_airborne",
+        "right_key_moves_player",
+        "left_key_moves_player",
+        "release_stops_player",
+        "gravity_pulls_down",
+        "jump_from_ground",
+        "no_double_jump",
+        "player_lands_on_ground",
+        "landing_zeroes_velocity",
+        "world_bounds_clamp_x",
+        "enemies_exist",
+        "enemy_stays_in_lane",
+        "enemy_moves_over_time",
+        "starts_at_max_health",
+        "enemy_contact_damages",
+        "invulnerability_blocks_repeat",
+        "zero_health_loses",
+        "goal_exists",
+        "reaching_goal_wins",
+        "no_win_when_far",
+        "score_element_renders",
+        "lives_element_renders",
+        "win_banner_appears"
+      ],
+      "research": "none",
+      "queries": [],
+      "assumptions": [],
+      "clarifications": [],
+      "title": "Boxz project",
+      "viewport": [
+        640,
+        360
+      ]
+    },
+    "blueprint_compact": "task=modify_project\ngoal=Make the game look more polished.\nskills=create_player(width=26,height=30) enemy_patrol keyboard_controls(speed=200.0) gravity_jump simple_movement platform_collide health_system win_condition(label=queen) ui_overlay style_dark_arcade hud_score background_design animation",
+    "selected_skills": [
+      "create_player",
+      "enemy_patrol",
+      "keyboard_controls",
+      "gravity_jump",
+      "simple_movement",
+      "platform_collide",
+      "health_system",
+      "win_condition",
+      "ui_overlay",
+      "style_dark_arcade",
+      "hud_score",
+      "background_design",
+      "animation"
+    ],
+    "execution": "verified",
+    "execution_order": [
+      "create_player",
+      "enemy_patrol",
+      "keyboard_controls",
+      "gravity_jump",
+      "simple_movement",
+      "platform_collide",
+      "health_system",
+      "win_condition",
+      "ui_overlay",
+      "background_design",
+      "style_dark_arcade",
+      "hud_score",
+      "animation"
+    ],
+    "test_result": "34 passed, 0 failed, 1 need a real browser",
+    "failures": [],
+    "repairs": [],
+    "outcome": "modify",
+    "reason": "added_skills",
+    "caveats": [],
+    "message": "Built a 13-skill project (game.js, style.css, index.html). 34 behaviour checks passed in a headless browser. 1 visual check(s) need a real browser to confirm. Open index.html to play.",
+    "trace": [
+      "understood: task=modify_project genre=None",
+      "P1: modifying project ['create_player', 'enemy_patrol', 'keyboard_controls', 'gravity_jump', 'simple_movement', 'platform_collide', 'health_system', 'win_condition', 'ui_overlay', 'style_dark_arcade', 'hud_score'] -> +['background_design', 'animation']"
+    ]
+  },
+  {
+    "input": "Change the controls from WASD to arrow keys.",
+    "parsed": {
+      "text": "Change the controls from WASD to arrow keys.",
+      "task": "modify_project",
+      "goal": "Change the controls from WASD to arrow keys.",
+      "genre": null,
+      "concepts": [
+        "movement"
+      ],
+      "skills": [
+        "keyboard_controls"
+      ],
+      "gaps": [],
+      "colors": {},
+      "counts": {},
+      "preferences": {
+        "input": "arrows"
+      },
+      "constraints": [
+        "arrows only, not wasd"
+      ],
+      "unknown_entities": [],
+      "is_modification": true,
+      "needs_research": false,
+      "research_reasons": [],
+      "needs_clarification": false,
+      "clarification": "",
+      "assumptions": []
+    },
+    "research_decision": {
+      "needed": false,
+      "reasons": []
+    },
+    "research": null,
+    "blueprint": null,
+    "blueprint_compact": null,
+    "selected_skills": [],
+    "execution": null,
+    "execution_order": null,
+    "test_result": null,
+    "failures": [],
+    "repairs": [],
+    "outcome": "modify",
+    "reason": "no_change_needed",
+    "caveats": [],
+    "message": "controls use the arrow keys only -- but this project already does that, so nothing changed.",
+    "trace": [
+      "understood: task=modify_project genre=None",
+      "P1: parameter change is a no-op on this project"
+    ]
+  }
+]

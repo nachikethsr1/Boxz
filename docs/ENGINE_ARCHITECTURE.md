@@ -1,0 +1,239 @@
+# The Boxz engine
+
+**What this document is.** The architecture of the part of Boxz that turns a
+sentence into a running, tested project. It describes what is implemented, what
+is verified, and where the seams are. It is not a plan.
+
+**Status.** Implemented and verified by `pytest` (935 passed, 56 skipped) and by
+eight end-to-end scenarios driven through the real engine. Nothing below is
+described as working because it should work.
+
+---
+
+## 1. Why the engine exists
+
+A language model emits text. A game is not text: it is a program with state, an
+update order, and behaviour that either happens or does not. The engine's job is
+to make the model's contribution *small, checkable and safe*:
+
+- the model contributes a **plan** (skill ids and parameters), never source;
+- the plan is validated against a registry that the model cannot extend;
+- execution, testing and repair report what was observed, not what was intended.
+
+The 30M model is not special here. It is one possible *proposer*, and it enters
+at one seam (§7). Everything else works without it.
+
+## 2. The pipeline
+
+```
+user text
+   |
+   v
+[ understanding ]  structured request: task, genre, concepts, constraints,
+   |               colours, counts, gaps, unknowns
+   v
+[ decision ]  ---- build | modify(parameter|skill|none) | clarify | refuse | answer
+   |      \
+   |       \-- research (only when the engine does not know the domain)
+   v
+[ blueprint ]  validated: task, goal, skills[{id,params}], order, acceptance
+   |
+   v
+[ orchestrator ]  validate -> resolve -> compose -> write -> execute -> verify
+   |                                                              |
+   |                                                              v
+   |                                                        [ repair ] bounded
+   v
+project on disk (outside the context) + structured result
+```
+
+Planning, execution, testing, repair and the final response are separate
+modules with separate return types. No stage reaches back into an earlier one;
+a repair produces a new composed project and a new test report.
+
+## 3. Decision engine
+
+`boxz/plan/decision.py`, `boxz/plan/understanding.py`.
+
+`understand(text, registry)` produces an `Understood`: `task`, `genre`,
+`concepts`, `skills`, `gaps`, `colors`, `counts`, `preferences`, `constraints`,
+`unknown_entities`, `needs_research`, `needs_clarification`, `assumptions`.
+Task type is **not** game-only — `build_game`, `build_ui`, `modify_project`,
+`explain`, `research`, `math`, `chat`.
+
+The decision is a small policy, each branch traceable:
+
+| outcome | when | guarantee |
+|---|---|---|
+| `build` | a build/UI request with at least one real skill | blueprint present |
+| `modify` | a change to an existing project | never rebuilds from templates |
+| `clarify` | missing target, ambiguous request, out-of-range value | quotes the bound / asks the question |
+| `refuse` | a fatal capability gap (`3d`, multiplayer, …) | no blueprint; names what exists |
+| `answer` | explain / chat / math | no project |
+
+Modification is three-tiered, and the tier is recorded as `reason`:
+`parameter` (a declared value moves) → `added_skills` (a capability is added) →
+`no_change_needed` (nothing attributable; says so instead of rebuilding). A
+"change" that sets a value the project already has is reported as
+`no_change_needed`, not as a change.
+
+Clarification is asked only when a **default would be unsafe** — which project
+to modify, a value outside its declared range, a request with no actionable
+content. A missing colour is not a question; it is an assumption, and the
+assumption is listed in the blueprint.
+
+## 4. Skills
+
+`boxz/skills/schema.py`, `registry.py`, `composer.py`, `verify.py`;
+`data/skills/*/skill.json` + source. 19 directories: `_runtime` plus 18 skills.
+
+A manifest declares `id`, `name`, `description`, `category`, `version`,
+`files`, `params` (type, default, min/max), `requires`, `provides`, `after`,
+`conflicts`, `assertions` (with `tier`), `docs`. See
+`docs/HOW_TO_ADD_A_SKILL.md`.
+
+Two declarations that are deliberately separate:
+
+- `requires` = **existence** ("a player object must already be in the scene");
+- `after` = **ordering** ("register me after `gravity_jump`").
+
+Conflating them inverted the physics pipeline once. It is the single most
+important schema decision in the skills layer.
+
+## 5. Composer
+
+`Composer.compose(selections, title, project_params)` → three files.
+
+- **Ordering** is `rank = max(own_phase*10, max(rank(dep)+1) for dep in after)`,
+  cycle-checked by a Kahn count before sorting. Phases: core 0, visual 10,
+  entities 20, input 30, physics 40, motion 42, rules 50, ui 90. Registration
+  order is monotone in composed order, so two skills can never swap at runtime.
+- **Slots** are the only channel between skills. An exclusive slot (`system:controls`,
+  `style:theme`, …) refuses a second provider by name.
+- **Parameters** are substituted as language-correct literals: a JSON string in
+  JavaScript, a bare token in CSS (quoted CSS colours were silently dropped by
+  the browser — a theme looked applied and painted nothing), escaped in HTML.
+  An undeclared or unsafe placeholder is a build error.
+- **No concatenation.** A skill is a declaration plus source written against a
+  shared contract; conflicts are resolved by the slot/phase model, not by
+  ordering hacks or per-case special-casing.
+
+Verified order for a platformer:
+`create_player → keyboard_controls → gravity_jump → simple_movement →
+platform_collide → ui_overlay → background_design → sprite_render → hud_score`.
+
+## 6. Blueprint
+
+`boxz/plan/blueprint.py`. Strict schema; the model output boundary.
+
+`parse_blueprint(raw, registry)` rejects: unknown task, empty skills, unknown
+skill id, undeclared parameter, out-of-range value, duplicated skill, unmet
+requirement, non-object input. `validate_semantic` adds slot/conflict/dependency
+checks. Errors are collected, not short-circuited.
+
+Serialisation for a 512-token context: `render_compact()` /
+`from_compact()`. Compact drops empty keys, drops parameters already at their
+registry default, and emits one line per section — and it parses back through
+`parse_blueprint`, so it cannot bypass a rule.
+
+Measured on the scenario-B platformer (11 skills): full JSON **1246 chars**;
+compact **331 chars** (~83 tokens at the 4-chars-per-token rule of thumb);
+compact with acceptance included **817 chars**. Acceptance criteria are derived
+from the skills, so the plan usually does not need to carry them. See
+`docs/examples/platformer_session.json`.
+
+## 7. Model integration (the seam)
+
+`DecisionEngine(registry, proposer=..., use_model=True)`.
+
+`proposer(text, schema) -> dict` is the *only* place a model touches the engine.
+Its output goes through `parse_blueprint` and `reconcile` exactly like anything
+else: it may choose parameters and add decorative capabilities, and it may not
+drop a stated requirement or invent a skill. A rejected proposal is recorded in
+the trace and the deterministic plan is used.
+
+The model is consulted **only where the rules are unsure** — an unfamiliar game
+to emulate, a genre outside the table, or research findings that need
+interpreting. A known genre does not call the model at all. That keeps the
+engine working when the model is weak, absent, or wrong, and keeps the
+deterministic path auditable.
+
+## 8. Execution and repair
+
+`boxz/plan/orchestrator.py`. Stages: `validate → compose → write → verify →
+(repair)`. Projects are written to a workspace directory and only a path, a
+summary and failures travel back — the project itself never enters the context.
+
+Repair is narrow by construction: it may adjust a *parameter* that an assertion
+implicates, and it is kept only if it strictly improves the result and breaks
+nothing. Attempts are recorded (`attempt`, `reason`, `fixed`, `broke`) and the
+loop stops at `max_repairs` or on a repeated attempt. A plan that is invalid at
+`validate` never reaches the filesystem.
+
+## 9. Testing: what is actually verified
+
+`boxz/skills/verify.py` runs each skill's assertions in jsdom against
+`window.BOXZ`, with a canvas and computed-style shim.
+
+| tier | meaning | how it is reported |
+|---|---|---|
+| `headless` | real behaviour in jsdom | pass / fail |
+| `browser` | needs layout or paint jsdom lacks | **"needs a real browser"** — never a pass |
+| `human` | needs a person (does it feel good) | never automated; stated |
+
+So a report like `31 passed, 0 failed, 1 need a real browser` means exactly what
+it says: 31 behavioural checks observed, one cannot be checked here, and human
+play-testing is still outstanding. The verifier was proved to catch a real
+break — disabling the collision test turns landing assertions red.
+
+## 10. Research
+
+`boxz/plan/research.py`. Provider abstraction with `search`/`fetch`/`available`/
+`reachable`; `WikipediaProvider` (public API), `HttpProvider` (any JSON endpoint
+via `BOXZ_SEARCH_URL`, key by env var name), `NullProvider`.
+
+Pipeline: queries generated from the *gap* → bounded search → bounded fetch →
+readable-text extraction (nav/script/style stripped) → dedupe by fingerprint →
+`Specification` with **provenance per claim** (URL, title, retrieval time,
+query, excerpt) and an honesty tag: `source` / `interpretation` / `assumption` /
+`unknown`. A `Finding` cannot exist without a URL unless it is an assumption.
+
+Research must **change the plan** to have mattered: findings are mapped onto
+capabilities by `_apply_findings`, and if nothing is added the trace says so.
+
+In this environment the provider is configured and **unreachable** (egress
+closed). The engine reports `available: False, reason: "the search provider is
+configured but unreachable from this environment"`. It does not return an empty
+result as if the web had nothing to say, and it does not invent a citation.
+
+## 11. Chat integration
+
+`boxz/chat/engine.py` keeps the deterministic router. The skill planner is
+consulted only for turns the router admitted it could not answer — planner
+exceptions are swallowed into `last_plan`, and a successful run updates
+`current_project`. Non-build questions (`"what is CSS flexbox?"`) are handed
+back to the model. The router was not removed.
+
+## 12. Invariants
+
+1. One integrator per frame (`simple_movement` / `wrap_around`); everything else
+   sets velocity. Two integrators double the speed.
+2. Physics sets `vy`; motion integrates; rules resolve collisions; ui runs last.
+3. `always=true` systems survive game over.
+4. Slots are the only channel between skills; exclusive slots have one owner.
+5. A plan is not a project until it is written and tested.
+6. Nothing is called working without a passing acceptance test behind it, and
+   the limits of the test harness are stated with the result.
+7. The model may propose; it may not declare.
+
+## 13. Deliberate limits
+
+- No 3D, no multiplayer, no audio, no persistence of game state — these are
+  refused by name, with the alternatives listed.
+- `browser`-tier assertions and "does it feel good" are **not** verified here.
+- Research cannot reach the network in this sandbox; the provider the user
+  configures is untested against a live endpoint.
+- The deterministic planner's vocabulary is finite. It covers the genre table
+  in `understanding.py`; anything else depends on research or the model.
+- jsdom is not a browser: layout-dependent visual claims are unverifiable, and
+  this is reported rather than papered over.
