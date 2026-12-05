@@ -65,6 +65,7 @@ class ChatEngine:
         model_only: bool = False,
         planner: Any = None,
         use_planner: bool = True,
+        use_language: bool = True,
     ) -> None:
         self.model = model
         self.tokenizer = tokenizer
@@ -106,6 +107,33 @@ class ChatEngine:
             except Exception:      # pragma: no cover - optional component
                 self.planner = None
         self.last_plan: Any = None
+        #: The language-understanding engine, and the pending question it owns.
+        #: It runs *in front of* the planner: a request that cannot be read
+        #: never reaches skill selection, and a request that was answered with a
+        #: question cannot be built until the answer arrives.  Off by default
+        #: only in ``model_only`` mode, where the question is "what did the
+        #: weights learn", not "what did the system understand".
+        self.language = None
+        if use_language and not model_only:
+            try:
+                from ..nlp.engine import LanguageUnderstandingEngine
+                from ..nlp.lexicon import Vocabulary
+                self.language = LanguageUnderstandingEngine(
+                    getattr(self.planner, "registry", None),
+                    vocabulary=Vocabulary(
+                        registry=getattr(self.planner, "registry", None)))
+            except Exception:      # pragma: no cover - optional component
+                self.language = None
+        self.last_understanding: Any = None
+        #: Pending clarification state.  One per chat engine: two conversations
+        #: must not share a question.
+        self._pending = None
+        if self.language is not None:
+            try:
+                from ..nlp.clarification import ClarificationStore
+                self._pending = ClarificationStore()
+            except Exception:      # pragma: no cover - optional
+                self._pending = None
 
     # ------------------------------------------------------------------
     def reset(self) -> None:
@@ -217,6 +245,59 @@ class ChatEngine:
         text = (result.text or "")
         return "do not have a template" in text
 
+    def _understand(self, user_message: str) -> Optional[str]:
+        """Read the request before anything else touches it.
+
+        Returns:
+          * a clarification question to ask instead of answering, or
+          * the corrected text to pass on, or
+          * ``None`` when language understanding is off or had nothing to say.
+
+        The two things this guarantees, both required by the brief:
+        an ambiguous request can never reach the planner or the weights, and a
+        misspelled request is not rejected for being misspelled.
+        """
+        if self.language is None:
+            return None
+        try:
+            if self._pending is not None and self._pending.has_pending():
+                resolved = self._pending.resolve(user_message, self.language)
+                if resolved is not None:
+                    self.last_understanding = resolved.to_dict()
+                    if resolved.needs_clarification:
+                        return (resolved.clarification.question
+                                if resolved.clarification else
+                                resolved.summary())
+                    user_message = resolved.corrected_text
+            understanding = self.language.understand(user_message)
+            self.last_understanding = understanding.to_dict()
+            # Only build/modify requests are gated.  A question about CSS, an
+            # arithmetic sum or a chat turn must reach the engine that can
+            # answer it; making every turn pass a language gate would turn a
+            # focused engine into a bottleneck for the whole product.
+            if understanding.task not in ("build_game", "modify_project"):
+                return user_message
+            if understanding.needs_clarification:
+                self._pending.ask(understanding)
+                return (understanding.clarification.question
+                        if understanding.clarification else
+                        understanding.summary())
+            if understanding.invalid:
+                return (understanding.clarification.question
+                        if understanding.clarification else
+                        "What would you like me to build?")
+            return understanding.corrected_text or user_message
+        except Exception as exc:   # pragma: no cover - never break a chat
+            self.last_understanding = {
+                "error": f"{type(exc).__name__}: {exc}"}
+            return None
+
+    def _asked_a_question(self) -> bool:
+        """True when the last understanding ended in a clarification request."""
+        if not isinstance(self.last_understanding, dict):
+            return False
+        return self.last_understanding.get("status") == "needs_clarification"
+
     def _try_planner(self, user_message: str) -> Optional[ChatReply]:
         """Let the skill planner take the turn, when it can actually do it."""
         if self.planner is None:
@@ -243,9 +324,25 @@ class ChatEngine:
 
     def reply(self, user_message: str, cfg: Optional[GenerationConfig] = None) -> ChatReply:
         cfg = cfg or GenerationConfig()
+
+        # Language understanding runs first, before any engine or the weights.
+        # Two outcomes change the turn: a question to ask instead of answering,
+        # and a corrected request that the rest of the pipeline reads better.
+        original_message = user_message
+        understood = self._understand(user_message)
+        if understood is not None and self._asked_a_question():
+            self.conversation.add_user(original_message)
+            self.conversation.add_assistant(understood)
+            return ChatReply(
+                text=understood, tokens_generated=0, seconds=0.0,
+                finish_reason="clarification", prompt_tokens=0, prompt="",
+                tools={"clarification": self.last_understanding})
+        if understood:
+            user_message = understood
+
         planned = self.plan(user_message)
         self.last_route = planned
-        self.conversation.add_user(user_message)
+        self.conversation.add_user(original_message)
         if planned.used_math:
             return self._math_reply(planned, user_message)
         coding = self._try_coding(user_message)

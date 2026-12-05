@@ -96,6 +96,10 @@ class Understood:
     needs_clarification: bool = False
     clarification: str = ""
     assumptions: List[str] = field(default_factory=list)
+    #: Things the user explicitly forbade ("no enemies", "without coins").
+    #: Produced by the language engine and honoured by the planner; empty when
+    #: nothing negated was recognised.
+    negated_requirements: List[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -113,6 +117,7 @@ class Understood:
             "needs_clarification": self.needs_clarification,
             "clarification": self.clarification,
             "assumptions": list(self.assumptions),
+            "negated_requirements": list(self.negated_requirements),
         }
 
 

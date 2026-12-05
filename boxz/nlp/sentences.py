@@ -1,0 +1,376 @@
+"""Modules E and F -- sentence structure, relations, and negation.
+
+The brief's requirement is explicit: *"Do not treat every sentence as a bag of
+keywords."*  Three sentences share every content word and mean three different
+games:
+
+    "Player jumps over enemy."     -> jump_over,  subject=player
+    "Player jumps on enemy."       -> jump_on,    subject=player
+    "Enemy jumps over player."     -> jump_over,  subject=enemy
+
+So this module extracts (subject, action, target, relationship, negated) rather
+than a word list, and the engine below refuses to proceed when a request's word
+order does not determine who does what.
+
+Negation is handled as a *property of the relation*, not as a filter:
+
+    "Player can jump"            -> jump,      negated=False
+    "Player cannot jump"         -> jump,      negated=True
+    "Enemies don't attack"       -> attack,    negated=True   (enemies exist)
+    "Don't add enemies"          -> add_enemy, negated=True   (they do not)
+    "Make enemies not attack"    -> attack,    negated=True   (they do)
+
+The difference between the last three is the *verb* the negation binds to, which
+is why the scope has to be resolved rather than the word dropped.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Sequence, Set, Tuple
+
+from .lexicon import tokenize
+
+__all__ = ["Clause", "analyze_sentence", "split_sentences", "named_entities", "NEGATORS",
+           "ACTIONS", "PREPOSITION_RELATIONS", "ENTITY_NOUNS"]
+
+#: Words that negate.  Never removed, never corrected, always scoped.
+NEGATORS: Tuple[str, ...] = (
+    "not", "no", "never", "without", "cannot", "cant", "can't", "dont",
+    "don't", "doesnt", "doesn't", "didnt", "didn't", "wont", "won't", "isnt",
+    "isn't", "arent", "aren't", "shouldnt", "shouldn't", "wouldnt", "wouldn't",
+    "no", "none", "nothing", "nor", "neither", "avoid", "exclude", "except",
+    "unless", "disable", "disabled", "remove", "delete", "stop", "prevent",
+    "omit", "skip", "hide",
+)
+_NEGATOR_SET = {n.replace("'", "") for n in NEGATORS}
+
+#: Verbs that describe something to build or change.
+ACTIONS: Dict[str, Tuple[str, ...]] = {
+    "jump": ("jump", "jumps", "jumping", "jumped", "leap", "leaps", "hop",
+             "hops", "bounce", "vault"),
+    "move": ("move", "moves", "moving", "moved", "walk", "walks", "run",
+             "runs", "steer", "drive", "control", "controls", "go"),
+    "collect": ("collect", "collects", "collecting", "pick", "picks", "grab",
+                "grabs", "gather", "gathers"),
+    "attack": ("attack", "attacks", "attacking", "hit", "hits", "shoot",
+               "shoots", "damage", "damages", "kill", "kills", "hurt", "hurts",
+               "strike", "strikes"),
+    "chase": ("chase", "chases", "follow", "follows", "pursue", "track"),
+    "avoid": ("avoid", "avoids", "dodge", "dodges", "escape", "flee"),
+    "add": ("add", "adds", "adding", "include", "includes", "put", "puts",
+            "create", "creates", "make", "makes", "spawn", "spawns"),
+    "remove": ("remove", "removes", "delete", "deletes", "drop", "drops",
+               "take", "takes"),
+    "score": ("score", "scores", "count", "counts", "track", "tracks"),
+    "die": ("die", "dies", "lose", "loses", "respawn", "respawns"),
+    "win": ("win", "wins", "reach", "reaches", "finish", "finishes",
+            "complete", "completes"),
+    "face": ("face", "faces", "look", "looks", "turn", "turns"),
+}
+_ACTION_LOOKUP: Dict[str, str] = {}
+for _lemma, _forms in ACTIONS.items():
+    for _form in _forms:
+        _ACTION_LOOKUP[_form] = _lemma
+
+#: Verbs that talk *about* the build rather than describing gameplay inside it.
+#: "Make a platformer where the player jumps over enemies" is not an action of
+#: adding an enemy; the relation is jump_over.  Choosing the first verb in the
+#: sentence picked "make" and produced add_over, which is not a relation at all.
+_META_ACTIONS = frozenset({"add", "remove"})
+
+#: Rank used when choosing which verb describes the clause.
+_ACTION_RANK = {lemma: (1 if lemma in _META_ACTIONS else 0)
+                for lemma in ACTIONS}
+
+#: Prepositions that create a relationship between an action and its target.
+#: The value is the relationship suffix; ``over`` vs ``on`` is the difference
+#: between a platformer and a stomp-'em-up.
+PREPOSITION_RELATIONS: Dict[str, str] = {
+    "over": "over", "on": "on", "onto": "onto", "into": "into", "at": "at",
+    "to": "to", "toward": "toward", "towards": "toward", "from": "from",
+    "with": "with", "against": "against", "through": "through",
+    "under": "under", "above": "above", "below": "below", "past": "past",
+    "across": "across", "around": "around", "behind": "behind",
+    "beside": "beside", "near": "near", "after": "after", "before": "before",
+    "for": "for", "by": "by",
+}
+
+#: Nouns that name an entity in a game.  Kept small and game-specific: the
+#: point is to know *which* words can be a subject or target, not to tag every
+#: noun in English.
+ENTITY_NOUNS: Dict[str, str] = {
+    "player": "player", "hero": "player", "character": "player",
+    "avatar": "player", "protagonist": "player", "box": "player",
+    "square": "player", "figure": "player", "you": "player",
+    "enemy": "enemy", "enemies": "enemy", "foe": "enemy", "foes": "enemy",
+    "monster": "enemy", "monsters": "enemy", "zombie": "enemy",
+    "zombies": "enemy", "opponent": "enemy", "opponents": "enemy",
+    "villain": "enemy", "badguy": "enemy", "boss": "enemy",
+    "coin": "collectible", "coins": "collectible", "gem": "collectible",
+    "gems": "collectible", "collectible": "collectible",
+    "collectibles": "collectible", "pickup": "collectible",
+    "pickups": "collectible", "item": "collectible", "items": "collectible",
+    "platform": "platform", "platforms": "platform", "ground": "platform",
+    "floor": "platform", "wall": "platform", "walls": "platform",
+    "block": "platform", "blocks": "platform", "obstacle": "platform",
+    "projectile": "projectile", "projectiles": "projectile",
+    "bullet": "projectile", "bullets": "projectile", "missile": "projectile",
+    "arrow": "projectile", "arrows": "projectile",
+    "queen": "character", "king": "character", "princess": "character",
+    "prince": "character", "knight": "character", "wizard": "character",
+    "dragon": "character", "ghost": "character", "slime": "character",
+    "robot": "character", "alien": "character", "skeleton": "character",
+    "spider": "character", "bat": "character", "npc": "character",
+    "health": "resource", "heart": "resource", "hearts": "resource",
+    "lives": "resource", "life": "resource", "score": "resource",
+    "key": "collectible", "keys": "collectible", "door": "goal",
+    "exit": "goal", "goal": "goal", "finish": "goal", "checkpoint": "goal",
+}
+
+#: Determiners and quantifiers that precede an entity and carry count.
+_QUANTIFIERS: Dict[str, Optional[int]] = {
+    "a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "single": 1,
+    "double": 2, "another": 1, "second": 2, "third": 3, "some": None,
+    "many": None, "several": None, "a couple of": 2,
+}
+
+_NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+                 "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+                 "eleven": 11, "twelve": 12, "twenty": 20}
+
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?;\n])\s+|\s+\b(?:but|however|although)\b\s+",
+                             re.I)
+
+
+@dataclass
+class Clause:
+    """One (subject, action, target, relationship) with its negation."""
+
+    subject: str = ""
+    subject_surface: str = ""
+    action: str = ""
+    action_surface: str = ""
+    target: str = ""
+    target_surface: str = ""
+    relationship: str = ""
+    negated: bool = False
+    #: Where in the clause the negation applied, for debugging.
+    negation_scope: str = ""
+    text: str = ""
+    confidence: float = 1.0
+    #: Set when the clause's roles could not be assigned unambiguously.
+    unresolved: bool = False
+    notes: List[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return {
+            "subject": self.subject, "action": self.action,
+            "target": self.target, "relationship": self.relationship,
+            "negated": self.negated, "negation_scope": self.negation_scope,
+            "subject_surface": self.subject_surface,
+            "action_surface": self.action_surface,
+            "target_surface": self.target_surface,
+            "text": self.text, "confidence": self.confidence,
+            "unresolved": self.unresolved, "notes": list(self.notes),
+        }
+
+
+def split_sentences(text: str) -> List[str]:
+    """Split on sentence boundaries and contrastive conjunctions.
+
+    "Make a game with no enemies, but add three enemies" is two requirements
+    that contradict each other.  Keeping them as one clause would hide the
+    contradiction, which is the whole point of splitting here.
+    """
+    parts = [p.strip() for p in _SENTENCE_SPLIT.split(text or "") if p.strip()]
+    return parts or ([text.strip()] if (text or "").strip() else [])
+
+
+#: Ways a user introduces a name.  A name is user-defined vocabulary: it must
+#: never be spell-corrected, and two names that look alike must not be merged.
+_NAMING = re.compile(
+    r"\b(?:named|called|name[ds]?|titled)\s+[\"']?([A-Za-z][A-Za-z0-9'_-]*)")
+
+
+def named_entities(text: str) -> List[str]:
+    """Names the user explicitly introduced."""
+    return [m.group(1) for m in _NAMING.finditer(text or "")]
+
+
+def _normalise_word(word: str) -> str:
+    return word.lower().replace("'", "").strip(",.;:!?\"()[]")
+
+
+def _is_negator(word: str) -> bool:
+    return _normalise_word(word) in _NEGATOR_SET
+
+
+def analyze_sentence(sentence: str) -> Clause:
+    """Extract the meaning structure of one clause."""
+    clause = Clause(text=sentence)
+    tokens = tokenize(sentence)
+    if not tokens:
+        return clause
+
+    lower = [_normalise_word(t) for t in tokens]
+
+    # ---- subjects and targets from entity nouns ---------------------
+    entity_positions: List[Tuple[int, str, str]] = []   # (index, lemma, surface)
+    for index, word in enumerate(lower):
+        lemma = ENTITY_NOUNS.get(word)
+        if lemma:
+            entity_positions.append((index, lemma, tokens[index]))
+
+    # ---- action ------------------------------------------------------
+    # Pick the verb that describes the game, not the one that describes the
+    # request.  Candidates are ranked so a gameplay verb beats a meta-verb, and
+    # among equals the earlier one wins (English puts the main verb first).
+    action_index: Optional[int] = None
+    action_lemma = ""
+    best_rank = 99
+    for index, word in enumerate(lower):
+        if any(pos == index for pos, _, _ in entity_positions) and word not in (
+                "score", "finish", "run", "dodge"):
+            continue
+        lemma = _ACTION_LOOKUP.get(word)
+        if not lemma:
+            continue
+        rank = _ACTION_RANK.get(lemma, 0)
+        if rank < best_rank:
+            action_index, action_lemma, best_rank = index, lemma, rank
+
+    if action_index is not None:
+        clause.action = action_lemma
+        clause.action_surface = tokens[action_index]
+    else:
+        clause.notes.append("no action verb found")
+
+    # ---- relationship via preposition --------------------------------
+    prep_index: Optional[int] = None
+    if action_index is not None:
+        for index in range(action_index + 1, len(lower)):
+            prep = PREPOSITION_RELATIONS.get(lower[index])
+            if prep:
+                prep_index = index
+                if clause.action:
+                    clause.relationship = f"{clause.action}_{prep}"
+                break
+
+    # ---- assign subject and target ----------------------------------
+    before = [(i, l, s) for i, l, s in entity_positions
+              if action_index is None or i < action_index]
+    after = [(i, l, s) for i, l, s in entity_positions
+             if action_index is not None and i > action_index]
+
+    # An entity separated by "over/on/at" from the action is the *target* even
+    # if it appears before the verb in a relative clause ("enemy player jumps
+    # over" is word salad; see the ambiguity detector for that case).
+    if before:
+        clause.subject, clause.subject_surface = before[0][1], before[0][2]
+    if after:
+        # prefer an entity after the preposition, else the nearest after
+        chosen = after[0]
+        if prep_index is not None:
+            post_prep = [e for e in after if e[0] > prep_index]
+            if post_prep:
+                chosen = post_prep[0]
+        clause.target, clause.target_surface = chosen[1], chosen[2]
+    elif prep_index is not None:
+        # "player jumps over" -- the target was elided
+        clause.notes.append("preposition with no object after it")
+
+    # ---- passive voice ----------------------------------------------
+    # "coins collect by player": the thing before the verb is the *object*, and
+    # the actor follows "by".  Left alone, this reads as subject=collectible
+    # action=collect target=player -- which is the opposite of what was said.
+    if action_index is not None and clause.subject == "collectible":
+        by_index = next((i for i in range(action_index + 1, len(lower))
+                         if lower[i] == "by"), None)
+        if by_index is not None:
+            actor = next(((i, l, s) for i, l, s in entity_positions
+                          if i > by_index and l in ("player", "enemy")), None)
+            if actor is not None:
+                clause.notes.append("passive voice: subject and object swapped")
+                clause.subject, clause.subject_surface = actor[1], actor[2]
+                clause.target, clause.target_surface = "collectible", \
+                    clause.text.split()[0].strip(",.;:")
+                clause.relationship = ""
+
+    # ---- negation, scoped -------------------------------------------
+    negated, scope = _scope_negation(lower, action_index)
+    clause.negated = negated
+    clause.negation_scope = scope
+
+    # ---- how sure are we about the roles? ---------------------------
+    clause.confidence = _role_confidence(clause, entity_positions, action_index,
+                                         prep_index, lower)
+    if clause.confidence < 0.6:
+        clause.unresolved = True
+    return clause
+
+
+def _scope_negation(lower: Sequence[str],
+                    action_index: Optional[int]) -> Tuple[bool, str]:
+    """Decide whether a negator binds to this clause's action.
+
+    A negator binds to the action when it precedes it, or when it is the
+    "not" in "make X not <action>".  A negator in a preceding clause about a
+    different verb does not reach forward.
+    """
+    if action_index is None:
+        for index, word in enumerate(lower):
+            if _is_negator(word):
+                return True, f"negator {word!r} with no action in clause"
+        return False, ""
+
+    for index in range(0, action_index):
+        word = lower[index]
+        if _is_negator(word):
+            # "without enemies" negates the *entity*, not the action
+            if word == "without":
+                return True, "without <entity>"
+            return True, f"negator {word!r} before action"
+    # "enemies not attack" -- negator directly before the action
+    if action_index > 0 and _is_negator(lower[action_index - 1]):
+        return True, "negator immediately before action"
+    # a negator after the action negates the *object* ("add enemies but not
+    # three") only when a contrast marker is present; treat it as advisory
+    for index in range(action_index + 1, len(lower)):
+        if _is_negator(lower[index]):
+            return True, f"negator {lower[index]!r} after action"
+    return False, ""
+
+
+def _role_confidence(clause: Clause,
+                     entities: Sequence[Tuple[int, str, str]],
+                     action_index: Optional[int],
+                     prep_index: Optional[int],
+                     lower: Sequence[str]) -> float:
+    """How strongly does the word order determine who does what.
+
+    This is the score that makes "player enemy jump" ask a question instead of
+    guessing.  Two entities before the verb, with no preposition, is
+    genuinely undetermined English.
+    """
+    score = 1.0
+    if action_index is None:
+        # no verb: an entity list, not a relation.  Fine for "add three coins",
+        # but the caller decides whether that matters.
+        return 0.75 if entities else 0.5
+    if not clause.subject:
+        score -= 0.25
+    if not clause.target and not clause.relationship.endswith(("_over", "_on")):
+        score -= 0.1
+    before = [e for e in entities if e[0] < action_index]
+    after = [e for e in entities if e[0] > action_index]
+    # two candidate subjects before one verb, no preposition to disambiguate
+    if len(before) >= 2 and prep_index is None:
+        score -= 0.45
+    # entity order does not match the usual subject-first reading
+    if len(before) >= 2 and len(after) == 0 and prep_index is not None:
+        score -= 0.2
+    if prep_index is not None and not after:
+        score -= 0.2
+    return round(max(0.0, min(1.0, score)), 3)

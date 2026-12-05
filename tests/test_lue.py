@@ -1,0 +1,543 @@
+"""Unit tests for the Language Understanding Engine.
+
+Each module is tested where it lives: normalizer, lexicon, spelling, sentences,
+ambiguity, engine, clarification, integration.  The end-to-end behaviour (and
+the metrics the brief calls critical) is in ``test_lue_eval.py``.
+
+The tests deliberately include the failures that were found while building the
+engine, because each one was a real bug that a plausible-looking implementation
+shipped with:
+
+* "quenn and qween" reported as understood -- the identity check ran on the
+  *corrected* text, where both words were already "queen".
+* "no enemies" still planned an enemy -- a dict comprehension mapped both
+  "enemies" and "characters" to enemy_patrol and kept the wrong one.
+* a stale clarification question swallowed the next unrelated request.
+* an answer to a clarification depended on whether the engine had already
+  learned the disputed names.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from boxz.nlp import (ClarificationStore, LanguageUnderstandingEngine,
+                      StructuredUnderstanding, Vocabulary)
+from boxz.nlp.ambiguity import AmbiguityDetector, ConfidencePolicy
+from boxz.nlp.intent import classify_intent, find_references, resolve_reference
+from boxz.nlp.lexicon import DOMAIN_WORDS, tokenize
+from boxz.nlp.normalize import normalize
+from boxz.nlp.schema import SCHEMA_VERSION
+from boxz.nlp.sentences import analyze_sentence, named_entities, split_sentences
+from boxz.nlp.spelling import (ContextualSpellingResolver,
+                               SpellingCandidateGenerator,
+                               damerau_levenshtein)
+from boxz.skills import SkillRegistry
+
+SKILLS = Path("data/skills")
+
+
+@pytest.fixture(scope="module")
+def registry():
+    return SkillRegistry.from_directory(SKILLS)
+
+
+@pytest.fixture(scope="module")
+def shared_vocab(registry):
+    # Loading the corpus vocabulary takes ~0.4 s; share it across the module.
+    return Vocabulary(registry=registry)
+
+
+@pytest.fixture()
+def engine(registry, shared_vocab):
+    # A fresh engine per test: ``learn()`` mutates the vocabulary and a leaked
+    # user name would change a later test's spelling results.
+    vocab = Vocabulary(registry=registry, load_corpus=False)
+    return LanguageUnderstandingEngine(registry, vocabulary=vocab)
+
+
+# ---------------------------------------------------------------- vocabulary
+def test_the_vocabulary_covers_general_and_domain_words(shared_vocab):
+    for word in ("the", "make", "player", "platformer", "collision", "queen"):
+        assert shared_vocab.known(word), word
+    assert shared_vocab.is_domain("platformer")
+    assert not shared_vocab.is_domain("the")
+
+
+def test_a_learned_name_is_protected_from_correction(engine):
+    engine.learn("Qween")
+    assert engine.vocab.is_protected("qween")
+    result = engine.understand("Make a game with Qween")
+    assert "Qween" in result.corrected_text
+
+
+def test_domain_words_do_not_depend_on_the_corpus_being_present(registry):
+    """The engine must work offline, from a checkout with no corpus."""
+    bare = LanguageUnderstandingEngine(
+        registry, vocabulary=Vocabulary(registry=registry, load_corpus=False))
+    assert bare.vocab.known("platformer")
+    assert bare.understand("make a platfomer").status == "ready"
+
+
+# ---------------------------------------------------------------- normalize
+def test_whitespace_and_punctuation_are_normalized():
+    norm = normalize("   make    a game   ")
+    assert norm.text == "make a game"
+    assert normalize("make a game!!!!").text == "make a game!"
+    assert normalize("hello , world").text == "hello, world"
+
+
+def test_normalization_preserves_the_original_exactly():
+    raw = "  MAKE a GAME  "
+    norm = normalize(raw)
+    assert norm.raw == raw
+    assert norm.comparison == norm.text.lower()
+
+
+def test_code_and_paths_are_never_touched():
+    text = "add a score to ./src/app.js and use `player_x` here"
+    norm = normalize(text)
+    assert "./src/app.js" in norm.text
+    assert "`player_x`" in norm.text
+    assert norm.protected
+
+
+def test_repeated_letters_are_not_collapsed():
+    """'soooo' is emphasis, not a typo.  Collapsing it changes the user's voice."""
+    norm = normalize("make it soooo cool")
+    assert "soooo" in norm.text
+    assert norm.repeats.get("soooo") == "so"   # offered, not applied
+
+
+def test_negation_words_survive_normalization():
+    for text in ("don't add enemies", "player cannot jump", "no enemies"):
+        norm = normalize(text)
+        assert norm.text.lower() == text.lower()
+
+
+def test_unicode_is_folded():
+    assert normalize("ma\u006be a game").text == "make a game"
+    # a fullwidth digit folds to ASCII
+    assert "1" in normalize("\uff11").text
+
+
+# ----------------------------------------------------------------- spelling
+def test_edit_distance_handles_transposition():
+    assert damerau_levenshtein("pltaform", "platform") <= 2
+    assert damerau_levenshtein("jump", "jump") == 0
+
+
+@pytest.mark.parametrize("typo,expected", [
+    ("platfomer", "platformer"),
+    ("enemys", "enemies"),
+    ("coines", "coins"),
+    ("jum", "jump"),
+    ("qween", "queen"),
+    ("quenn", "queen"),
+    ("collet", "collect"),
+])
+def test_the_brief_examples_correct(shared_vocab, typo, expected):
+    generator = SpellingCandidateGenerator(shared_vocab)
+    resolver = ContextualSpellingResolver(generator, shared_vocab)
+    context = "make a platformer where the player jumps over enemies".split()
+    resolution = resolver.resolve_token(typo, context)
+    assert resolution.applied, resolution.reason
+    assert resolution.corrected == expected, resolution.reason
+
+
+def test_a_known_word_is_never_rewritten(shared_vocab):
+    """'my rom' must not become 'my from'."""
+    generator = SpellingCandidateGenerator(shared_vocab)
+    resolver = ContextualSpellingResolver(generator, shared_vocab)
+    for word in ("from", "form", "the", "game", "its"):
+        resolution = resolver.resolve_token(word, ["my", "rim"])
+        assert not resolution.applied
+        assert resolution.corrected == word
+
+
+def test_short_words_are_left_alone(shared_vocab):
+    generator = SpellingCandidateGenerator(shared_vocab)
+    resolver = ContextualSpellingResolver(generator, shared_vocab)
+    for word in ("in", "on", "up", "a", "an"):
+        assert not resolver.resolve_token(word, []).applied
+
+
+def test_a_protected_name_is_left_alone(shared_vocab):
+    shared_vocab.learn("Zorblax")
+    generator = SpellingCandidateGenerator(shared_vocab)
+    resolver = ContextualSpellingResolver(generator, shared_vocab)
+    resolution = resolver.resolve_token("Zorblax", [])
+    assert not resolution.applied
+    assert resolution.corrected == "Zorblax"
+
+
+# ---------------------------------------------------------------- sentences
+@pytest.mark.parametrize("text,expected", [
+    ("Player jumps over enemy.",
+     ("player", "jump", "enemy", "jump_over")),
+    ("Player jumps on enemy.",
+     ("player", "jump", "enemy", "jump_on")),
+    ("Enemy jumps over player.",
+     ("enemy", "jump", "player", "jump_over")),
+])
+def test_subject_action_target_and_relation(text, expected):
+    clause = analyze_sentence(text)
+    assert (clause.subject, clause.action, clause.target,
+            clause.relationship) == expected
+
+
+def test_over_and_on_are_different_relationships():
+    """'jump over enemy' and 'jump on enemy' are different games."""
+    over = analyze_sentence("Player jumps over enemy.")
+    on = analyze_sentence("Player jumps on enemy.")
+    assert over.relationship != on.relationship
+    assert over.relationship == "jump_over"
+    assert on.relationship == "jump_on"
+
+
+def test_passive_voice_assigns_the_actor_correctly():
+    """'coins collect by player' has the player as the actor."""
+    clause = analyze_sentence("coins collect by player")
+    assert clause.subject == "player"
+    assert clause.target == "collectible"
+
+
+@pytest.mark.parametrize("text,negated", [
+    ("Player can jump.", False),
+    ("Player cannot jump.", True),
+    ("Enemy should not attack.", True),
+    ("Don't add enemies.", True),
+    ("Add jumping and coins.", False),
+])
+def test_negation_is_detected(text, negated):
+    assert analyze_sentence(text).negated is negated
+
+
+def test_sentences_are_split_on_contrast():
+    parts = split_sentences("Make a game with no enemies, but add three enemies.")
+    assert len(parts) == 2
+
+
+def test_named_entities_are_extracted():
+    assert named_entities("a character named Qween") == ["Qween"]
+    assert named_entities("add a boss called Zorblax") == ["Zorblax"]
+    assert named_entities("add a boss") == []
+
+
+# -------------------------------------------------------------------- intent
+def test_intent_classification():
+    assert classify_intent("make a platformer").name == "create_game"
+    assert classify_intent("add coins").name == "modify_project"
+    assert classify_intent("what is a CSS grid").name == "explain"
+    assert classify_intent("what is 2+2").name == "math"
+    assert classify_intent("hello").name == "chat"
+
+
+def test_references_are_found_and_resolved():
+    context = {"skills": ["collectible"], "target": "coins"}
+    refs = find_references("make it faster")
+    assert refs
+    resolved = resolve_reference("it", "make it faster", context)
+    assert resolved is not None and resolved.resolved == "coins"
+
+
+def test_an_ambiguous_reference_is_not_resolved():
+    """Two plausible referents must return None so the caller can ask."""
+    context = {"skills": ["collectible", "enemy_patrol"]}
+    assert resolve_reference("it", "make it faster", context) is None
+
+
+def test_no_context_means_no_invented_history():
+    assert resolve_reference("it", "make it faster", None) is None
+
+
+# --------------------------------------------------------------------- engine
+def test_the_brief_pipeline_example(engine):
+    """The request in section 1 of the spec."""
+    result = engine.understand(
+        "Make a platformer where player jump over enemys and collect coines.")
+    assert result.status == "ready"
+    assert "platformer" in result.corrected_text
+    assert "enemies" in result.corrected_text
+    assert "coins" in result.corrected_text
+    # the relation is jump_over, from "jumps over" -- not "add", which is the
+    # request verb rather than a game action
+    assert result.actions and result.actions[0].relationship == "jump_over", \
+        [(a.subject, a.action, a.target, a.relationship)
+         for a in result.actions]
+
+
+def test_the_brief_ambiguity_example_must_ask(engine):
+    """'quenn and qween' is the example the spec calls essential."""
+    result = engine.understand("Make a game with quenn and qween.")
+    assert result.status == "needs_clarification"
+    question = result.clarification.question.lower()
+    assert "quenn" in question and "qween" in question
+    assert result.clarification.ambiguity_type == "entity_identity"
+
+
+def test_two_named_characters_must_ask(engine):
+    result = engine.understand(
+        "Add a character named Qween and another named Queen.")
+    assert result.status == "needs_clarification"
+
+
+def test_a_clear_request_does_not_ask(engine):
+    for text in ("Make a platformer with jumping and coins.",
+                 "make a snake game",
+                 "Make a shooter where you dodge bullets"):
+        assert engine.understand(text).status == "ready", text
+
+
+def test_contradiction_is_detected(engine):
+    result = engine.understand(
+        "Make a game with no enemies, but add three enemies.")
+    assert result.status == "needs_clarification"
+    assert result.ambiguities[0].type == "contradiction"
+
+
+def test_negation_becomes_a_requirement(engine):
+    assert engine.understand("Don't add enemies.").negated_requirements \
+        == ["enemies"]
+    assert engine.understand("Player cannot jump.").negated_requirements \
+        == ["jump"]
+    assert engine.understand("Make a runner without coins").negated_requirements \
+        == ["collectibles"]
+
+
+def test_negation_does_not_become_a_contradiction(engine):
+    """'a game with no enemies' is a constraint, not a conflict."""
+    result = engine.understand("Make a platformer with no enemies")
+    assert result.status == "ready"
+    assert result.negated_requirements == ["enemies"]
+
+
+def test_missing_word_order_asks(engine):
+    result = engine.understand("player enemy jump")
+    assert result.status == "needs_clarification"
+
+
+def test_empty_input_is_invalid_not_ready(engine):
+    for text in ("", "   ", "\n\n"):
+        result = engine.understand(text)
+        assert result.status == "invalid"
+
+
+def test_a_capability_gap_is_reported_not_asked(engine):
+    """There is nothing to clarify about a skill Boxz does not have."""
+    result = engine.understand("Make a game with a boss")
+    assert result.status == "ready"
+    assert any("boss" in w for w in result.warnings)
+
+
+# --------------------------------------------------------------------- schema
+def test_the_result_is_versioned_and_serialises_deterministically(engine):
+    result = engine.understand("Make a platformer with jumping")
+    assert result.schema_version == SCHEMA_VERSION
+    first = json.dumps(result.to_dict(), sort_keys=True)
+    second = json.dumps(result.to_dict(), sort_keys=True)
+    assert first == second
+
+
+def test_the_raw_input_is_never_replaced(engine):
+    raw = "  make platfomer were player jum  "
+    result = engine.understand(raw)
+    assert result.raw_input == raw
+    assert result.corrected_text != raw
+
+
+def test_a_result_round_trips_through_dict(engine):
+    original = engine.understand("Make a game with quenn and qween.")
+    restored = StructuredUnderstanding.from_dict(original.to_dict())
+    assert restored.status == original.status
+    assert restored.raw_input == original.raw_input
+    assert [a.type for a in restored.ambiguities] == \
+        [a.type for a in original.ambiguities]
+    assert restored.clarification.question == original.clarification.question
+
+
+def test_confidence_is_structured_and_not_claimed_calibrated(engine):
+    result = engine.understand("Make a platformer")
+    data = result.confidence.to_dict()
+    assert data["is_calibrated"] is False
+    for component in ("spelling", "entity", "action", "relationship",
+                      "intent", "context"):
+        assert 0.0 <= data[component] <= 1.0
+    assert "reasons" in data
+
+
+def test_overall_confidence_is_the_weakest_component(engine):
+    """Averaging would hide exactly the component that failed."""
+    from boxz.nlp.schema import Confidence
+    confidence = Confidence(spelling=1.0, entity=0.2, action=1.0,
+                            relationship=1.0, intent=1.0, context=1.0)
+    assert confidence.overall == 0.2
+
+
+def test_a_clarification_is_not_a_successful_plan(engine):
+    result = engine.understand("Make a game with quenn and qween.")
+    assert result.ready is False
+    assert result.needs_clarification is True
+
+
+# -------------------------------------------------------------- clarification
+def test_the_answer_resolves_the_original_request(registry):
+    store = ClarificationStore()
+    eng = LanguageUnderstandingEngine(registry, vocabulary=Vocabulary(
+        registry=registry, load_corpus=False))
+    first = eng.understand("Make a game with quenn and qween.")
+    store.ask(first)
+    resolved = store.resolve("two different queens", eng)
+    assert resolved is not None
+    assert resolved.status == "ready"
+    names = {e.name for e in resolved.entities}
+    assert {"quenn", "qween"} <= names, names
+    assert any("separate" in w for w in resolved.warnings)
+
+
+def test_the_same_answer_works_on_a_fresh_engine(registry):
+    """The answer must not depend on which encounters happened first.
+
+    The engine learns the disputed names as vocabulary the first time (so they
+    survive later turns); re-reading the request afterwards therefore no longer
+    sees them as unknown.  Re-deriving the ambiguity from a second read made the
+    outcome order-dependent.
+    """
+    store = ClarificationStore()
+    author = LanguageUnderstandingEngine(registry, vocabulary=Vocabulary(
+        registry=registry, load_corpus=False))
+    first = author.understand("Make a game with quenn and qween.")
+    store.ask(first)
+
+    fresh = LanguageUnderstandingEngine(registry, vocabulary=Vocabulary(
+        registry=registry, load_corpus=False))
+    resolved = store.resolve("same one", fresh)
+    assert resolved is not None
+    assert resolved.status == "ready"
+    assert any("one character" in w for w in resolved.warnings)
+
+
+def test_cancel_clears_the_pending_state(registry):
+    store = ClarificationStore()
+    eng = LanguageUnderstandingEngine(registry, vocabulary=Vocabulary(
+        registry=registry, load_corpus=False))
+    first = eng.understand("Make a game with quenn and qween.")
+    store.ask(first)
+    resolved = store.resolve("cancel", eng)
+    assert resolved is not None
+    assert resolved.status == "invalid"
+    assert store.pending() is None
+
+
+def test_a_stale_question_is_dropped(registry):
+    store = ClarificationStore()
+    eng = LanguageUnderstandingEngine(registry, vocabulary=Vocabulary(
+        registry=registry, load_corpus=False))
+    first = eng.understand("Make a game with quenn and qween.")
+    store.ask(first, project_id="project-a")
+    # a different project: the question must not be answered by it
+    assert store.resolve("same one", eng, project_id="project-b") is None
+    assert store.pending() is None
+
+
+def test_an_unrelated_answer_reasks_rather_than_guessing(registry):
+    store = ClarificationStore()
+    eng = LanguageUnderstandingEngine(registry, vocabulary=Vocabulary(
+        registry=registry, load_corpus=False))
+    first = eng.understand("Make a game with quenn and qween.")
+    store.ask(first)
+    resolved = store.resolve("i like turtles", eng)
+    assert resolved is not None
+    assert resolved.status == "needs_clarification"
+
+
+# --------------------------------------------------------------- integration
+def test_the_planner_honours_a_negation(registry):
+    """'no enemies' must not plan enemy_patrol.
+
+    The planner's own concept regexes cannot see a negation, so this is passed
+    explicitly.  The bug it fixes: a dict comprehension mapped both "enemies"
+    and "characters" to enemy_patrol and kept "characters", so the drop silently
+    did nothing.
+    """
+    from boxz.plan import DecisionEngine
+    decision = DecisionEngine(registry).decide(
+        "Make a platformer with no enemies",
+        {"negated_requirements": ["enemies"]})
+    assert decision.outcome == "build"
+    assert "enemy_patrol" not in decision.blueprint.skill_ids()
+    assert any("P0" in t for t in decision.trace)
+
+
+def test_the_planner_still_builds_what_was_asked(registry):
+    from boxz.plan import DecisionEngine
+    decision = DecisionEngine(registry).decide(
+        "Make a platformer where enemies attack the player")
+    assert "enemy_patrol" in decision.blueprint.skill_ids()
+
+
+def test_the_pipeline_asks_before_planning(registry, tmp_path):
+    from boxz.nlp.integration import LanguageFirstPipeline
+    from boxz.plan.integration import PlannerAdapter
+    engine_ = LanguageUnderstandingEngine(registry, vocabulary=Vocabulary(
+        registry=registry, load_corpus=False))
+    pipeline = LanguageFirstPipeline(
+        engine_, PlannerAdapter(registry, workspace=tmp_path))
+    turn = pipeline.handle("Make a game with quenn and qween.")
+    assert turn.asks
+    assert "quenn" in turn.text.lower()
+    assert turn.reply is None, "the planner must not run while a question is open"
+
+
+def test_the_pipeline_builds_a_misspelled_request(registry, tmp_path):
+    from boxz.nlp.integration import LanguageFirstPipeline
+    from boxz.plan.integration import PlannerAdapter
+    engine_ = LanguageUnderstandingEngine(registry, vocabulary=Vocabulary(
+        registry=registry, load_corpus=False))
+    pipeline = LanguageFirstPipeline(
+        engine_, PlannerAdapter(registry, workspace=tmp_path))
+    turn = pipeline.handle("make platfomer were player jum over enemys")
+    assert turn.action == "proceed"
+    assert turn.reply is not None
+    assert turn.reply.outcome in ("verified", "composed")
+
+
+def test_the_pipeline_does_not_swallow_the_next_request(registry, tmp_path):
+    """A stale question must not consume an unrelated new request."""
+    from boxz.nlp.integration import LanguageFirstPipeline
+    from boxz.plan.integration import PlannerAdapter
+    engine_ = LanguageUnderstandingEngine(registry, vocabulary=Vocabulary(
+        registry=registry, load_corpus=False))
+    pipeline = LanguageFirstPipeline(
+        engine_, PlannerAdapter(registry, workspace=tmp_path))
+    assert pipeline.handle("Make a game with quenn and qween.").asks
+    turn = pipeline.handle("Make a snake game")
+    assert turn.action == "proceed", turn.text
+
+
+def test_the_acknowledgement_is_natural_and_clean(registry):
+    from boxz.nlp.integration import LanguageFirstPipeline
+    engine_ = LanguageUnderstandingEngine(registry, vocabulary=Vocabulary(
+        registry=registry, load_corpus=False))
+    pipeline = LanguageFirstPipeline(engine_, planner=None)
+    turn = pipeline.handle("make a platformer with jumping and coins")
+    text = pipeline.acknowledge(turn)
+    assert text.startswith("Got it")
+    # no internals leak into user-facing text
+    for leak in ("confidence", "{", "skill_id", "schema", "trace"):
+        assert leak not in text.lower()
+
+
+def test_two_pipelines_do_not_share_a_pending_question(registry):
+    from boxz.nlp.integration import LanguageFirstPipeline
+    a_engine = LanguageUnderstandingEngine(registry, vocabulary=Vocabulary(
+        registry=registry, load_corpus=False))
+    b_engine = LanguageUnderstandingEngine(registry, vocabulary=Vocabulary(
+        registry=registry, load_corpus=False))
+    first = LanguageFirstPipeline(a_engine, None)
+    second = LanguageFirstPipeline(b_engine, None)
+    first.handle("Make a game with quenn and qween.")
+    assert first.store.has_pending()
+    assert not second.store.has_pending()

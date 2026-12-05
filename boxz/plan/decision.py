@@ -35,7 +35,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 from ..skills.registry import SkillRegistry
 from ..skills.schema import SkillError
@@ -77,6 +77,62 @@ DEFAULT_PARAMS: Dict[str, Dict[str, Any]] = {
 #: "multiplayer" was missing here, so "Make a multiplayer game with an online
 #: leaderboard" was built as a solo game with no mention of the difference.
 #: A gap found by the dataset generator, not by any test of the planner.
+#: Concept name (as the language layer emits it) -> the skills that realise it.
+#: A negation on the concept drops every skill that implements it, and nothing
+#: else -- "no enemies" must not also remove collision.
+_CONCEPT_SKILLS: Dict[str, Tuple[str, ...]] = {
+    "enemies": ("enemy_patrol",),
+    "characters": ("enemy_patrol",),
+    "collectibles": ("collectible",),
+    "health": ("health_system",),
+    "score": ("hud_score",),
+    "hud": ("hud_score",),
+    "jump": ("gravity_jump",),
+    "gravity": ("gravity_jump",),
+    "platforms": ("platform_collide",),
+    "collision": ("platform_collide",),
+    "touch": ("touch_controls",),
+    "controls": ("keyboard_controls",),
+    "win": ("win_condition",),
+    "goal": ("win_condition",),
+}
+#: One canonical concept per skill.  Built by explicit preference rather than
+#: by iterating the table, because "enemies" and "characters" both map to
+#: enemy_patrol and a dict comprehension keeps whichever came last -- which made
+#: "no enemies" silently fail to remove the enemies.  The most specific concept
+#: wins.
+_SKILL_CONCEPT: Dict[str, str] = {
+    "enemy_patrol": "enemies",
+    "collectible": "collectibles",
+    "health_system": "health",
+    "hud_score": "score",
+    "gravity_jump": "jump",
+    "platform_collide": "platforms",
+    "touch_controls": "touch",
+    "keyboard_controls": "controls",
+    "win_condition": "win",
+}
+
+
+def _normalise_negations(items: Sequence[Any]) -> Set[str]:
+    """Canonical concept names from however the caller phrased them."""
+    out: Set[str] = set()
+    for item in items or ():
+        if isinstance(item, str):
+            key = item.strip().lower().replace("-", "_")
+            out.add(key)
+    return out
+
+
+def _skill_realises(skill_id: str, forbidden: Set[str]) -> bool:
+    concept = _SKILL_CONCEPT.get(skill_id)
+    return bool(concept and concept in forbidden)
+
+
+def _realised_concept(skill_id: str) -> str:
+    return _SKILL_CONCEPT.get(skill_id, skill_id)
+
+
 _FATAL_GAPS = {"3d", "multiplayer"}
 
 #: Gaps that are worth mentioning but do not stop the build.
@@ -150,7 +206,21 @@ class DecisionEngine:
                context: Optional[Mapping[str, Any]] = None) -> Decision:
         ctx = dict(context or {})
         u = understand(text, self.registry)
+
+        # Requirements the user stated as *negations* -- "no enemies", "without
+        # coins", "player cannot jump".  The language layer extracts these
+        # because regex concept matching cannot see the negation: without this,
+        # "a platformer with no enemies" planned enemy_patrol, which is the
+        # opposite of what was asked.  Applied here, before any skill is chosen,
+        # so both the deterministic path and the model path obey it.
+        forbidden = _normalise_negations(
+            ctx.get("negated_requirements") or u.negated_requirements)
         trace: List[str] = [f"understood: task={u.task} genre={u.genre}"]
+        if forbidden:
+            trace.append(f"P0: user forbade {sorted(forbidden)}")
+        #: Per-call; not stored on self across calls, because two requests in a
+        #: long conversation must not inherit each other's prohibitions.
+        self._forbidden = forbidden
 
         # ---- P1: modification needs a target ---------------------------
         if u.task == "modify_project":
@@ -181,6 +251,11 @@ class DecisionEngine:
                          f"{self._capability_summary()}."),
                 understood=u, trace=trace)
 
+        # A gap that is not fatal must still be *said*.  "Make a game with a
+        # boss" builds fine and then quietly ships no boss: the user is told
+        # nothing, and the deliverable is not what they asked for.  Every
+        # decorative gap becomes a caveat in the response, so the difference
+        # between the request and the build is stated rather than discovered.
         caveats = [f"no skill for {g.concept} yet, so that part is missing"
                    for g in u.gaps if g.concept not in _FATAL_GAPS]
         if caveats:
@@ -312,8 +387,14 @@ class DecisionEngine:
 
     def _plan_deterministic(self, u: Understood, trace: List[str]) -> Blueprint:
         choices: List[SkillChoice] = []
+        forbidden = _normalise_negations(
+            getattr(self, "_forbidden", None) or u.negated_requirements)
         for skill_id in u.skills:
             if skill_id not in self.registry:
+                continue
+            if forbidden and _skill_realises(skill_id, forbidden):
+                trace.append(f"P0: dropped {skill_id} (you said no "
+                             f"{_realised_concept(skill_id)})")
                 continue
             params = dict(DEFAULT_PARAMS.get(skill_id, {}))
             params.update(self._params_from_text(skill_id, u))

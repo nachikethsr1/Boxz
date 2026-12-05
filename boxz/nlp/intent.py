@@ -1,0 +1,210 @@
+"""Module G -- intent classification and context resolution.
+
+Two jobs, both deliberately conservative.
+
+*Intent* is a small closed set.  A request is a build, a modification, an
+explanation, a math question, a conversation, or something Boxz cannot do.  The
+classification reuses the planner's own regexes where they exist
+(``boxz.plan.understanding._BUILD``/``_MODIFY``) rather than inventing a second,
+divergent definition of "this is a build request" -- two definitions of the same
+concept is how a system starts disagreeing with itself.
+
+*Context* resolves pronouns and definite references ("it", "them", "that
+character", "the enemy", "those controls") against the current project.  The
+rule the brief insists on is that context may inform but never override: a
+request that names something new is not a reference to the old project.
+
+The resolver returns ``None`` when a reference is genuinely unresolvable or when
+two referents are equally good -- the ambiguity detector turns that into a
+question.  It never invents history that was not supplied.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+
+__all__ = ["Intent", "resolve_reference", "classify_intent", "PRONOUNS",
+           "ContextRef"]
+
+#: Pronouns and definite references that need an antecedent.
+PRONOUNS: Dict[str, str] = {
+    "it": "thing", "its": "thing", "they": "plural", "them": "plural",
+    "those": "plural", "these": "plural", "that": "thing", "this": "thing",
+    "he": "character", "she": "character", "him": "character", "her": "character",
+}
+_DEFINITE_REFERENCES = (
+    (re.compile(r"\bthat (character|enemy|player|object|guy|one)\b", re.I),
+     "entity"),
+    (re.compile(r"\bthe (?:same|previous|existing) "
+                r"(character|enemy|player|game|project|object)\b", re.I),
+     "entity"),
+    (re.compile(r"\bthe (?:previous|last) (?:game|project)\b", re.I), "project"),
+    (re.compile(r"\bthose (controls|keys|buttons)\b", re.I), "controls"),
+    (re.compile(r"\bthe (?:second|first|third) (character|enemy|object)\b", re.I),
+     "ordinal"),
+)
+
+#: Words that make a request a *new* request rather than a reference.  When one
+#: of these introduces a fresh object, context must not be applied.
+_NEW_REQUEST_MARKERS = (
+    r"\b(?:new|another|instead|different|from scratch|fresh|start over)\b",
+)
+
+
+@dataclass
+class ContextRef:
+    """A pronoun resolution, with its evidence."""
+
+    surface: str
+    resolved: str
+    kind: str
+    confidence: float
+    reason: str = ""
+
+    def to_dict(self) -> dict:
+        return {"surface": self.surface, "resolved": self.resolved,
+                "kind": self.kind, "confidence": round(self.confidence, 3),
+                "reason": self.reason}
+
+
+@dataclass
+class Intent:
+    """What kind of request this is, and how sure the reading is."""
+
+    name: str
+    confidence: float = 1.0
+    reason: str = ""
+    #: Set when the request is about an existing project.
+    targets_project: bool = False
+
+    def to_dict(self) -> dict:
+        return {"name": self.name, "confidence": round(self.confidence, 3),
+                "reason": self.reason, "targets_project": self.targets_project}
+
+
+def classify_intent(text: str, has_project: bool = False) -> Intent:
+    """Classify the request into the closed intent set.
+
+    Reuses the planner's regexes so there is exactly one definition of a build
+    request in the codebase.
+    """
+    from ..plan.understanding import _BUILD, _EXPLAIN, _MATH, _MODIFY
+
+    raw = text or ""
+    if not raw.strip():
+        return Intent("empty", 1.0, "no text")
+
+    if _MATH.search(raw) and not _BUILD.search(raw):
+        return Intent("math", 0.95, "arithmetic/quantity question")
+    if _MODIFY.match(raw):
+        return Intent("modify_project", 0.9 if has_project else 0.6,
+                      "starts with a modification verb",
+                      targets_project=True)
+    if _BUILD.search(raw):
+        return Intent("create_game", 0.95, "starts with or contains a build verb")
+    if _EXPLAIN.match(raw):
+        return Intent("explain", 0.9, "question form")
+    # A request that is only a noun phrase ("coins.") is a modification if a
+    # project exists and a question otherwise.  It is never assumed to be a new
+    # build: creating a game from the word "coins" would be invention.
+    if has_project and len(raw.split()) <= 5:
+        return Intent("modify_project", 0.55,
+                      "short fragment with a project in context",
+                      targets_project=True)
+    return Intent("chat", 0.6, "no build, modify or question signal")
+
+
+def _looks_like_new_request(text: str) -> bool:
+    return any(re.search(pattern, text, re.I) for pattern in _NEW_REQUEST_MARKERS)
+
+
+def resolve_reference(surface: str, text: str,
+                      context: Optional[Mapping[str, Any]]
+                      ) -> Optional[ContextRef]:
+    """Resolve one pronoun/definite reference against the project context.
+
+    Returns ``None`` when there is no antecedent or when the context offers more
+    than one equally plausible one.  ``None`` is the honest answer; the
+    ambiguity detector decides whether it blocks.
+    """
+    if not context:
+        return None
+    word = surface.lower().strip()
+
+    # plural references need a known set, and "them" with three candidates is
+    # not resolvable without asking
+    if word in ("they", "them", "those", "these"):
+        candidates = _plural_candidates(context)
+        if len(candidates) == 1:
+            return ContextRef(surface, candidates[0], "plural", 0.75,
+                              "only one plural noun in the project")
+        if len(candidates) > 1:
+            return None            # genuinely ambiguous -> caller asks
+        return None
+
+    if word in ("it", "its", "that", "this"):
+        target = context.get("target") or context.get("last_object")
+        if isinstance(target, str) and target:
+            return ContextRef(surface, target, "thing", 0.8,
+                              "the project's current target")
+        skills = list(context.get("skills") or [])
+        if len(skills) == 1:
+            return ContextRef(surface, skills[0], "thing", 0.7,
+                              "only one skill in the project")
+        if len(skills) > 1:
+            return None
+        return None
+
+    if word in ("he", "she", "him", "her"):
+        characters = _characters(context)
+        if len(characters) == 1:
+            return ContextRef(surface, characters[0], "character", 0.8,
+                              "only one character in the project")
+        return None
+
+    return None
+
+
+def _plural_candidates(context: Mapping[str, Any]) -> List[str]:
+    skills = list(context.get("skills") or [])
+    return [s for s in skills if not s.startswith("_")]
+
+
+def _characters(context: Mapping[str, Any]) -> List[str]:
+    named = context.get("characters")
+    if isinstance(named, Sequence) and not isinstance(named, str):
+        return [str(c) for c in named]
+    return []
+
+
+def find_references(text: str) -> List[Tuple[str, str, int, int]]:
+    """Find pronoun/definite references in the text.
+
+    Returns ``(surface, kind, start, end)``.  Definite references are checked
+    before bare pronouns so "that character" is not read as "that".
+    """
+    found: List[Tuple[str, str, int, int]] = []
+    consumed: List[Tuple[int, int]] = []
+
+    for pattern, kind in _DEFINITE_REFERENCES:
+        for match in pattern.finditer(text):
+            if any(a <= match.start() < b for a, b in consumed):
+                continue
+            found.append((match.group(0), kind, match.start(), match.end()))
+            consumed.append((match.start(), match.end()))
+
+    for match in re.finditer(r"\b(?:it|its|they|them|those|these|that|this|he|she|him|her)\b",
+                             text, re.I):
+        if any(a <= match.start() < b for a, b in consumed):
+            continue
+        found.append((match.group(0), PRONOUNS.get(match.group(0).lower(), "thing"),
+                      match.start(), match.end()))
+
+    found.sort(key=lambda item: item[2])
+    return found
+
+
+def is_new_request(text: str) -> bool:
+    """Public wrapper so the engine can state the rule it applied."""
+    return _looks_like_new_request(text)
