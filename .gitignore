@@ -72,3 +72,6 @@ boxz-ready*.zip
 # Optional DOM harness: the pinned version lives in package.json, not in git.
 tools/browser_probe/node_modules/
 tools/browser_probe/package-lock.json
+
+# Generated game projects (output, not source)
+projects/

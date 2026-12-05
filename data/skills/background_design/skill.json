@@ -1,0 +1,51 @@
+{
+  "id": "background_design",
+  "name": "Background scenery",
+  "category": "visual",
+  "version": "1.0.0",
+  "description": "Paints a sky and scattered scenery behind everything else; purely visual, ordered first.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "sky",
+      "type": "color",
+      "default": "#0b1020"
+    },
+    {
+      "name": "ground",
+      "type": "color",
+      "default": "#2a3a55"
+    },
+    {
+      "name": "stars",
+      "type": "int",
+      "default": 40,
+      "min": 0,
+      "max": 300
+    }
+  ],
+  "requires": [
+    "ui:canvas"
+  ],
+  "provides": [
+    "style:background"
+  ],
+  "assertions": [
+    {
+      "id": "background_system_registered",
+      "expr": "BOXZ.state.systems.some(function(s){return s.id==='background_design'})",
+      "description": "the backdrop is in the draw list"
+    }
+  ],
+  "docs": "Canvas painting is not verifiable in jsdom; the assertion checks registration, not pixels. tier=browser for visual confirmation.",
+  "tier_note": "registration is headless-checkable; appearance needs a real browser",
+  "after": [
+    "ui_overlay"
+  ]
+}

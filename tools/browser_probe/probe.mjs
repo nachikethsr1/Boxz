@@ -43,6 +43,12 @@ try {
     }
   }
 
+  // Snapshot the world the page settled into. Every assertion restores this,
+  // so one test's damage cannot make the next test fail.
+  if (window.BOXZ && window.BOXZ.snapshot) {
+    try { window.__boxzInit = window.BOXZ.snapshot(); } catch (e) { /* noop */ }
+  }
+
   // Fire the requested interactions, letting timers run between them.
   const settle = (ms) => new Promise((r) => setTimeout(r, ms));
   await settle(0);
@@ -95,6 +101,35 @@ try {
   for (const [name, sel] of Object.entries(read.exists || {})) {
     out.dom[name] = !!window.document.querySelector(sel);
   }
+  // ---- Boxz: run declared skill assertions ---------------------------
+  if (Array.isArray(req.assertions) && req.assertions.length) {
+    out.results = {};
+    for (const a of req.assertions) {
+      const rec = { status: 'error', detail: '' };
+      try {
+        // Restore the world captured right after load, so every assertion is
+        // independent of the ones before it.
+        if (window.BOXZ && window.BOXZ.restore && window.__boxzInit) {
+          window.BOXZ.restore(window.__boxzInit);
+        }
+        if (a.setup) window.eval(a.setup);
+        if (window.__boxzTest && window.__boxzTest.clearInput === undefined) {
+          // no prelude: nothing to do
+        }
+        // direct eval: returns the completion value, so both a bare
+        // expression and a multi-statement program ending in one work.
+        const value = window.eval(a.expr);
+        rec.status = value ? 'pass' : 'fail';
+        if (!value) rec.detail = 'expression was false: ' + a.expr;
+      } catch (e) {
+        rec.status = 'error';
+        rec.detail = (e && e.message ? e.message : String(e));
+      }
+      out.results[a.key] = rec;
+      if (rec.detail) out.console.push(a.key + ': ' + rec.detail);
+    }
+  }
+
   if (out.error === null) out.ok = true;
 } catch (e) {
   out.error = 'harness failure: ' + (e && e.message ? e.message : String(e));

@@ -1,0 +1,74 @@
+{
+  "id": "health_system",
+  "name": "Health and damage",
+  "category": "rules",
+  "version": "1.0.0",
+  "description": "Gives the player lives, damages it on enemy contact with invulnerability frames, and ends the game at zero.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "max_health",
+      "type": "int",
+      "default": 3,
+      "min": 1,
+      "max": 20
+    },
+    {
+      "name": "invulnerable_ms",
+      "type": "int",
+      "default": 1000,
+      "min": 0,
+      "max": 5000
+    },
+    {
+      "name": "on_damage",
+      "type": "enum",
+      "default": "hurt",
+      "choices": [
+        "hurt",
+        "respawn"
+      ]
+    }
+  ],
+  "requires": [
+    "object:player",
+    "object:enemy"
+  ],
+  "provides": [
+    "system:damage",
+    "state:health"
+  ],
+  "assertions": [
+    {
+      "id": "starts_at_max_health",
+      "expr": "BOXZ.get('player').health === BOXZ.get('player').maxHealth",
+      "description": "full health at start"
+    },
+    {
+      "id": "enemy_contact_damages",
+      "expr": "var p=BOXZ.get('player');var e=BOXZ.withRole('enemy')[0];p.invulnUntil=0;p.x=e.x;p.y=e.y;var h0=p.health;BOXZ.step(2);(BOXZ.get('player').health<h0)",
+      "description": "touching an enemy costs a life"
+    },
+    {
+      "id": "invulnerability_blocks_repeat",
+      "expr": "var p=BOXZ.get('player');var e=BOXZ.withRole('enemy')[0];p.x=e.x;p.y=e.y;p.invulnUntil=0;BOXZ.step(1);var h1=p.health;p.x=e.x;p.y=e.y;BOXZ.step(3);(BOXZ.get('player').health===h1)",
+      "description": "a second contact inside the iframe window does not hurt again"
+    },
+    {
+      "id": "zero_health_loses",
+      "expr": "var p=BOXZ.get('player');p.invulnUntil=0;p.health=1;var e=BOXZ.withRole('enemy')[0];p.x=e.x;p.y=e.y;BOXZ.step(2);(BOXZ.state.status==='lost')",
+      "description": "the game ends at zero lives"
+    }
+  ],
+  "docs": "Provides state:health so win_condition and hud_score can read it without depending on this skill.",
+  "after": [
+    "platform_collide",
+    "enemy_patrol"
+  ]
+}

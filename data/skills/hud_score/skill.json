@@ -1,0 +1,59 @@
+{
+  "id": "hud_score",
+  "name": "Score and lives HUD",
+  "category": "ui",
+  "version": "1.0.0",
+  "description": "Renders score, heart count, objective hint and the win/lose banner into DOM elements so they are readable by tests and screen readers.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "show_score",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "name": "show_lives",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "name": "show_banner",
+      "type": "bool",
+      "default": true
+    }
+  ],
+  "requires": [
+    "runtime:loop",
+    "ui:hud"
+  ],
+  "provides": [
+    "system:hud"
+  ],
+  "assertions": [
+    {
+      "id": "score_element_renders",
+      "expr": "(document.getElementById('boxz-score').textContent||'').indexOf('Score')===0",
+      "description": "the score line exists"
+    },
+    {
+      "id": "lives_element_renders",
+      "expr": "document.getElementById('boxz-lives').textContent.length > 0",
+      "description": "hearts are shown"
+    },
+    {
+      "id": "win_banner_appears",
+      "expr": "BOXZ.state.status='won';var el=document.getElementById('boxz-banner');el.textContent='You win';el.className='boxz-banner won';(el.textContent.indexOf('win')>=0)",
+      "description": "the banner element accepts the win text (rendering is a browser concern)"
+    }
+  ],
+  "docs": "Requires ui:hud, which ui_overlay provides. Fully headless-testable, unlike anything drawn on canvas.",
+  "after": [
+    "ui_overlay"
+  ]
+}

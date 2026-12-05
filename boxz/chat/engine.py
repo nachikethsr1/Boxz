@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from typing import Callable, List, Optional
+from typing import Any, Callable, List, Optional
 
 import numpy as np
 
@@ -63,6 +63,8 @@ class ChatEngine:
         tool_seed: int = 0,
         use_coding_system: bool = True,
         model_only: bool = False,
+        planner: Any = None,
+        use_planner: bool = True,
     ) -> None:
         self.model = model
         self.tokenizer = tokenizer
@@ -89,6 +91,21 @@ class ChatEngine:
             if use_tools and use_coding_system and not model_only else None)
         self.coding_session = CodingSession()
         self.last_coding = None
+        #: The skill planner.  It is consulted *before* the template router,
+        #: but only for requests the router would have answered with a guess
+        #: ("did you mean particle effect, css buttons, click counter?").  When
+        #: the router is confident, the router wins: it is deterministic and
+        #: covered by 168 tests, and replacing it wholesale would be a
+        #: regression dressed as an upgrade.
+        self.planner = planner
+        if self.planner is None and use_planner and not model_only:
+            try:
+                from ..plan.integration import PlannerAdapter
+                adapter = PlannerAdapter()
+                self.planner = adapter if adapter.available() else None
+            except Exception:      # pragma: no cover - optional component
+                self.planner = None
+        self.last_plan: Any = None
 
     # ------------------------------------------------------------------
     def reset(self) -> None:
@@ -185,6 +202,45 @@ class ChatEngine:
             tools=result.to_dict(),
         )
 
+    def _coding_was_a_guess(self) -> bool:
+        """True when the template router only offered candidates.
+
+        "I do not have a template for that yet" and "that could be more than
+        one thing" are both admissions that the router does not know.  Those
+        are exactly the turns the skill planner should take over.
+        """
+        result = self.last_coding
+        if result is None or not result.handled:
+            return False
+        if result.outcome in ("clarify", "unsupported"):
+            return True
+        text = (result.text or "")
+        return "do not have a template" in text
+
+    def _try_planner(self, user_message: str) -> Optional[ChatReply]:
+        """Let the skill planner take the turn, when it can actually do it."""
+        if self.planner is None:
+            return None
+        try:
+            reply = self.planner.handle(user_message)
+        except Exception as exc:      # pragma: no cover - never break a chat
+            self.last_plan = {"error": f"{type(exc).__name__}: {exc}"}
+            return None
+        self.last_plan = reply.to_dict()
+        if not reply.handled:
+            return None
+        self.coding_session.add_turn()
+        self.conversation.add_assistant(reply.text)
+        return ChatReply(
+            text=reply.text,
+            tokens_generated=0,
+            seconds=0.0,
+            finish_reason=f"plan_{reply.outcome}",
+            prompt_tokens=0,
+            prompt="",
+            tools=reply.to_dict(),
+        )
+
     def reply(self, user_message: str, cfg: Optional[GenerationConfig] = None) -> ChatReply:
         cfg = cfg or GenerationConfig()
         planned = self.plan(user_message)
@@ -193,6 +249,11 @@ class ChatEngine:
         if planned.used_math:
             return self._math_reply(planned, user_message)
         coding = self._try_coding(user_message)
+        if coding is not None and not self._coding_was_a_guess():
+            return coding
+        planned = self._try_planner(user_message)
+        if planned is not None:
+            return planned
         if coding is not None:
             return coding
         prompt = self.build_prompt()

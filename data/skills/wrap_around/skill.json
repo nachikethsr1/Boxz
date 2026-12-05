@@ -1,0 +1,57 @@
+{
+  "id": "wrap_around",
+  "name": "Edge wrapping",
+  "category": "physics",
+  "version": "1.0.0",
+  "description": "Makes the player and enemies reappear on the opposite edge instead of stopping or dying, so a level loops seamlessly.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "mode",
+      "type": "enum",
+      "default": "x",
+      "choices": [
+        "x",
+        "both"
+      ],
+      "description": "Wrap horizontally only, or on both axes."
+    },
+    {
+      "name": "margin",
+      "type": "int",
+      "default": 0,
+      "min": 0,
+      "max": 100
+    }
+  ],
+  "requires": [
+    "object:player"
+  ],
+  "provides": [
+    "system:wrap"
+  ],
+  "assertions": [
+    {
+      "id": "leaving_right_reappears_left",
+      "expr": "var p=BOXZ.get('player');p.x=BOXZ.params.width+50;BOXZ.step(1);(p.x<0)",
+      "description": "an object past the right edge comes back on the left"
+    },
+    {
+      "id": "leaving_left_reappears_right",
+      "expr": "var p=BOXZ.get('player');p.x=-200;BOXZ.step(1);(p.x>BOXZ.params.width-1)",
+      "description": "an object past the left edge comes back on the right"
+    },
+    {
+      "id": "insides_are_untouched",
+      "expr": "var p=BOXZ.get('player');p.x=100;BOXZ.step(1);(Math.abs(p.x-100)<0.001)",
+      "description": "wrapping does not move objects that are already inside"
+    }
+  ],
+  "docs": "Provides system:wrap. Ordered late so it runs after movement has been applied."
+}

@@ -1,0 +1,59 @@
+{
+  "id": "keyboard_controls",
+  "name": "Keyboard controls",
+  "category": "input",
+  "version": "1.0.0",
+  "description": "Moves the player left and right with arrow keys (optionally WASD too). Sets vx and facing only; jumping is gravity_jump.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "speed",
+      "type": "float",
+      "default": 180.0,
+      "min": 10.0,
+      "max": 900.0,
+      "description": "Horizontal speed in pixels per second."
+    },
+    {
+      "name": "wasd",
+      "type": "bool",
+      "default": false,
+      "description": "Also accept A and D."
+    }
+  ],
+  "requires": [
+    "object:player",
+    "system:input"
+  ],
+  "provides": [
+    "system:controls"
+  ],
+  "conflicts": [],
+  "assertions": [
+    {
+      "id": "right_key_moves_player",
+      "expr": "var p=BOXZ.get('player');var x0=p.x;BOXZ.state.input.keys['ArrowRight']=true;BOXZ.step(8);BOXZ.state.input.keys['ArrowRight']=false;(BOXZ.get('player').x>x0)",
+      "description": "holding Right increases x"
+    },
+    {
+      "id": "left_key_moves_player",
+      "expr": "var p=BOXZ.get('player');var x0=p.x;BOXZ.state.input.keys['ArrowLeft']=true;BOXZ.step(8);BOXZ.state.input.keys['ArrowLeft']=false;(BOXZ.get('player').x<x0)",
+      "description": "holding Left decreases x"
+    },
+    {
+      "id": "release_stops_player",
+      "expr": "BOXZ.state.input.keys={};BOXZ.step(2);(BOXZ.get('player').vx===0)",
+      "description": "no key held means no horizontal velocity"
+    }
+  ],
+  "docs": "Provides system:controls: turns directional input into vx/facing. Reads the runtime input map rather than the DOM, so keyboard and on-screen touch buttons share this one implementation. touch_controls sits on top of it.",
+  "after": [
+    "create_player"
+  ]
+}

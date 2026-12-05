@@ -1,0 +1,53 @@
+{
+  "id": "ui_overlay",
+  "name": "Page shell and HUD slots",
+  "category": "ui",
+  "version": "1.0.0",
+  "description": "Creates the canvas element and the HUD slots (score, lives, hint, banner) plus a controls hint, so other UI skills have stable ids.",
+  "files": [
+    {
+      "path": "page.html",
+      "language": "html",
+      "role": "markup"
+    },
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "noop"
+    }
+  ],
+  "params": [
+    {
+      "name": "show_touch",
+      "type": "bool",
+      "default": false,
+      "description": "show and wire the on-screen buttons"
+    }
+  ],
+  "requires": [
+    "runtime:loop"
+  ],
+  "provides": [
+    "ui:hud",
+    "ui:canvas",
+    "ui:controls"
+  ],
+  "assertions": [
+    {
+      "id": "canvas_present",
+      "expr": "!!document.getElementById('boxz-canvas')",
+      "description": "the canvas exists"
+    },
+    {
+      "id": "hud_slots_present",
+      "expr": "['boxz-score','boxz-lives','boxz-banner'].every(function(i){return !!document.getElementById(i)})",
+      "description": "all HUD slots exist"
+    },
+    {
+      "id": "touch_buttons_do_nothing_when_hidden",
+      "expr": "var el=document.getElementById('btn-right');!document.body.classList.contains('boxz-touch') || getComputedStyle(el).display !== 'none'",
+      "description": "the on-screen controls stay out of the way on desktop"
+    }
+  ],
+  "docs": "Provides ui:hud for hud_score and ui:canvas for any drawing skill."
+}

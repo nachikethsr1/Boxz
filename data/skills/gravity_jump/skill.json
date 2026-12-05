@@ -1,0 +1,81 @@
+{
+  "id": "gravity_jump",
+  "name": "Gravity and jump",
+  "category": "physics",
+  "version": "1.0.0",
+  "description": "Applies gravity, jumps from the ground on Space or Up, caps fall speed and draws the player box on canvas.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "gravity",
+      "type": "float",
+      "default": 1800.0,
+      "min": 200.0,
+      "max": 6000.0,
+      "description": "Downward acceleration in px/s^2."
+    },
+    {
+      "name": "jump_power",
+      "type": "float",
+      "default": 620.0,
+      "min": 100.0,
+      "max": 2000.0,
+      "description": "Upward velocity applied on jump, px/s."
+    },
+    {
+      "name": "max_fall",
+      "type": "float",
+      "default": 900.0,
+      "min": 50.0,
+      "max": 3000.0,
+      "description": "Terminal fall speed, px/s."
+    },
+    {
+      "name": "keys",
+      "type": "enum",
+      "default": "space",
+      "choices": [
+        "space",
+        "up",
+        "space_or_up"
+      ],
+      "description": "Which key jumps."
+    }
+  ],
+  "requires": [
+    "object:player",
+    "system:input",
+    "system:movement"
+  ],
+  "provides": [
+    "system:physics"
+  ],
+  "assertions": [
+    {
+      "id": "gravity_pulls_down",
+      "expr": "var p=BOXZ.get('player');p.y=100;p.vy=0;p.onGround=false;BOXZ.step(20);(p.y>100)",
+      "description": "an airborne object falls"
+    },
+    {
+      "id": "jump_from_ground",
+      "expr": "var p=BOXZ.get('player');p.vy=0;p.onGround=true;BOXZ.state.input.pressed={};BOXZ.state.input.pressed[' ']=true;BOXZ.step(1);(BOXZ.get('player').vy<0)",
+      "description": "a ground press sends the player up"
+    },
+    {
+      "id": "no_double_jump",
+      "expr": "var p=BOXZ.get('player');p.vy=0;p.onGround=false;BOXZ.state.input.pressed={};BOXZ.state.input.pressed[' ']=true;BOXZ.step(1);(BOXZ.get('player').vy>=0)",
+      "description": "pressing in mid-air does nothing"
+    }
+  ],
+  "docs": "Provides system:physics. Landing geometry is owned by platform_collide; the composer orders them.",
+  "after": [
+    "create_player",
+    "keyboard_controls"
+  ]
+}
