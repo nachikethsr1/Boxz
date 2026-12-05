@@ -110,7 +110,20 @@ class DecisionEngine:
                  proposer: Optional[Callable[[str, str], Mapping[str, Any]]] = None,
                  use_model: bool = False) -> None:
         self.registry = registry
+        #: A provider is used when one is *configured*; ``None`` means research
+        #: was switched off deliberately.  Treating "configured" and "off" as
+        #: the same thing made the engine report "no provider is configured"
+        #: while a provider was in fact configured and merely unreachable.
         self.research = research
+        if research is None:
+            try:
+                from .research import ResearchEngine as _RE, default_provider as _dp
+                provider = _dp()
+                if provider.name != "null":
+                    self.research = _RE(provider)
+            except Exception:            # pragma: no cover - defensive
+                self.research = None
+        self.research_configured = self.research is not None
         #: ``proposer(prompt, schema) -> dict`` is how a neural model joins in.
         #: It is optional and off by default: an untrained model proposing
         #: blueprints would make every test depend on its weights.
@@ -174,7 +187,7 @@ class DecisionEngine:
                 caveats.append("research unavailable: " + research_result.reason)
                 trace.append("P4: research unavailable, continuing without it")
         elif u.needs_research:
-            caveats.append("research was wanted but no search provider is configured")
+            caveats.append("research was wanted but research is switched off")
             trace.append("P4: research wanted, none available")
 
         # ---- P6: ambiguity -------------------------------------------

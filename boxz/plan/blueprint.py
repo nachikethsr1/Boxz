@@ -112,7 +112,8 @@ class Blueprint:
         return json.dumps(self.to_dict(), separators=(",", ":"))
 
     # -- compact form ----------------------------------------------------
-    def render_compact(self, registry: Optional[SkillRegistry] = None) -> str:
+    def render_compact(self, registry: Optional[SkillRegistry] = None,
+                       include_acceptance: bool = False) -> str:
         """A form small enough for a 512-token context.
 
         The full JSON repeats every key name and every parameter name.  On a
@@ -124,13 +125,19 @@ class Blueprint:
         It is lossy *by design*: ``from_compact`` restores the plan through
         the same parser as JSON, so anything that would not survive
         validation cannot be smuggled in this way.
+
+        Acceptance criteria are omitted by default because they are *derived*
+        from the chosen skills (each skill's headless assertions), so repeating
+        them in the plan costs context and adds a second source of truth that
+        can disagree.  Pass ``include_acceptance=True`` for a self-contained
+        record.
         """
         lines = [f"task={self.task}", f"goal={self.goal}"]
         if self.title and self.title != "Boxz project":
             lines.append(f"title={self.title}")
         lines.append("skills=" + " ".join(
             self._compact_skill(s, registry) for s in self.skills))
-        if self.acceptance:
+        if include_acceptance and self.acceptance:
             lines.append("accept=" + " ".join(self.acceptance))
         if self.research != "none":
             lines.append("research=" + self.research)
@@ -170,9 +177,10 @@ def _compact_value(value: Any) -> str:
 
 
 def compact(bp: Blueprint,
-            registry: Optional[SkillRegistry] = None) -> str:
+            registry: Optional[SkillRegistry] = None,
+            include_acceptance: bool = False) -> str:
     """Module-level form of :meth:`Blueprint.render_compact`."""
-    return bp.render_compact(registry)
+    return bp.render_compact(registry, include_acceptance=include_acceptance)
 
 
 def from_compact(text: str,

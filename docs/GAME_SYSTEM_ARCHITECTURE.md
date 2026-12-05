@@ -1,5 +1,11 @@
 # Boxz as a game-development system — architecture assessment
 
+> **Status update.** The engine described in this document has since been
+> implemented. See `docs/ENGINE_ARCHITECTURE.md` for what exists, and
+> `docs/ENGINE_READINESS.md` for the D1 readiness verdict (NO-GO: no training
+> dataset, no grammar-constrained decoding, and no model has driven the proposer
+> seam yet). The decisions D1–D6 below are answered there and in §7.
+
 **Status: proposal for approval. No architecture change, no new training, no new dependency.**
 Everything below was measured against the code in this branch at `fd7ca6a`.
 
@@ -316,6 +322,9 @@ params) without being a near-duplicate game file. This directly answers your
 ## 8. GO / NO-GO
 
 **NO-GO on training, GO on building the engine — pending your answers to D1–D6.**
+
+*(Historical: the engine has since been built. Current verdict and blockers:
+`docs/ENGINE_READINESS.md`.)*
 
 The reason is not caution. It is that training a blueprint-emitter before a
 blueprint-executor exists would produce a model that plans things nothing can
