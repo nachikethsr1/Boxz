@@ -75,3 +75,6 @@ tools/browser_probe/package-lock.json
 
 # Generated game projects (output, not source)
 projects/
+
+# Language-understanding vocabulary cache (rebuilt from the corpus in ~13 ms)
+data/nlp/
