@@ -220,14 +220,22 @@ class ProjectVerifier:
 
         report.harness = "ok"
         results = page.get("results", {})
+        #: True when the probe installed a real 2D canvas, so a render-tier
+        #: assertion's pass/fail is an observation rather than an assumption.
+        canvas_available = bool(page.get("canvas"))
         for skill_id, a in assertions:
             got = results.get(f"{skill_id}::{a.id}", {})
             status = got.get("status", "error")
             if a.tier != "headless":
-                # Neither a pass nor a fail on a browser-only claim is evidence
-                # here; jsdom cannot see pixels.  Report it as unverified and
-                # keep the harness's own observation in the detail.
-                status = "unverified"
+                # A browser-tier claim is only evidence when the harness can
+                # actually observe what the assertion reads.  jsdom still has no
+                # layout or paint, but with a real 2D canvas the *renderer* can
+                # be checked -- so "this needs a real browser" is not assumed,
+                # it is decided by what the harness reports it can do.
+                if a.tier == "render" and canvas_available:
+                    pass                     # status stands: a real observation
+                else:
+                    status = "unverified"
             report.assertions.append(AssertionResult(
                 skill_id, a.id, status, a.tier, a.description,
                 got.get("detail", "")))

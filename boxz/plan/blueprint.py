@@ -183,6 +183,10 @@ def compact(bp: Blueprint,
     return bp.render_compact(registry, include_acceptance=include_acceptance)
 
 
+#: Stands in for the goal until the caller substitutes the user's request.
+_GOAL_PLACEHOLDER = "(goal taken from the request)"
+
+
 def from_compact(text: str,
                  registry: Optional[SkillRegistry] = None) -> Blueprint:
     """Parse the compact form back into a validated blueprint.
@@ -192,6 +196,12 @@ def from_compact(text: str,
     here exactly as it would from JSON.
     """
     raw: Dict[str, Any] = {"skills": []}
+    #: The goal is the user's words, not the model's.  The decoder no longer
+    #: emits ``goal=`` (it was the only free-form field, and the model repeated
+    #: itself in it); a compact plan carrying one is still accepted, but when it
+    #: is absent this placeholder is filled from the request by the caller --
+    #: which is where a goal belongs, because only the caller has the request.
+    raw["goal"] = _GOAL_PLACEHOLDER
     for line in str(text).splitlines():
         line = line.strip()
         if not line or "=" not in line:
@@ -288,7 +298,8 @@ def _as_list(value: Any, what: str, errors: List[str]) -> List[Any]:
 
 
 def parse_blueprint(raw: Mapping[str, Any],
-                    registry: Optional[SkillRegistry] = None) -> Blueprint:
+                    registry: Optional[SkillRegistry] = None,
+                    *, validate: bool = True) -> Blueprint:
     """Turn model output into a :class:`Blueprint`, or raise.
 
     Accepts a dict (already parsed JSON) so the caller can decide how strict
@@ -358,7 +369,7 @@ def parse_blueprint(raw: Mapping[str, Any],
     )
     if errors:
         raise BlueprintError(errors)
-    if registry is not None:
+    if registry is not None and validate:
         validate_semantic(bp, registry)
     return bp
 

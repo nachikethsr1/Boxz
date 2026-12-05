@@ -69,7 +69,15 @@ DEFAULT_PARAMS: Dict[str, Dict[str, Any]] = {
 
 #: Gaps that make the requested thing not-the-requested-thing.  3D is fatal for
 #: a browser canvas project; a boss is not fatal for a platformer.
-_FATAL_GAPS = {"3d"}
+#: Gaps that make the request impossible to honour *at all*.  These are fatal
+#: because the deliverable would otherwise be silently something else: a
+#: single-page game cannot be multiplayer, and "make a multiplayer game" that
+#: quietly builds a one-player game is a worse answer than an honest refusal.
+#:
+#: "multiplayer" was missing here, so "Make a multiplayer game with an online
+#: leaderboard" was built as a solo game with no mention of the difference.
+#: A gap found by the dataset generator, not by any test of the planner.
+_FATAL_GAPS = {"3d", "multiplayer"}
 
 #: Gaps that are worth mentioning but do not stop the build.
 _DECORATIVE_GAPS = {"sound", "save_system", "level_editor", "npc_dialogue",
@@ -88,6 +96,11 @@ class Decision:
     research: Any = None
     caveats: List[str] = field(default_factory=list)
     trace: List[str] = field(default_factory=list)
+    #: Where the blueprint came from.  ``"deterministic"`` unless a model's own
+    #: proposal passed validation -- a fallback must never look neural.
+    blueprint_source: str = "deterministic"
+    #: The model's raw text and the reason it was rejected, when it was.
+    proposal: Optional[dict] = None
 
     def to_dict(self) -> dict:
         return {
@@ -99,6 +112,8 @@ class Decision:
                          if hasattr(self.research, "to_dict") else None),
             "caveats": list(self.caveats),
             "trace": list(self.trace),
+            "blueprint_source": self.blueprint_source,
+            "proposal": dict(self.proposal) if self.proposal else None,
         }
 
 
@@ -199,7 +214,7 @@ class DecisionEngine:
 
         # ---- build ------------------------------------------------
         try:
-            bp = self._propose(text, u, research_result, trace)
+            bp, source, proposal = self._propose(text, u, research_result, trace)
         except BlueprintError as exc:
             trace.append("blueprint rejected: " + "; ".join(exc.errors))
             return Decision(
@@ -221,23 +236,64 @@ class DecisionEngine:
                             understood=u, research=research_result, trace=trace)
 
         trace.append("blueprint: " + ", ".join(bp.skill_ids()))
+        if source == "deterministic" and proposal is not None:
+            caveats.append(
+                "the model proposed a plan that did not validate; this plan is "
+                "deterministic, not neural")
         return Decision(outcome="build", blueprint=bp, understood=u,
-                        research=research_result, caveats=caveats, trace=trace)
+                        research=research_result, caveats=caveats, trace=trace,
+                        blueprint_source=source, proposal=proposal)
 
     # ------------------------------------------------------------------
     def _propose(self, text: str, u: Understood, research: Any,
-                 trace: List[str]) -> Blueprint:
-        """Get a blueprint from the model if allowed, else build it directly."""
+                 trace: List[str]) -> Tuple[Blueprint, str, Optional[dict]]:
+        """Get a blueprint from the model if allowed, else build it directly.
+
+        Returns ``(blueprint, source, proposal)``.  ``source`` is ``"model"``
+        only when the model's own text survived validation; every other path
+        is ``"deterministic"`` and says why in the trace.  The three-tuple is
+        deliberate: the caller must not be able to claim a neural plan without
+        a provenance record to back it.
+        """
         if self.use_model and self.proposer is not None \
                 and self._model_may_help(u, research):
+            record: Dict[str, Any] = {"attempted": True}
             try:
                 raw = self.proposer(text, self.schema_prompt(research))
-                bp = parse_blueprint(raw, self.registry)
-                return self.reconcile(bp, u, trace)
+                record["raw"] = raw if isinstance(raw, (dict, list, str)) else str(raw)
+                # Parse shape first, judge meaning second.  Validating before
+                # completion rejected every model plan for missing plumbing
+                # (an enemy with no movement system) -- which measures the
+                # model's memory of the skill table, not its reading of the
+                # request.  Structure is the model's job; closure is the
+                # engine's; only then is the result worth judging.
+                bp = parse_blueprint(raw, None)
+                # Each skill the engine had to add is recorded so the final
+                # plan's authorship stays visible.
+                before = set(bp.skill_ids())
+                # The plan's goal is the user's request, not the model's
+                # paraphrase -- the decoder does not even emit one anymore.
+                bp.goal = u.text.strip() or bp.goal
+                bp = self.complete(bp, u, trace)
+                record["engine_completed"] = sorted(set(bp.skill_ids()) - before)
+                bp = self.reconcile(bp, u, trace)
+                validate_semantic(bp, self.registry)
+                record["accepted"] = True
+                trace.append("model proposal accepted")
+                return bp, "model", record
             except Exception as exc:
-                trace.append(f"model proposal rejected ({exc}); using deterministic plan")
-
-        return self._plan_deterministic(u, trace)
+                record["accepted"] = False
+                record["error"] = f"{type(exc).__name__}: {exc}"
+                # Keep the model's literal output when the proposer exposes it,
+                # so a failure can be inspected rather than guessed at.
+                last = getattr(self.proposer, "last", None)
+                if last is not None and hasattr(last, "text"):
+                    record["text"] = getattr(last, "text", "")
+                    record["prompt_tokens"] = getattr(last, "prompt_tokens", None)
+                trace.append(
+                    f"model proposal rejected ({exc}); using deterministic plan")
+                return self._plan_deterministic(u, trace), "deterministic", record
+        return self._plan_deterministic(u, trace), "deterministic", None
 
     @staticmethod
     def _model_may_help(u: Understood, research: Any) -> bool:
@@ -295,9 +351,15 @@ class DecisionEngine:
             choices.insert(0, SkillChoice(id="create_player", params={}))
             ids = {c.id for c in choices}
 
-        # a project that draws nothing is not a project
+        # A project that draws nothing is not a project.  Every gameplay skill
+        # that *has* to draw for itself (gravity_jump draws the player) made
+        # this check skip the generic renderer -- so a platformer drew only the
+        # player and none of its enemies, collectibles or goal.  The pixels were
+        # missing in the canvas read-back, and no assertion noticed because
+        # assertions checked state, not drawing.  The renderer is now required
+        # whenever anything is in the scene, regardless of who draws what.
         if choices and "sprite_render" in self.registry \
-                and not (ids & {"sprite_render", "gravity_jump"}):
+                and "sprite_render" not in ids:
             choices.insert(0, SkillChoice(id="sprite_render", params={}))
 
         # something has to integrate velocity into position.  platform_collide
@@ -313,6 +375,18 @@ class DecisionEngine:
                                        if "wrap_around" in ids else {}))
             ids.add("simple_movement")
 
+        # Requirement closure.  Until now the planner appended skills by
+        # heuristic and never asked whether the plan it produced could actually
+        # satisfy its own declared prerequisites -- so it could emit
+        # platform_collide (which requires system:physics) with nothing that
+        # provides physics, and the *validator* would then reject the
+        # planner's own blueprint.  Anything that can be closed with a real
+        # provider is closed here; whatever remains is left for validation to
+        # report honestly rather than being papered over.
+        choices, closed = self._close_requirements(choices, trace)
+        ids = {c.id for c in choices}
+        trace.extend(closed)
+
         acceptance = self._acceptance(u, [c.id for c in choices])
         return Blueprint(
             task=u.task if u.task in ("build_game", "build_ui") else "build_game",
@@ -323,6 +397,62 @@ class DecisionEngine:
             title=self._title(u),
             viewport=(640, 360),
         )
+
+    #: Slots the runtime injects, so a plan may rely on them for free.
+    _RUNTIME_SLOTS = frozenset({"runtime:loop", "system:input", "system:scene"})
+
+    def close_requirements(self, choices: List[SkillChoice],
+                           trace: Optional[List[str]] = None) -> tuple:
+        """Public alias; the model path uses this too."""
+        return self._close_requirements(choices, trace if trace is not None
+                                        else [])
+
+    def _close_requirements(self, choices: List[SkillChoice],
+                            trace: List[str]
+                            ) -> tuple:
+        """Add a provider for every requirement no skill in the plan meets.
+
+        Chooses the skill that provides the most still-missing slots -- that is
+        ``gravity_jump`` for ``system:physics`` (which also brings real
+        platforming), not an arbitrary one -- and repeats until the plan is
+        closed or nothing in the registry can help.  Never invents a skill, and
+        never removes one the user asked for.
+        """
+        added: List[str] = []
+        for _ in range(len(self.registry.ids()) + 1):
+            ids = {c.id for c in choices}
+            provided = set(self._RUNTIME_SLOTS)
+            for cid in ids:
+                provided.update(self.registry.get(cid).provides)
+            missing = set()
+            for cid in ids:
+                missing.update(s for s in self.registry.get(cid).requires
+                               if s not in provided)
+            if not missing:
+                break
+
+            # rank candidates by how many missing slots they close, then by
+            # whether they are the natural fit for the slot
+            best, best_score = None, 0
+            for cand in self.registry.ids():
+                if cand in ids or cand.startswith("_"):
+                    continue
+                gives = set(self.registry.get(cand).provides)
+                score = len(gives & missing)
+                # a candidate that closes a slot but opens two more is a bad
+                # trade; net closure is what makes this terminate
+                opens = {s for s in self.registry.get(cand).requires
+                         if s not in provided and s not in gives}
+                score -= len(opens - missing)
+                if score > best_score:
+                    best, best_score = cand, score
+            if best is None:
+                break
+            choices.append(SkillChoice(id=best, params={}))
+            closed = sorted(set(self.registry.get(best).provides) & missing)
+            added.append(f"closure: added {best} for {closed}")
+            trace.append(added[-1])
+        return choices, added
 
     def _params_from_text(self, skill_id: str, u: Understood) -> Dict[str, Any]:
         out: Dict[str, Any] = {}
@@ -349,6 +479,50 @@ class DecisionEngine:
         return out
 
     # -- reconciliation: the model may not override a stated requirement ---
+    def complete(self, bp: Blueprint, u: Understood,
+                 trace: List[str]) -> Blueprint:
+        """Close the prerequisites of a *model* blueprint.
+
+        A small model plans in fragments: it names the features it recognised
+        and leaves out the plumbing they stand on (``enemy_patrol`` without
+        ``simple_movement``, ``hud_score`` without ``ui:hud``).  Handing that
+        straight to the validator rejects 100% of otherwise-sensible plans and
+        measures the model's memory of the skill table rather than its grasp of
+        the request.
+
+        So: the model proposes, the engine closes what can be closed with real
+        skills, and *then* validates.  Every added skill is recorded, so the
+        provenance of the final plan is inspectable and nobody can claim the
+        model produced something it did not.
+        """
+        if not bp.skills:
+            return bp
+        ids = {c.id for c in bp.skills}
+        choices = list(bp.skills)
+
+        # the shell a game needs to exist at all
+        if "create_player" in self.registry and "create_player" not in ids:
+            choices.insert(0, SkillChoice(id="create_player", params={}))
+            ids.add("create_player")
+        if "simple_movement" in self.registry and "simple_movement" not in ids \
+                and "create_player" in ids:
+            at = [i for i, c in enumerate(choices) if c.id == "create_player"]
+            choices.insert((at[0] + 1) if at else 0,
+                           SkillChoice(id="simple_movement", params={}))
+            ids.add("simple_movement")
+        if "sprite_render" in self.registry and "sprite_render" not in ids:
+            choices.insert(0, SkillChoice(id="sprite_render", params={}))
+            ids.add("sprite_render")
+
+        choices, added = self._close_requirements(choices, trace)
+        trace.extend(a for a in added if a not in trace)
+        return Blueprint(
+            task=bp.task, goal=bp.goal or u.goal, skills=choices,
+            acceptance=bp.acceptance or self._acceptance(
+                u, [c.id for c in choices]),
+            research=bp.research, title=bp.title or self._title(u),
+            viewport=bp.viewport or (640, 360))
+
     def reconcile(self, bp: Blueprint, u: Understood,
                   trace: List[str]) -> Blueprint:
         """Check a model blueprint against the structured reading.
@@ -361,8 +535,25 @@ class DecisionEngine:
         planned = set(bp.skill_ids())
         dropped = sorted(required - planned)
         if dropped:
-            raise BlueprintError([
-                f"the request needs {dropped} but the blueprint omits them"])
+            # The user stated these plainly and the model left them out.  Until
+            # now that raised, which read as "the model failed" -- but a 32M
+            # model's omission is exactly the kind of gap the engine is here to
+            # close, and the remedy is deterministic and auditable.  Restoring
+            # them keeps the user's requirement; recording the restoration keeps
+            # the model's contribution honest.  What must never be restored
+            # silently is a capability that does not exist -- that is still a
+            # refusal, upstream in the gap check.
+            restored = []
+            for skill_id in dropped:
+                params = dict(DEFAULT_PARAMS.get(skill_id, {}))
+                params.update(self._params_from_text(skill_id, u))
+                bp.skills.append(SkillChoice(id=skill_id, params=params))
+                restored.append(skill_id)
+            self._closure_notes = getattr(self, "_closure_notes", [])
+            note = (f"restored {restored} that the model omitted from a "
+                    f"request that stated them")
+            trace.append(note)
+            self.last_restored = restored
         bp.acceptance = bp.acceptance or self._acceptance(u, bp.skill_ids())
         trace.append("reconciled model blueprint against the extracted requirements")
         return bp

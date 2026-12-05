@@ -5,6 +5,7 @@
   "description": "Optional DOM-behaviour harness for boxz.eval.suite3a. Not required to run the suite; graders degrade to 'unavailable' when it is absent.",
   "type": "module",
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "jsdom": "31.0.1"
   }
 }

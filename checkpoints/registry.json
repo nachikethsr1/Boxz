@@ -71,6 +71,22 @@
       "usable": false,
       "reason": "DEGRADED. step 3000 after val loss rose for four consecutive evaluations (2.5369 -> 2.6298 -> 2.6497 -> 2.7000) and grad_norm grew from a 1.8-2.0 median to 35.3. Kept as evidence, not for use.",
       "stage": "pretrain_g1"
+    },
+    "checkpoints/boxz-30m-step400": {
+      "usable": true,
+      "stage": "pretrain_30m",
+      "step": 400,
+      "val_loss": 4.8597,
+      "created": "2026-11-30T00:00:00Z",
+      "parameters": 32835584,
+      "context_length": 512,
+      "vocab_size": 2048,
+      "d_model": 512,
+      "n_layer": 10,
+      "n_head": 8,
+      "d_ff": 2048,
+      "reason": "The 32.8M planner checkpoint. Pretrained 400 steps, val 4.8597, and NEVER instruction-tuned: it plans by completing a constrained grammar, not by instruction-following. Measured on 60 requests (reports/d1_eval_model60.json vs reports/d1_eval_control60.json): 100% syntactically valid plans under constrained decoding (0 grammar leaks), 95% of requests produced an accepted plan once the engine completed its prerequisites, but skill precision 0.939 / recall 0.79 against the deterministic planner's 1.0/1.0, and 0 requests better vs 57 worse. It is a working neural seam, not a working planner.",
+      "evidence": "reports/proposer_eval_constrained.json, reports/d1_eval_model60.json, reports/d1_eval_control60.json, reports/environment.json, docs/ENGINE_READINESS.md"
     }
   }
 }

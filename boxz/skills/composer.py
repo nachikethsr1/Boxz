@@ -349,7 +349,7 @@ class Composer:
 
         files = [
             ComposedFile("game.js", "javascript",
-                         "\n\n".join(js_parts + [_BOOT_TEMPLATE]),
+                         "\n\n".join(js_parts + [_boot_js(width, height)]),
                          owners["game.js"]),
             ComposedFile("style.css", "css", "\n\n".join(css_parts) or _DEFAULT_CSS,
                          owners["style.css"]),
@@ -434,28 +434,40 @@ _CONFIG_TEMPLATE = """/* --- configuration: composer-generated, runs before any 
 }}(typeof window !== "undefined" ? window : this));
 """
 
-_BOOT_TEMPLATE = """/* --- skill: boot --- */
-/* Composer-generated. Not a skill: this is the only place that starts the
- * animation loop, and it is emitted after every skill has registered. */
-(function (global) {{
-  "use strict";
-  var B = global.BOXZ;
-  if (!B) return;
-  B.bind(global);
-  var canvas = document.getElementById("boxz-canvas");
-  var ctx = null;
-  if (canvas) {{
-    canvas.width = {width};
-    canvas.height = {height};
-    ctx = canvas.getContext ? canvas.getContext("2d") : null;
-  }}
-  // A headless harness (jsdom) has no canvas 2D and no rAF.  Detect that and
-  // stay step-driven, so a test can call BOXZ.step() deterministically.
-  if (ctx && global.requestAnimationFrame) {{
-    B.start(canvas, ctx);
-  }}
-}})(typeof window !== "undefined" ? window : this);
-"""
+def _boot_js(width: int, height: int) -> str:
+    """The boot block: starts the loop, after every skill has registered.
+
+    Built by concatenation rather than ``str.format`` on purpose.  This template
+    contains JavaScript object literals and a ``getContext("2d")`` call, and
+    every previous attempt to express it as a format string either emitted a
+    literal ``{{`` (a syntax error that silently stopped the whole game) or blew
+    up on ``2d"`` being read as a conversion specifier.  There is nothing to
+    gain from templating four numbers.
+    """
+    return (
+        "/* --- skill: boot --- */\n"
+        "/* Composer-generated. Not a skill: this is the only place that starts\n"
+        " * the animation loop, and it is emitted after every skill registered. */\n"
+        "(function (global) {\n"
+        '  "use strict";\n'
+        "  var B = global.BOXZ;\n"
+        "  if (!B) return;\n"
+        "  B.bind(global);\n"
+        '  var canvas = document.getElementById("boxz-canvas");\n'
+        "  var ctx = null;\n"
+        "  if (canvas) {\n"
+        f"    canvas.width = {int(width)};\n"
+        f"    canvas.height = {int(height)};\n"
+        '    ctx = canvas.getContext ? canvas.getContext("2d") : null;\n'
+        "  }\n"
+        "  // A headless harness (jsdom) has no rAF.  Detect that and stay\n"
+        "  // step-driven, so a test can call BOXZ.step() deterministically.\n"
+        "  if (ctx && global.requestAnimationFrame) {\n"
+        "    B.start(canvas, ctx);\n"
+        "  }\n"
+        '})(typeof window !== "undefined" ? window : this);\n'
+    )
+
 
 _DEFAULT_CSS = """* { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; display: grid; place-items: center;

@@ -165,6 +165,18 @@
     for (var i = 0; i < (n || 1); i += 1) frame(dt || STEP);
   }
 
+  //: Draw one frame into a context.  Exists so rendering can be tested without
+  //: starting a loop: `step()` advances the world but deliberately draws
+  //: nothing, and the only other caller of drawFrame is the rAF tick.  That
+  //: left "does the game actually paint the player" unverifiable, which is how
+  //: the platformer shipped with no renderer at all.
+  function render(ctx) {
+    if (!ctx) return false;
+    ctx.clearRect(0, 0, params.width, params.height);
+    drawFrame(ctx);
+    return true;
+  }
+
   function end(status) {
     state.status = status || "won";
     state.log.push({ t: state.t, event: status });
@@ -209,7 +221,7 @@
     // systems
     system: system,
     // loop
-    start: start, step: step, end: end,
+    start: start, step: step, render: render, end: end,
     snapshot: snapshot, restore: restore,
     //: read-only view of registered systems, for tests and debugging
     systems: function () {

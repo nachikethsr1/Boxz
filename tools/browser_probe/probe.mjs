@@ -30,10 +30,35 @@ try {
   const dom = new JSDOM(req.html || '<!doctype html><html><body></body></html>', {
     runScripts: 'dangerously',
     url: 'https://boxz.invalid/',
-    pretendToBeVisual: true,
+    // No pretendToBeVisual: that installs a real-clock rAF, and now that the
+    // boot block correctly starts the game loop, the harness would never get
+    // control back.  The verifier steps the world explicitly via BOXZ.step().
+    pretendToBeVisual: false,
     virtualConsole: vc,
   });
   const { window } = dom;
+
+  // A real 2D canvas, so browser-tier assertions can read back pixels. jsdom
+  // still has no layout or paint -- a CSS claim remains unverifiable -- but
+  // "the renderer put pixels on the canvas" is now checkable, and it is the
+  // claim that matters most for a game.
+  try {
+    const { createCanvas, Image } = await import('@napi-rs/canvas');
+    window.HTMLCanvasElement.prototype.getContext = function (kind) {
+      if (kind !== '2d') return null;
+      if (!this.__c) this.__c = createCanvas(this.width || 300, this.height || 150);
+      if (this.__c.width !== this.width || this.__c.height !== this.height) {
+        this.__c.width = this.width || 300;
+        this.__c.height = this.height || 150;
+      }
+      return this.__c.getContext('2d');
+    };
+    window.Image = Image;
+    out.canvas = true;
+  } catch (e) {
+    out.canvas = false;
+    out.canvas_error = String(e);
+  }
 
   if (req.script) {
     try {

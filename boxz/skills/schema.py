@@ -127,6 +127,15 @@ class Assertion:
 
     ``tier`` says honestly how strong the evidence is:
 
+    ``headless``  behaviour in jsdom against ``window.BOXZ``: real observation
+    ``render``    needs a 2D canvas to read pixels back.  jsdom has none, so this
+                  is "unverified" there -- but the probe installs a real canvas
+                  backend when it can, and then the result IS an observation.
+                  It is still not browser verification: no layout, no paint, no
+                  CSS, no real input.
+    ``browser``   needs layout/paint/computed styles: always unverified here
+    ``human``     needs a person
+
     ``headless``  provable in jsdom today (state, DOM, styles)
     ``browser``   needs canvas/2D or real layout; jsdom cannot confirm it
     ``human``     needs a person to look at it
@@ -139,7 +148,7 @@ class Assertion:
     tier: str = "headless"
 
     def __post_init__(self) -> None:
-        if self.tier not in ("headless", "browser", "human"):
+        if self.tier not in ("headless", "render", "browser", "human"):
             raise SkillError(f"assertion {self.id!r}: bad tier {self.tier!r}")
 
     def to_dict(self) -> dict:
