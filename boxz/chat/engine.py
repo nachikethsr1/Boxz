@@ -66,6 +66,8 @@ class ChatEngine:
         planner: Any = None,
         use_planner: bool = True,
         use_language: bool = True,
+        use_conversation: bool = False,
+        dialogue: Any = None,
     ) -> None:
         self.model = model
         self.tokenizer = tokenizer
@@ -125,6 +127,21 @@ class ChatEngine:
             except Exception:      # pragma: no cover - optional component
                 self.language = None
         self.last_understanding: Any = None
+        #: The conversation layer (chat/conversation_engine.py).  Off by default
+        #: and opt-in per engine, because it *changes what a turn does*: a
+        #: discussion no longer builds, and a build happens only on a commit.
+        #: That is a behaviour change for every existing caller, so it is not on
+        #: by default -- see ``tests/test_chat_conversation.py`` for what the
+        #: two configurations each do.
+        self.dialogue: Any = dialogue
+        if self.dialogue is None and use_conversation and not model_only:
+            try:
+                from .conversation_engine import ConversationEngine
+                self.dialogue = ConversationEngine(
+                    language=self.language, planner=self.planner)
+            except Exception:      # pragma: no cover - optional component
+                self.dialogue = None
+        self.last_conversation: Any = None
         #: Pending clarification state.  One per chat engine: two conversations
         #: must not share a question.
         self._pending = None
@@ -292,6 +309,58 @@ class ChatEngine:
                 "error": f"{type(exc).__name__}: {exc}"}
             return None
 
+    def _conversation_turn(self, user_message: str) -> Optional[ChatReply]:
+        """Let the conversation layer take the turn, when it has an answer.
+
+        Returns ``None`` when the layer did not act -- which is the case for
+        every turn it classifies as ``chat``, so the weights keep answering
+        ordinary conversation exactly as before.
+        """
+        if self.dialogue is None:
+            return None
+        try:
+            turn = self.dialogue.handle(user_message)
+        except Exception as exc:      # pragma: no cover - never break a chat
+            self.last_conversation = {"error": f"{type(exc).__name__}: {exc}"}
+            return None
+        self.last_conversation = turn.to_dict()
+        if turn.action == "chat" and not (turn.text or "").strip():
+            # The layer has nothing to say, so the model speaks.  It is only
+            # asked when there is no answer, because on this checkpoint the
+            # weights cannot yet produce a coherent sentence -- see the honest
+            # note in docs/ENGINE_ARCHITECTURE.md, section 11a.
+            self.last_conversation["fell_through_to_model"] = True
+            return None
+        if turn.action == "build" and getattr(turn, "reply", None) is not None:
+            self.last_plan = (turn.reply.to_dict()
+                              if hasattr(turn.reply, "to_dict") else None)
+        self._record_turn(user_message, turn.text)
+        return ChatReply(text=turn.text, tokens_generated=0, seconds=0.0,
+                         finish_reason=f"conversation_{turn.mode}",
+                         prompt_tokens=0, prompt="",
+                         tools={"conversation": self.last_conversation})
+
+    def _record_turn(self, user_message: str, reply_text: str) -> None:
+        """Keep the transcript the model sees in step with the layer's turns.
+
+        Without this the model's own history would skip every conversational
+        turn, so its next prompt would be missing the exchange the user just
+        had -- and the truncation policy would drop the wrong messages.
+        """
+        self.conversation.add_user(user_message)
+        self.conversation.add_assistant(reply_text)
+
+    def _layer_says_banter(self) -> bool:
+        """True when the conversation layer already judged this turn banter.
+
+        A greeting is not a request, so the language layer's "I do not know
+        what 'Brooo' refers to" is the wrong thing to say back to someone who
+        just said hello.  The layer that saw the whole exchange gets the last
+        word on whether a clarification is wanted.
+        """
+        record = self.last_conversation
+        return isinstance(record, dict) and record.get("mode") == "casual"
+
     def _asked_a_question(self) -> bool:
         """True when the last understanding ended in a clarification request."""
         if not isinstance(self.last_understanding, dict):
@@ -325,6 +394,22 @@ class ChatEngine:
     def reply(self, user_message: str, cfg: Optional[GenerationConfig] = None) -> ChatReply:
         cfg = cfg or GenerationConfig()
 
+        # The conversation layer, when enabled, decides what *kind* of turn this
+        # is before anything else runs.  It is the only thing in the pipeline
+        # that knows the previous turns, so it is the only thing that can tell a
+        # discussion from a build request -- and it is the only thing that can
+        # read a greeting, which the LUE would otherwise answer with "is Brooo a
+        # name you want me to keep?".
+        #
+        # When it returns nothing the turn falls through to the unchanged
+        # pipeline below: the model still answers, and nothing about the old
+        # path changes.
+        if self.dialogue is not None:
+            conversational = self._conversation_turn(user_message)
+            if conversational is not None:
+                return conversational
+            return self._reply_through_model(user_message, cfg)
+
         # Language understanding runs first, before any engine or the weights.
         # Two outcomes change the turn: a question to ask instead of answering,
         # and a corrected request that the rest of the pipeline reads better.
@@ -340,6 +425,34 @@ class ChatEngine:
         if understood:
             user_message = understood
 
+        return self._continue_reply(user_message, original_message, understood,
+                                    cfg)
+
+    def _reply_through_model(self, user_message: str,
+                             cfg: GenerationConfig) -> ChatReply:
+        """The model path, used when the conversation layer did not act.
+
+        Unchanged from the original pipeline in everything it does: the router
+        still routes, the math engine still answers arithmetic, and the weights
+        still speak for everything else.  It is a method rather than a branch
+        only so both callers can use it.
+        """
+        understood = self._understand(user_message)
+        if understood is not None and self._asked_a_question() \
+                and not self._layer_says_banter():
+            self.conversation.add_user(user_message)
+            self.conversation.add_assistant(understood)
+            return ChatReply(
+                text=understood, tokens_generated=0, seconds=0.0,
+                finish_reason="clarification", prompt_tokens=0, prompt="",
+                tools={"clarification": self.last_understanding})
+        if understood:
+            user_message = understood
+        return self._continue_reply(user_message, user_message, understood, cfg)
+
+    def _continue_reply(self, user_message: str, original_message: str,
+                        understood: Optional[str],
+                        cfg: GenerationConfig) -> ChatReply:
         planned = self.plan(user_message)
         self.last_route = planned
         self.conversation.add_user(original_message)

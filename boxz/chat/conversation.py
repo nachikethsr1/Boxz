@@ -126,6 +126,28 @@ _DEBUG = re.compile(
 #: A noun that names a role in a game rather than a specific object.  Used to
 #: decide whether a decision is *about* an existing thing ("the villain") or
 #: introduces a new one ("a dragon").
+#: Words that carry no design content.  A message made only of these is a
+#: greeting, whatever the LUE makes of it.
+_CONTENT_TERMS = re.compile(
+    r"\b(?:game|platformer|shooter|runner|snake|maze|puzzle|adventure|rpg|"
+    r"spaceship|level|player|enemy|villain|hero|dragon|robot|quest|story|"
+    r"level|boss|coin|jump|shoot|run|build|make|create|add|change|remove|"
+    r"explain|why|how|what|which|when|where|should|would|could|can|"
+    r"red|blue|green|big|small|fast|slow|dark|light)\b", re.I)
+
+#: A question about the game under discussion rather than about the world.
+_PROJECT_QUESTION = re.compile(
+    r"\b(?:its|it|the (?:game|player|villain|hero|level|combat)|ability|"
+    r"special|mechanic|system|design|story|quest)\b", re.I)
+
+#: Turning back before a build.  A commit that follows must not be honoured
+#: until the user commits again.
+_INTERRUPT = re.compile(
+    r"\b(?:wait|hold on|hang on|before (?:you )?build(?:ing)?|not yet|"
+    r"one more thing|first)\b", re.I)
+
+_ASK_ABILITY = re.compile(r"\bability\b", re.I)
+
 #: Pronouns that stand in for a slot rather than naming one.
 _PRONOUN_SLOTS = frozenset({"it", "that", "this", "him", "her", "them"})
 

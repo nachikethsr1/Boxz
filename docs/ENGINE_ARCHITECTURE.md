@@ -326,7 +326,47 @@ Nothing is built while the user is still discussing. The layer contributes one
 judgement of its own -- whether this turn is a build decision -- and it consumes
 an LUE field for every branch.
 
-Verified by `tests/test_conversation.py` (37 tests): follow-ups across turns,
+### 11a.1 Wiring it into the served chat
+
+The layer was built and tested before anything called it, which is worth
+recording because it is the mistake this section exists to prevent: 37 green
+tests proved the layer worked and told us nothing about whether **Boxz** worked.
+Driving the same conversation through `ChatEngine.reply` -- the path the app
+actually serves -- showed the layer was not in it at all, and that the raw
+pipeline had four defects the unit tests could not see:
+
+| turn | before wiring | why |
+|---|---|---|
+| "Brooo yoooooo" | LUE asked *"I do not know what 'Brooo' refers to"* | a greeting is not a request |
+| "An adventure game with quests…" | **built a project** | discussion read as a build |
+| "The villain should be a dragon." | model emitted binary noise | `should be` read as `chat` |
+| "Wait, before building, explain…" | model emitted binary noise | interrupt unreadable |
+
+`ChatEngine(..., use_conversation=True)` now runs the layer first and lets it
+own the turn. It is **opt-in, not the default**: switching it on changes what a
+turn does for every existing caller (a discussion stops building), so the old
+behaviour stays reachable and `tests/test_chat.py` is unchanged and still green.
+When the layer classifies a turn as `casual` *and* has a reply, that reply is
+used; when it has nothing to say, the turn falls through to the untouched
+pipeline -- router, math engine, weights -- exactly as before.
+
+Verified by `tests/test_chat_conversation.py` (13 tests): the eight-turn script
+above, run through `ChatEngine`, asserting no early build, the robot replacing
+the dragon, "its" resolving to the robot, a single build on the commit, the
+interrupt leaving the build stage, and the build being asked for again after it.
+
+### 11a.2 What this does *not* establish
+
+Driving the script through the real `checkpoints/boxz-30m-step400` gives the
+eight replies above -- but only because a reply exists for each turn. On the
+turns where the layer has no answer, the weights are still asked, and **they do
+not produce coherent English**: "The villain should be a dragon." returns
+binary noise and "What should its special ability be?" returns fragments of
+JavaScript. That is a property of the checkpoint, not of the layer, and it is
+the reason phase 2 exists. The honest summary: Boxz can now *follow* this
+conversation; it cannot yet *say* anything the layer did not template.
+
+## 12. Invariants
 remembering a game concept, updating a decision, changing one's mind twice,
 topic changes, casual turns never invoking the planner, open questions,
 relevant vs irrelevant retrieval, serialisation/restoration, and planner
@@ -362,6 +402,15 @@ in general.
   naming something outside it and outside the registry is reported as an
   unknown *word*, not as a missing *capability*. Closing that gap needs the
   registry to be able to declare absence, which it cannot.
+- The conversation layer only reaches the chat path when a caller opts in
+  (`use_conversation=True`). The default is unchanged, so the served app does
+  not get the layer's behaviour until the entry point is switched -- the
+  honest state is "available and tested", not "on in production".
+- The neural model is used for *nothing* the layer can answer. Replies are
+  templated from state; the weights only speak when the layer has no reply, and
+  on the current checkpoint that speech is not coherent English. That gap is
+  phase 2, and it is why conversational quality here is not yet a model
+  property.
 - Conversation memory is turn-based and in-process. There is no long-term
   store, no cross-session recall, and no summarisation of an arbitrarily long
   conversation -- the record set grows with the discussion and is never

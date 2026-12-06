@@ -40,9 +40,10 @@ import re
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .conversation import (
-    _BUILD_NOW, _CASUAL, _COPULA, _DEBUG, _DECIDES_A_PART, _HEDGE,
-    _PRONOUN_SLOTS, _REVISION, _ROLE_NOUNS, _SETTING_A, _SLOT_ALIASES, MODES,
-    ConversationState, ConversationTurn,
+    _ASK_ABILITY, _BUILD_NOW, _CASUAL, _CONTENT_TERMS, _COPULA, _DEBUG,
+    _DECIDES_A_PART, _HEDGE, _INTERRUPT, _PRONOUN_SLOTS, _PROJECT_QUESTION,
+    _REVISION, _ROLE_NOUNS, _SETTING_A, _SLOT_ALIASES, MODES, ConversationState,
+    ConversationTurn,
 )
 from .memory import MemoryItem, MemoryStore
 
@@ -98,6 +99,35 @@ _ACTION_NOUNS = re.compile(
     r"\b(?:jump(?:ing)?|run(?:ning)?|shoot(?:ing)?|collect(?:ing)?|"
     r"fight(?:ing)?|dodg(?:e|ing)|escap(?:e|ing)|solv(?:e|ing)|qu(?:ests?)|"
     r"enem(?:y|ies)|coins?|gems?|score|lives|health|levels?)\b", re.I)
+
+
+_STRETCH = re.compile(r"([a-z])\1{2,}")
+
+
+def _flatten(text: str) -> str:
+    """Collapse stretched letters: "Brooo yoooooo" -> "Bro yo".
+
+    People type greetings like this and it is not a misspelling to correct --
+    the LUE is right to leave it alone.  Matching it needs the stretched form
+    reduced, which is a conversation concern, not a language one.
+    """
+    return _STRETCH.sub(r"\1", text)
+
+
+#: Words that take "an" rather than "a".  Used only to keep the replies from
+#: reading like machine output -- "a adventure game" is the tell.
+_VOWEL_START = ("a", "e", "i", "o", "u")
+
+
+def _article(word: str) -> str:
+    """``"an"`` before a vowel sound, ``"a"`` otherwise, for one word."""
+    return "an" if (word or "").lower()[:1] in _VOWEL_START else "a"
+
+
+def _with_article(word: str) -> str:
+    """``"an adventure"`` / ``"a platformer"`` -- never ``"a adventure"``."""
+    word = (word or "").strip()
+    return f"{_article(word)} {word}" if word else ""
 
 
 class ConversationEngine:
@@ -202,6 +232,14 @@ class ConversationEngine:
 
         if _DEBUG.search(low):
             return "debug", "the user reports something is broken"
+        if _INTERRUPT.search(low) and (self.state.decided or self.state.project):
+            # "wait, before building, ..." is not a commit, and it is checked
+            # above the build rule on purpose: a user who interrupts to ask
+            # something has postponed the build, and honouring the commit in the
+            # same sentence would build what they just paused.
+            if "explain" in low:
+                return "explain", "the user interrupted to ask for an explanation"
+            return "question", "the user paused the build to ask something"
         if _BUILD_NOW.search(low) and not _REVISION.search(low):
             return "build", "explicit request to build now"
         if _REVISION.search(low):
@@ -214,8 +252,29 @@ class ConversationEngine:
             # that decides whether it may be treated as a commitment.
             return "brainstorm", "hedged: a possibility, not a commitment"
         task_now = getattr(understanding, "task", "chat") if understanding else "chat"
-        if task_now == "chat" and len(text.split()) <= 12 \
-                and not _SPECIFIC.search(low) and not _ACTION_NOUNS.search(low):
+        flat = _flatten(low)
+        # A greeting contains no content terms at all.  Checked before the LUE's
+        # task, because a stretched-out greeting ("Brooo yoooooo") is read as a
+        # low-confidence modification once a project is in context.
+        if len(text.split()) <= 5 and not _CONTENT_TERMS.search(flat):
+            return "casual", "greeting or acknowledgement: no content terms"
+        # A sentence whose form *states what something is* records a decision.
+        # The LUE reads "the villain should be a dragon" as chat because it has
+        # no verb it recognises, so the decision patterns are consulted here --
+        # the same patterns the memory step uses, so the two cannot disagree
+        # about what counts as a decision.
+        if _COPULA.search(text) or _SETTING_A.search(text):
+            return "discuss", "states what part of the design is"
+        if text.strip().endswith("?") and (
+                _PROJECT_QUESTION.search(low)
+                or (self.state.project and not _SPECIFIC.search(low))):
+            # "What should its special ability be?" is a question about the
+            # game under discussion.  The LUE reads it as explain-with-a-build;
+            # here it stays a question, and the answer is a design answer about
+            # the project, not an explanation of a concept.
+            return "question", "a question about the project under discussion"
+        if task_now == "chat" and not _SPECIFIC.search(low) \
+                and not _ACTION_NOUNS.search(low):
             # The LUE found no task in it, so it is talk, not a request.  Not
             # restricted to a word list: "nice one" and "haha" are conversation,
             # and a list of greetings would keep needing new entries.
@@ -226,16 +285,13 @@ class ConversationEngine:
             # "I want to make a game" states an *intention* with no content.
             # That is the start of a plan, not a build and not a decision:
             # nothing has been named that could be built, so asking is the
-            # honest reply.  Checked before the decision patterns because "I
-            # want" is also how a decision about a part is phrased.
+            # honest reply.
             return "plan", "the user wants to make something, but has not said what"
         # The LUE reads any short fragment as a modification when a project is
         # in context, at 0.55 confidence -- "haha nice", "ok cool" and "make it
         # faster" all get the same intent and differ only in that number.  Its
         # own floor for acting on an intent is ``intent_floor``, so a reading at
-        # or below it is a guess, and a guess is not a request.  Checked before
-        # the fragment patterns below, which would otherwise match "ok cool"
-        # through "ok" + "make".
+        # or below it is a guess, and a guess is not a request.
         floor = getattr(getattr(self.language, "policy", None), "intent_floor", 0.5)
         confidence = 1.0
         if understanding is not None:
@@ -255,7 +311,6 @@ class ConversationEngine:
             return "explain", "the LUE read this as a question"
         implied = list(getattr(understanding, "implied_skills", []) or [])
         if _SPECIFIC.search(low) or (implied and _ACTION_NOUNS.search(low)):
-            # A concrete description is a specification even without a verb.
             if not self.state.project and not self.state.decided:
                 return "discuss", "names concrete parts of a game idea"
             return "discuss", "adds detail to the game under discussion"
@@ -285,12 +340,13 @@ class ConversationEngine:
                 turn.trace.append(
                     f"topic change: {self.state.project} -> {named}")
                 self.state.memory.remember(
-                    "fact", f"earlier the conversation was about a {self.state.project}",
+                    "fact", "earlier the conversation was about "
+                             f"{_with_article(self.state.project)}",
                     source_text=message, importance=0.3)
             self.state.project = named
             self.state.topic = named
             self.state.memory.remember(
-                "topic", f"the game under discussion is a {named}",
+                "topic", f"the game under discussion is {_with_article(named)}",
                 source_text=message, importance=0.9, turn=turn.turn,
                 slot="project", value=named)
             turn.remembered.append(self.state.memory.records[-1])
@@ -444,7 +500,10 @@ class ConversationEngine:
         # asking would ignore what the user just said.
         decided_this_turn = any(m.kind in ("decision", "idea")
                                 for m in turn.remembered)
-        if mode == "casual" and clarification is not None:
+        # A casual turn never asks.  "Brooo yoooooo" reaches here as an unknown
+        # word and would otherwise be met with "is Brooo a name you want me to
+        # keep?" -- an interrogation in reply to a hello.
+        if mode == "casual":
             # Banter is not a request.  Asking "what is haha?" of a laugh would
             # turn every friendly turn into an interrogation, which is worse
             # than missing a meaning the user did not intend.
@@ -543,7 +602,7 @@ class ConversationEngine:
         """What the conversation has settled on, as requirement phrases."""
         out: List[str] = []
         if self.state.project:
-            out.append(f"a {self.state.project} game")
+            out.append(f"{_with_article(self.state.project)} game")
         for item in self.state.decided:
             if item.slot == "project":
                 continue
@@ -570,7 +629,7 @@ class ConversationEngine:
 
     # --------------------------------------------------------------- replies
     def _casual_reply(self, message: str) -> str:
-        low = message.lower().strip()
+        low = _flatten(message.lower().strip())
         if re.search(r"\b(?:bye|goodbye|see you|later)\b", low):
             return "Later! Come back when you want to build something."
         if re.search(r"\b(?:thanks|thank you|thx)\b", low):
@@ -612,15 +671,52 @@ class ConversationEngine:
         if mode == "debug":
             return ("Tell me what is going wrong: what you expected and what "
                     "happened.")
+        if mode in ("explain", "question") and self.state.project:
+            return self._design_answer(mode)
         if mode == "plan" and not self.state.project:
             return ("Yooo! What kind of game are you thinking?")
         project = state.project
         if project and mode == "discuss":
             return (f"Adding that to the {project} idea -- say when you want "
                     f"me to build it.")
-        if project:
-            return f"So, a {project} game. What else belongs in it?"
-        return "Tell me more about what you have in mind."
+        return self._design_answer(mode)
+
+    def _design_answer(self, mode: str) -> str:
+        """A reply about the design, built from what the conversation settled on.
+
+        Deliberately not a personality: each sentence states something the state
+        actually holds, so an answer cannot claim a decision that was never
+        made.  Where the conversation has no view, the reply says so and asks --
+        which is what a collaborator does, and what a template does not.
+        """
+        state = self.state
+        bits: List[str] = []
+        villain = state.slot_value("role:villain")
+        hero = state.slot_value("role:hero")
+        if villain:
+            bits.append(f"the villain is {_with_article(villain)}")
+        if hero:
+            bits.append(f"the player is {_with_article(hero)}")
+        for pref in state.preferences()[:2]:
+            bits.append(pref.text)
+        project = state.project or "game"
+        if bits:
+            opening = f"In the {project} we are discussing, " + ", ".join(bits) + "."
+        elif state.project:
+            opening = f"Nothing about the {project} design is settled yet."
+        else:
+            opening = "There is no game design settled on yet."
+        if not state.project:
+            return (opening + " Tell me the kind of game and the main character "
+                    "and I can answer properly.")
+        if mode == "explain":
+            return (opening + " I have not built anything, so this is a design "
+                    "answer rather than a description of running code.")
+        if mode == "question":
+            return (opening + " Nothing is built yet. Want to settle the rest of "
+                    "the design, or should I build it and explain as I go?")
+        return (opening + " Nothing is built yet. Want to settle the rest of "
+                "the design, or should I build it and explain as I go?")
 
     # ------------------------------------------------------------------ stage
     def _set_stage(self, mode: str) -> None:
