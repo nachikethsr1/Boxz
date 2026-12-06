@@ -114,6 +114,10 @@ class MemoryItem:
     superseded_by: str = ""
     #: Relevance to the current project (0-1).  Project facts start high.
     importance: float = 0.5
+    #: The project this record belongs to ("adventure").  Empty when the record
+    #: is about the conversation rather than one build.  Used to stop a decision
+    #: about one project following the user to another.
+    project: str = ""
     created: float = field(default_factory=time.time)
 
     # ------------------------------------------------------------------
@@ -128,6 +132,7 @@ class MemoryItem:
                 "confirmed": self.confirmed,
                 "superseded_by": self.superseded_by,
                 "importance": round(self.importance, 3),
+                "project": self.project,
                 "created": self.created}
 
     @classmethod
@@ -178,7 +183,8 @@ class MemoryStore:
     def remember(self, kind: MemoryKind, text: str, *,
                  source_text: str = "", slot: str = "", value: str = "",
                  confirmed: bool = True, importance: float = 0.5,
-                 turn: Optional[int] = None) -> MemoryItem:
+                 turn: Optional[int] = None,
+                 project: str = "") -> MemoryItem:
         """Add a record.  Returns it, with a fresh id."""
         if kind not in KINDS:
             raise ValueError(f"unknown memory kind {kind!r}; known: {KINDS}")
@@ -187,7 +193,7 @@ class MemoryStore:
             source_text=source_text or text,
             turn=self._turn if turn is None else turn,
             slot=slot, value=value, confirmed=confirmed,
-            importance=importance)
+            importance=importance, project=project)
         self.records.append(item)
         return item
 

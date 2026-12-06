@@ -1,0 +1,98 @@
+{
+  "id": "villain",
+  "name": "Villain",
+  "category": "entities",
+  "version": "1.0.0",
+  "description": "Adds the story's antagonist as a named, drawn object with a special ability on a cooldown. The villain has health and is destroyed by the player touching it while it is vulnerable; its ability fires at the player on a timer.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "kind",
+      "type": "string",
+      "default": "robot"
+    },
+    {
+      "name": "ability",
+      "type": "string",
+      "default": "laser"
+    },
+    {
+      "name": "health",
+      "type": "int",
+      "default": 3,
+      "min": 1,
+      "max": 20
+    },
+    {
+      "name": "speed",
+      "type": "float",
+      "default": 55.0,
+      "min": 0.0,
+      "max": 300.0
+    },
+    {
+      "name": "color",
+      "type": "color",
+      "default": "#b06cff"
+    },
+    {
+      "name": "width",
+      "type": "int",
+      "default": 34,
+      "min": 12,
+      "max": 160
+    },
+    {
+      "name": "height",
+      "type": "int",
+      "default": 40,
+      "min": 12,
+      "max": 200
+    },
+    {
+      "name": "label",
+      "type": "string",
+      "default": "the villain"
+    }
+  ],
+  "requires": [
+    "runtime:loop",
+    "system:movement"
+  ],
+  "provides": [
+    "object:villain",
+    "system:villain_ability"
+  ],
+  "assertions": [
+    {
+      "id": "villain_exists",
+      "expr": "BOXZ.withRole('villain').length === 1",
+      "description": "exactly one villain is in the scene"
+    },
+    {
+      "id": "villain_moves",
+      "expr": "var v=BOXZ.withRole('villain')[0];var x0=v.x;BOXZ.step(40);(v.x!==x0)",
+      "description": "the villain actually moves rather than standing still"
+    },
+    {
+      "id": "ability_fires_on_its_timer",
+      "expr": "var v=BOXZ.withRole('villain')[0];var n0=(v.shotsFired||0);BOXZ.step(200);(v.shotsFired>n0)",
+      "description": "the villain's special ability fires without the player doing anything"
+    },
+    {
+      "id": "player_can_destroy_it",
+      "expr": "var v=BOXZ.withRole('villain')[0];var p=BOXZ.get('player');var n0=v.health;for(var i=0;i<3;i+=1){v.vulnerable=true;p.x=v.x;p.y=v.y;BOXZ.step(2);} (v.alive===false || v.health<n0)",
+      "description": "touching the villain while it is vulnerable reduces or destroys it"
+    }
+  ],
+  "docs": "The antagonist. Uses object:enemy nowhere -- a villain is a single named object with health and an ability, which is why enemy_patrol cannot stand in for it.",
+  "after": [
+    "create_player"
+  ]
+}

@@ -107,6 +107,15 @@ _HEDGE = re.compile(
 
 #: Revisions.  A turn containing one of these *replaces* a decision rather than
 #: adding another, which is why it is checked before the decision patterns.
+#: Wanting to make something is not asking Boxz to make it.  "I want to make an
+#: adventure game" opens a conversation; "make me an adventure game" starts one.
+#: Without this the two were the same turn, and every user who began by saying
+#: what they wanted got a game built before they had finished describing it.
+_INTENT_ONLY = re.compile(
+    r"\b(?:i|we)\s*(?:would like to|'?d like to|want to|wanna|am thinking of|"
+    r"were thinking of|plan to|hope to|need to)\s+"
+    r"(?:make|build|create|code|design|start)\b", re.I)
+
 _REVISION = re.compile(
     r"\b(?:instead|actually|on second thought|change (?:it|that|the)|"
     r"rather than|no wait|scratch that|forget that|make it a|"

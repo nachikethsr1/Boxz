@@ -41,8 +41,11 @@ from ..skills.registry import SkillRegistry
 from ..skills.schema import SkillError
 from .blueprint import (Blueprint, BlueprintError, RESEARCH_MODES, SkillChoice,
                         parse_blueprint, validate_semantic)
+from .requirements import (CAPABILITY_GAPS, DEFAULT_ROBOT_ABILITY, Requirement,
+                           RequirementSet, parse_requirements)
 from .research import ResearchEngine
-from .understanding import GENRES, Concept, Understood, understand
+from .understanding import (GENRES, Concept, Understood, _CONCEPT_INDEX,
+                            skills_for_concepts, understand)
 
 __all__ = ["Decision", "DecisionEngine", "DEFAULT_PARAMS"]
 
@@ -65,6 +68,22 @@ DEFAULT_PARAMS: Dict[str, Dict[str, Any]] = {
     "animation": {},
     "sprite_render": {},
     "wrap_around": {},
+}
+
+#: A villain's kind decides how it is drawn, so the kind has to reach the
+#: parameters.  These are presentation defaults, not capabilities: an unknown
+#: kind gets the default colour and size and is still drawn as a villain.
+_VILLAIN_COLORS: Dict[str, str] = {
+    "robot": "#b06cff", "android": "#8f7bff", "dragon": "#e05252",
+    "ghost": "#cfe8ff", "slime": "#7ee787", "blob": "#7ee787",
+    "wizard": "#7b8cff", "alien": "#9ae66e", "demon": "#ff5d5d",
+    "skeleton": "#e6edf3", "zombie": "#8fbf6a", "ninja": "#3b4252",
+    "vampire": "#a13d63", "witch": "#c58fff", "king": "#ffd75e",
+    "queen": "#ffb3d1", "pirate": "#c9a227", "knight": "#9aa7b8",
+}
+_VILLAIN_SIZES: Dict[str, tuple] = {
+    "dragon": (56, 44), "robot": (34, 40), "android": (34, 40),
+    "slime": (40, 26), "blob": (40, 26), "ghost": (34, 44),
 }
 
 #: Gaps that make the requested thing not-the-requested-thing.  3D is fatal for
@@ -207,6 +226,19 @@ class DecisionEngine:
         ctx = dict(context or {})
         u = understand(text, self.registry)
 
+        # ---- P0a: what the conversation already confirmed ---------------
+        # The conversation layer knows the villain is a robot because the user
+        # said so four turns ago.  That is not in this sentence, and no amount
+        # of reading this sentence will recover it -- so it arrives in the
+        # context and is applied here, before any skill is chosen, exactly as
+        # negations are.  Passing it and then ignoring it was the defect: the
+        # planner received the requirements and planned as if it had not.
+        requirements = parse_requirements(ctx.get("confirmed_requirements") or ())
+        trace: List[str] = []
+        if requirements:
+            trace.append("requirements: " + requirements.summary())
+            self._apply_requirements(requirements, u, trace)
+
         # Requirements the user stated as *negations* -- "no enemies", "without
         # coins", "player cannot jump".  The language layer extracts these
         # because regex concept matching cannot see the negation: without this,
@@ -215,7 +247,7 @@ class DecisionEngine:
         # so both the deterministic path and the model path obey it.
         forbidden = _normalise_negations(
             ctx.get("negated_requirements") or u.negated_requirements)
-        trace: List[str] = [f"understood: task={u.task} genre={u.genre}"]
+        trace.append(f"understood: task={u.task} genre={u.genre}")
         if forbidden:
             trace.append(f"P0: user forbade {sorted(forbidden)}")
         #: Per-call; not stored on self across calls, because two requests in a
@@ -239,6 +271,24 @@ class DecisionEngine:
             return Decision(outcome="answer", reason=u.task, understood=u,
                             trace=trace)
 
+        # ---- P1b: a confirmed requirement the engine cannot build -----
+        # The user settled this in the conversation, so it is not a suggestion to
+        # be worked around: if a confirmed requirement names a capability Boxz
+        # does not have, the build is refused with the reason.  Silence here used
+        # to mean "build a 10-skill project and hope nobody notices", which is
+        # the failure this whole patch exists to remove.
+        blocked = [c for c in requirements.capabilities
+                   if c in CAPABILITY_GAPS]
+        if blocked:
+            named = ", ".join(sorted(set(CAPABILITY_GAPS[c] for c in blocked)))
+            trace.append(f"R0: confirmed requirement not buildable: {named}")
+            return Decision(
+                outcome="refuse", reason="requirement_gap",
+                message=(f"You asked for {named}, and I have no way to build that. "
+                         f"I will not quietly build something else and call it done. "
+                         f"What I can do: {self._capability_summary()}."),
+                understood=u, trace=trace)
+
         # ---- P2/P3: capability gaps -----------------------------------
         fatal = [g for g in u.gaps if g.concept in _FATAL_GAPS]
         if fatal or (u.gaps and not u.skills):
@@ -260,6 +310,14 @@ class DecisionEngine:
                    for g in u.gaps if g.concept not in _FATAL_GAPS]
         if caveats:
             trace.append(f"P3: decorative gap(s) {[g.concept for g in u.gaps]}")
+
+        # A confirmed requirement that the plan cannot realise is *reported*,
+        # never quietly dropped -- the same policy as a capability gap, applied
+        # to decisions the user made earlier in the conversation.
+        unmet = self._unmet_requirements(requirements, u)
+        if unmet:
+            trace.append(f"R6: requirements not realised {sorted(unmet)}")
+            caveats.extend(unmet)
 
         # ---- P4: is research needed? ---------------------------------
         research_result = None
@@ -318,6 +376,120 @@ class DecisionEngine:
         return Decision(outcome="build", blueprint=bp, understood=u,
                         research=research_result, caveats=caveats, trace=trace,
                         blueprint_source=source, proposal=proposal)
+
+    def _unmet_requirements(self, requirements: RequirementSet,
+                            u: Understood) -> List[str]:
+        """Requirements the skills cannot honour, phrased for the user.
+
+        Only a *confirmed* requirement counts: the villain's ability defaults
+        when it was never decided, and reporting that default as a failure would
+        turn an assumption into an error.
+        """
+        out: List[str] = []
+        if not requirements:
+            return out
+        if requirements.villain and "villain" not in self.registry:
+            out.append(f"you said the villain is a {requirements.villain}, but I "
+                       f"have no villain skill, so the build has no antagonist")
+        for feature in requirements.feature_concepts:
+            if feature in _CONCEPT_INDEX and feature not in u.concepts:
+                out.append(f"you said the project has {feature}, which I could "
+                           f"not add")
+        if requirements.genre:
+            # The genre reached the plan only if it produced concepts; a genre
+            # with no mapping and no skill behind it is an honest gap.
+            if not requirements.implies() and requirements.genre not in GENRES:
+                out.append(f"you asked for a {requirements.genre} game, which I "
+                           f"do not have a template for, so I built the parts I "
+                           f"do have")
+        for cap in requirements.capabilities:
+            if cap in CAPABILITY_GAPS:
+                out.append(f"you asked for {CAPABILITY_GAPS[cap]}, which I cannot "
+                           f"build")
+        for cap in requirements.capabilities:
+            if cap in CAPABILITY_GAPS:
+                out.append(f"you asked for {CAPABILITY_GAPS[cap]}, which I cannot "
+                           f"build")
+        for pref in requirements.preferences:
+            if pref and pref not in (u.preferences.get("style") or ""):
+                # Preference application is best-effort by design; say when it
+                # did not take rather than pretending it did.
+                if pref.replace("_", " ") not in " ".join(u.constraints):
+                    out.append(f"you preferred {pref}, which I did not apply")
+        return out
+
+    # --------------------------------------------------------- requirements
+    def _apply_requirements(self, requirements: RequirementSet,
+                            u: Understood, trace: List[str]) -> None:
+        """Fold confirmed requirements into the reading of *this* turn.
+
+        Three effects, in order of how much they change the plan:
+
+        1. **Genre.**  "an adventure game" is not a genre in the skill table, so
+           before this the request fell through to the generic default.  A
+           confirmed genre now supplies the concepts it implies.
+        2. **Cast.**  A confirmed villain or hero becomes a role requirement,
+           realised by the villain skill with the kind as a parameter -- not by
+           an anonymous patrol.
+        3. **Concepts.**  Anything the requirements ask for is added to the
+           request's own concepts, so skill selection sees it.
+
+        The user's words for *this* turn still win: a requirement list says
+        what was decided earlier, not what overrides what is being said now.
+        A requirement whose concept is already present is not duplicated.
+        """
+        genre = requirements.genre
+        if genre and not u.genre:
+            u.genre = genre
+            trace.append(f"R1: genre {genre!r} from the conversation")
+
+        implied = list(requirements.implies())
+        if genre and genre in GENRES:
+            # A genre the table knows brings its own implications; the alias
+            # list only exists for names the table does not have.
+            implied = list(GENRES[genre].get("implies") or implied)
+        added: List[str] = []
+        for concept in list(implied) + list(requirements.concepts()):
+            if concept in u.concepts:
+                continue
+            if concept not in _CONCEPT_INDEX:
+                continue
+            u.concepts.append(concept)
+            added.append(concept)
+        if added:
+            trace.append(f"R2: concepts from requirements {added}")
+
+        villain = requirements.villain
+        if villain:
+            # The kind is carried on the reading, not just in the sentence, so
+            # the planner can put it in the skill's parameters.
+            u.villain = villain
+            if not requirements.ability:
+                u.assumptions.append(
+                    f"the villain is a {villain} with no ability decided; "
+                    f"using {DEFAULT_ROBOT_ABILITY}")
+                trace.append(f"R3: villain={villain}, ability assumed "
+                             f"{DEFAULT_ROBOT_ABILITY}")
+            else:
+                u.abilities = {"villain": requirements.ability}
+                trace.append(f"R3: villain={villain}, "
+                             f"ability={requirements.ability}")
+        hero = requirements.role("hero")
+        if hero:
+            u.hero_kind = hero
+            trace.append(f"R3: hero={hero}")
+        for pref in requirements.preferences:
+            u.constraints.append(f"prefers {pref}")
+            trace.append(f"R4: preference {pref!r}")
+
+        # Recompute the skill list, because the concepts just changed.  The
+        # understanding function is pure; this is the same call it makes.
+        skills = skills_for_concepts(u.concepts, self.registry)
+        for skill_id in skills:
+            if skill_id not in u.skills:
+                u.skills.append(skill_id)
+        if skills:
+            trace.append(f"R5: skills from requirements {sorted(set(skills))}")
 
     # ------------------------------------------------------------------
     def _propose(self, text: str, u: Understood, research: Any,
@@ -557,6 +729,23 @@ class DecisionEngine:
         if skill_id == "ui_overlay" and u.preferences.get("input") == "touch":
             # the pad is only shown when the game is meant to be played by touch
             out["show_touch"] = True
+        if skill_id == "villain":
+            # The kind and the ability are *values*, carried from the turn that
+            # decided them.  Without these two lines the skill would build with
+            # its defaults and the user's "robot instead of a dragon" would be
+            # a sentence in a log.
+            kind = getattr(u, "villain", "") or ""
+            if kind:
+                out["kind"] = kind
+                out["label"] = f"{kind} (the villain)"
+                out["color"] = _VILLAIN_COLORS.get(kind, "#b06cff")
+                out["width"], out["height"] = _VILLAIN_SIZES.get(
+                    kind, (34, 40))
+            ability = (getattr(u, "abilities", {}) or {}).get("villain")
+            if ability:
+                out["ability"] = ability
+        if skill_id == "create_player" and getattr(u, "hero_kind", ""):
+            out["label"] = u.hero_kind
         return out
 
     # -- reconciliation: the model may not override a stated requirement ---

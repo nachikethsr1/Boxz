@@ -390,6 +390,58 @@ in general.
    the limits of the test harness are stated with the result.
 7. The model may propose; it may not declare.
 
+## 12a. Confirmed requirements, and how they reach the build
+
+`boxz/plan/requirements.py`, plus `decision.py` and `understanding.py`.
+
+The conversation layer produced a list of confirmed decisions and passed it in
+the planning context. **The planner then ignored it.** The list was appended to
+the request sentence and re-read as English, and "villain is robot" reads as
+chat to anything looking for a build request -- so a user who spent four turns
+designing a robot villain got a generic platformer with the word "robot" in a
+trace line. That is the defect this section documents, because the gap was not
+in the conversation layer and no test of that layer could see it.
+
+`parse_requirements` turns the phrases into facts:
+
+| confirmed phrase | becomes | effect on the plan |
+|---|---|---|
+| `an adventure game` | genre `adventure` | supplies the concepts adventure implies: quests, enemies, a goal |
+| `villain is robot` | role `villain` = `robot` | the `villain` skill, with `kind`/`label`/`color`/size as parameters |
+| `ability should be laser` | ability `laser` | the villain's `ability` parameter |
+| `the game should be 3d` | capability `3d` | **refusal** -- the build does not happen |
+| `the platformer has jumping` | feature `jumping` | the `jump` concept, so the platformer is not a genre-shaped shell |
+
+Three rules, and they mirror the conversation layer's own:
+
+* **A requirement is carried because it was confirmed.** An idea never becomes
+  one; a superseded decision never does.
+* **It belongs to a project.** Each record is stamped with the project in force
+  when it was decided, so changing the subject from an adventure to a platformer
+  drops the adventure's villain from the requirement list. It is still
+  remembered -- "you were talking about a robot villain" stays answerable -- it
+  is simply not a requirement of the next build.
+* **Unrealisable is reported, never dropped.** A confirmed capability Boxz does
+  not have refuses the build with the reason. A requirement that reaches the
+  plan but cannot be honoured becomes a caveat in the reply.
+
+Two skills were added because the vocabulary had nowhere to land. This is the
+honest part of the patch: `enemy_patrol` is N anonymous objects that exist to be
+avoided, and it was standing in for "the character the user described". A named
+antagonist with health and an ability is a different capability:
+
+| skill | what it adds | why the existing one could not |
+|---|---|---|
+| `villain` | one named object, health, a kind that draws differently, an ability on a cooldown, projectiles that damage | a patrol has no identity, no health and no ability |
+| `quest` | ordered objectives, only the current one reachable, all of them win | `win_condition` has one goal and no order |
+
+An undecided ability is an **assumption the plan states** ("the robot got laser
+because you never said"), not a silent default.
+
+Verified by `tests/test_requirement_handoff.py` (13 tests), which inspects the
+blueprint, the skill parameters and the generated `game.js`, and runs the
+artifact in the headless harness for the behavioural claims.
+
 ## 13. Deliberate limits
 
 - No 3D, no multiplayer, no audio, no persistence of game state — these are
@@ -420,6 +472,17 @@ in general.
   conversation -- the record set grows with the discussion and is never
   compacted. Retrieval is lexical overlap, so a paraphrase with no shared word
   will not retrieve its record.
+- Requirements are realised only where a skill exists. The `villain` skill
+  draws a *kind* (robot, dragon, ghost, ...) from a table of ~18 and animates an
+  ability from a table of 5. A kind outside the table is still built and still
+  named, but it is drawn as a generic shape -- the conversation is honoured, the
+  art is not.
+- A requirement about a *part* of the design maps to a skill through a fixed
+  concept table. "The villain has three phases" is recorded and honoured as far
+  as `health: 3`; it is not a state machine.
+- The project-attribution rule is per-project, not per-character. Two villains
+  in one project would share a slot, because the conversation layer keys
+  decisions by role ("villain") rather than by identity.
 - Decision extraction is pattern-driven (copula and "make X a Y" forms) and
   slot-keyed from a small alias table. A decision phrased outside those forms is
   remembered as a turn, not as a decision.

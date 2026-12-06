@@ -40,6 +40,7 @@ import re
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .conversation import (
+    _INTENT_ONLY,
     _ASK_ABILITY, _BUILD_NOW, _CASUAL, _CONTENT_TERMS, _COPULA, _DEBUG,
     _DECIDES_A_PART, _HEDGE, _INTERRUPT, _PRONOUN_SLOTS, _PROJECT_QUESTION,
     _REVISION, _ROLE_NOUNS, _SETTING_A, _SLOT_ALIASES, MODES, ConversationState,
@@ -103,6 +104,20 @@ _ACTION_NOUNS = re.compile(
 
 _STRETCH = re.compile(r"([a-z])\1{2,}")
 
+#: The part of a design a short "add X" turn names, in the user's own word.
+_PART_WORDS = ("quests", "quest", "enemies", "enemy", "jumping", "jump",
+               "platforms", "collectibles", "coins", "health", "boss",
+               "story", "levels", "level")
+
+
+def _named_part(message: str) -> str:
+    """The design part a turn names, or empty when it names none."""
+    low = (message or "").lower()
+    for word in _PART_WORDS:
+        if re.search(rf"\b{word}\b", low):
+            return word
+    return ""
+
 
 def _flatten(text: str) -> str:
     """Collapse stretched letters: "Brooo yoooooo" -> "Bro yo".
@@ -113,6 +128,17 @@ def _flatten(text: str) -> str:
     """
     return _STRETCH.sub(r"\1", text)
 
+
+#: A project's parts, in the words a user says them.  Deliberately the same
+#: vocabulary the planner's concept table reads, so a part recorded here is a
+#: part that can actually be planned.
+_PROJECT_PARTS: Dict[str, str] = {
+    "jumping": "jumping", "jump": "jumping", "quests": "quests",
+    "quest": "quests", "enemies": "enemies", "enemy": "enemies",
+    "platforms": "platforms", "platforming": "platforms",
+    "collectibles": "collectibles", "coins": "collectibles",
+    "health": "health", "boss": "a boss", "story": "a story",
+}
 
 #: Words that take "an" rather than "a".  Used only to keep the replies from
 #: reading like machine output -- "a adventure game" is the tell.
@@ -240,7 +266,8 @@ class ConversationEngine:
             if "explain" in low:
                 return "explain", "the user interrupted to ask for an explanation"
             return "question", "the user paused the build to ask something"
-        if _BUILD_NOW.search(low) and not _REVISION.search(low):
+        if _BUILD_NOW.search(low) and not _REVISION.search(low) \
+                and not _INTENT_ONLY.search(low):
             return "build", "explicit request to build now"
         if _REVISION.search(low):
             # "actually, make it a robot instead" is a change to the design, not
@@ -273,6 +300,16 @@ class ConversationEngine:
             # here it stays a question, and the answer is a design answer about
             # the project, not an explanation of a concept.
             return "question", "a question about the project under discussion"
+        if task_now == "modify_project" and self.state.project \
+                and _ACTION_NOUNS.search(low):
+            # "Add quests." is a change to the design, and the LUE says so.  It
+            # used to fall through to "Got it.", which is the robotic tell: the
+            # user named a part of their game and got an acknowledgement that
+            # named nothing.  The part is recorded by _update_topic; this is the
+            # reply that says which part it was.
+            added = _named_part(message)
+            if added:
+                return "discuss", f"adds {added} to the design"
         if task_now == "chat" and not _SPECIFIC.search(low) \
                 and not _ACTION_NOUNS.search(low):
             # The LUE found no task in it, so it is talk, not a request.  Not
@@ -353,6 +390,20 @@ class ConversationEngine:
         elif named and named == self.state.project:
             self.state.topic = named
 
+        # What the user said about the project they are describing, kept as the
+        # project's own facts.  "a platformer with jumping" and "an adventure
+        # game with quests" both need their parts to survive to the build turn;
+        # the genre alone is a shell.
+        if self.state.project:
+            for word, claim in _PROJECT_PARTS.items():
+                if re.search(rf"\b{re.escape(word)}\b", low) \
+                        and not any(word in (r.text or "")
+                                    for r in self.state.decided):
+                    self.state.memory.remember(
+                        "fact", f"the {self.state.project} has {word}",
+                        source_text=message, importance=0.6,
+                        turn=turn.turn, project=self.state.project)
+
     def _extract_decisions(self, message: str, understanding: Any,
                            turn: ConversationTurn) -> None:
         """Record a confirmed choice, superseding the one it replaces.
@@ -403,7 +454,10 @@ class ConversationEngine:
         item = memory.remember(
             "decision", f"{slot.split(':', 1)[-1]} is {value}",
             source_text=message, slot=slot, value=value, confirmed=True,
-            importance=0.95, turn=turn.turn)
+            importance=0.95, turn=turn.turn,
+            # Stamped with the project it was decided for, so the same decision
+            # does not silently become a requirement of a different game later.
+            project=self.state.project)
         if previous is not None:
             # The revision, not an addition.  Keeping both as *current* is the
             # failure the brief names: two villains, and no way to know which
@@ -455,7 +509,7 @@ class ConversationEngine:
                 continue
             item = self.state.memory.remember(
                 "preference", text, source_text=message, importance=0.7,
-                turn=turn.turn)
+                turn=turn.turn, project=self.state.project)
             turn.remembered.append(item)
 
     def _extract_questions(self, understanding: Any,
@@ -599,17 +653,45 @@ class ConversationEngine:
         return message
 
     def _confirmed_requirements(self) -> List[str]:
-        """What the conversation has settled on, as requirement phrases."""
+        """What the conversation has settled on, as requirement phrases.
+
+        Only decisions that belong to the *current* project are included.  When
+        the user changes the subject from an adventure game to a platformer, the
+        robot villain they designed for the adventure is not a requirement of the
+        platformer -- carrying it over is how a build ends up with a character
+        from a different conversation in it.
+        """
         out: List[str] = []
         if self.state.project:
+            # The project name plus what the conversation said about *it*, so a
+            # bare "build it" still knows this is "a platformer with jumping".
+            # Without the second clause the genre arrives and its parts do not,
+            # and the plan is a genre-shaped shell.
             out.append(f"{_with_article(self.state.project)} game")
+        for item in self.state.memory.records:
+            if item.kind != "fact" or not item.current:
+                continue
+            if self.state.project and item.project != self.state.project:
+                continue
+            if not item.text.startswith("the "):
+                continue
+            out.append(item.text)
         for item in self.state.decided:
             if item.slot == "project":
                 continue
+            if self._belongs_to_another_project(item):
+                continue
             out.append(item.text)
         for pref in self.state.preferences():
+            if self._belongs_to_another_project(pref):
+                continue
             out.append(pref.text)
         return out
+
+    def _belongs_to_another_project(self, item: Any) -> bool:
+        """True when a decision was made about a project since replaced."""
+        project = getattr(item, "project", "") or ""
+        return bool(project and self.state.project and project != self.state.project)
 
     def _task_state(self, message: str, requirements: Sequence[str]) -> Any:
         """Attach the reasoning core's state to a build decision.
@@ -671,6 +753,10 @@ class ConversationEngine:
         if mode == "debug":
             return ("Tell me what is going wrong: what you expected and what "
                     "happened.")
+        added = _named_part(turn.message or "")
+        if added and mode == "discuss" and self.state.project:
+            return (f"Added {added} to the {self.state.project}. Anything else "
+                    f"before I build it?")
         if mode in ("explain", "question") and self.state.project:
             return self._design_answer(mode)
         if mode == "plan" and not self.state.project:

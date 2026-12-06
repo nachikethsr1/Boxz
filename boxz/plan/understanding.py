@@ -96,6 +96,14 @@ class Understood:
     needs_clarification: bool = False
     clarification: str = ""
     assumptions: List[str] = field(default_factory=list)
+    #: The villain's kind, when the conversation confirmed one ("robot").
+    #: Carried as a value, not re-parsed from the sentence, because the sentence
+    #: that confirmed it may be four turns ago.
+    villain: str = ""
+    #: The player character's kind, when one was confirmed.
+    hero_kind: str = ""
+    #: Abilities decided for a named object: {"villain": "laser"}.
+    abilities: Dict[str, str] = field(default_factory=dict)
     #: Things the user explicitly forbade ("no enemies", "without coins").
     #: Produced by the language engine and honoured by the planner; empty when
     #: nothing negated was recognised.
@@ -117,6 +125,8 @@ class Understood:
             "needs_clarification": self.needs_clarification,
             "clarification": self.clarification,
             "assumptions": list(self.assumptions),
+            "villain": self.villain, "hero_kind": self.hero_kind,
+            "abilities": dict(self.abilities),
             "negated_requirements": list(self.negated_requirements),
         }
 
@@ -146,8 +156,9 @@ CONCEPTS: Tuple[Concept, ...] = (
              r"\bterrain\b", r"\bblocks?\b", r"\bcollision\b", r"\bland(?:ing|s)?\b"),
             essential=True),
     Concept("enemies", "enemy_patrol",
-            (r"\benem(?:y|ies)\b", r"\bfoe(?:s)?\b", r"\bmonsters?\b", r"\bbad ?guys?\b",
-             r"\bopponents?\b", r"\bzombies?\b", r"\bred\s+(?:enem|foe|monster)"),
+            (r"\benem(?:y|ies)\b", r"\bfoe(?:s)?\b", r"\bmonsters?\b",
+             r"\bopponents?\b", r"\bzombies?\b",
+             r"\bred\s+(?:enem|foe|monster)"),
             essential=True),
     Concept("health", "health_system",
             (r"\bhealth\b", r"\bhearts?\b", r"\blives\b", r"\bhits?\b", r"\bdamage\b",
@@ -175,10 +186,45 @@ CONCEPTS: Tuple[Concept, ...] = (
     Concept("animation", "animation",
             (r"\banimat(?:e|ed|ion|ions)\b", r"\bjuice\b", r"\bmotion\b",
              r"\bsmooth\b", r"\beffects?\b", r"\bglow(?:ing)?\b", r"\bpulse\b")),
+    Concept("quests", "quest",
+            (r"\bquests?\b", r"\bobjectives?\b", r"\bmissions?\b",
+             r"\btasks?\b", r"\bgoals?\b"),
+            essential=True),
+    Concept("villain", "villain",
+            (r"\bvillains?\b", r"\bbad ?guys?\b", r"\bantagonists?\b",
+             r"\bnemesis\b", r"\bfinal boss\b", r"\bboss\b",
+             r"\barchvillain\b"),
+            essential=True),
     Concept("touch", "touch_controls",
             (r"\btouch\b", r"\bmobile\b", r"\bphone\b", r"\btablet\b", r"\bswipe\b",
              r"\bon-?screen\b", r"\bfinger\b")),
 )
+
+#: concept name -> concept, for the requirement path, which needs to ask "does a
+#: confirmed concept exist?" without scanning the tuple on every turn.
+_CONCEPT_INDEX: Dict[str, Concept] = {c.name: c for c in CONCEPTS}
+
+
+def skills_for_concepts(concepts: Iterable[str],
+                        registry: Any) -> List[str]:
+    """The skills that realise ``concepts``, in concept order.
+
+    Exposed because the planner adds concepts after reading the request (from
+    the conversation's confirmed requirements) and needs the same mapping the
+    reader used.  One implementation, so a concept cannot map to two skills
+    depending on which path added it.
+    """
+    out: List[str] = []
+    for name in concepts:
+        concept = _CONCEPT_INDEX.get(name)
+        if not concept or not concept.skill:
+            continue
+        if registry is not None and concept.skill not in registry:
+            continue
+        if concept.skill not in out:
+            out.append(concept.skill)
+    return out
+
 
 #: Concepts with no skill behind them *yet*.  Detecting these is the whole
 #: point of the gaps list: it is how Boxz says "not yet" without pretending.
@@ -230,6 +276,14 @@ GENRES: Dict[str, Dict[str, object]] = {
     "animation": {
         "patterns": (r"\banimation\b", r"\bparticles?\b", r"\bvisuali[sz]er\b"),
         "implies": ["theme", "animation"],
+    },
+    "adventure": {
+        # "quest" alone is not enough: "Blorp Quest" is a title, and matching it
+        # made every game with the word in its name an adventure.  The genre is
+        # named by the words below, or by a request that asks for quests.
+        "patterns": (r"\badventure\b", r"\brpg\b", r"\bdungeon\b",
+                     r"\bquest\s*(?:-| )?(?:based|driven|game|mode)\b"),
+        "implies": ["player", "movement", "quests", "enemies", "goal", "hud"],
     },
     "ui_demo": {
         "patterns": (r"\bclick(?:er)?\b", r"\bcounter\b", r"\bbutton\b", r"\btimer\b",
