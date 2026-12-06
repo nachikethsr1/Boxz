@@ -27,16 +27,33 @@ def corpus_and_tok(tmp_path_factory):
 
 
 def test_clean_text_normalises():
+    """Newlines normalised, control chars dropped, blank runs collapsed -- but
+    inner spacing is folded only between non-space characters, and a single tab
+    between words is left alone (Patch 4: tabs are not rewritten to spaces)."""
     dirty = "line one\r\nline two   with\tspaces\x00\r\n\r\n\r\n\r\nline three"
     out = clean_text(dirty, dedupe=False)
     assert "\r" not in out and "\x00" not in out
     assert "\n\n\n" not in out
-    assert "line two with spaces" in out
+    # the run of three spaces is folded
+    assert "line two with\tspaces" in out
 
 
-def test_clean_text_dedupes_lines():
+def test_clean_text_dedupes_documents_not_lines():
+    """Patch 4 reversed this deliberately.
+
+    Line-level de-duplication removed all 644 occurrences of a lone ``    }``
+    and 115 of 116 ``<|user|>`` markers on the live corpus.  Repeated *lines*
+    are now preserved; only whole duplicate documents are removed.
+    """
     out = clean_text("a\nb\na\nb\nc", dedupe=True)
-    assert out == "a\nb\nc"
+    assert out == "a\nb\na\nb\nc"
+
+
+def test_clean_text_removes_duplicate_documents():
+    doc = "this is a repeated document body " * 12
+    out = clean_text(f"{doc}\n\n{doc}\n\nunique tail", dedupe=True)
+    assert out.count("this is a repeated document body") == 12
+    assert "unique tail" in out
 
 
 def test_clean_text_truncates_and_checks_min():

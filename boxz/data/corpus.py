@@ -23,9 +23,11 @@ from ..config import DataConfig
 from ..engine.rng import make_rng
 from ..tokenizer.bpe import BPETokenizer
 from .registry import DatasetSource, fetch_source, get_source
-from .text import clean_text, load_text
+from .text import (clean_text, dedupe_documents, load_text, split_documents,
+                   split_source_documents)
 
-__all__ = ["TokenizedCorpus", "build_corpus", "prepare_dataset", "CorpusStats"]
+__all__ = ["TokenizedCorpus", "build_corpus", "prepare_dataset", "CorpusStats",
+           "split_source_documents", "split_documents_by_content"]
 
 
 @dataclass
@@ -37,6 +39,19 @@ class CorpusStats:
     vocab_size: int = 0
     bytes_per_token: float = 0.0
     files: List[str] = field(default_factory=list)
+    # -- Patch 4: split provenance and data-integrity counters -------------
+    split_method: str = ""
+    split_version: int = 0
+    split_seed: int = 0
+    doc_count_train: int = 0
+    doc_count_val: int = 0
+    duplicate_docs_removed: int = 0
+    chat_turns: int = 0
+    #: 16-char digests of the per-side document hash lists.  The full lists
+    #: would put ~29k entries in a JSON sidecar; a digest is enough to prove
+    #: the split did not silently move between runs.
+    doc_hashes_train: str = ""
+    doc_hashes_val: str = ""
 
     def to_dict(self) -> dict:
         return {
@@ -47,6 +62,15 @@ class CorpusStats:
             "vocab_size": self.vocab_size,
             "bytes_per_token": round(self.bytes_per_token, 3),
             "files": self.files,
+            "split_method": self.split_method,
+            "split_version": self.split_version,
+            "split_seed": self.split_seed,
+            "doc_count_train": self.doc_count_train,
+            "doc_count_val": self.doc_count_val,
+            "duplicate_docs_removed": self.duplicate_docs_removed,
+            "chat_turns": self.chat_turns,
+            "doc_hashes_train": self.doc_hashes_train,
+            "doc_hashes_val": self.doc_hashes_val,
         }
 
 
@@ -164,22 +188,172 @@ def render_messages(messages: List[dict]) -> str:
     return _render(messages)
 
 
+def _digest(items: Sequence[str]) -> str:
+    """A short stable digest of a list of keys, for the stats sidecar."""
+    import hashlib
+
+    if not items:
+        return ""
+    return hashlib.sha256("\n".join(items).encode("utf-8")).hexdigest()[:16]
+
+
+def _content_key(doc: str) -> str:
+    """16-hex-character content hash used to group duplicates."""
+    import hashlib
+
+    return hashlib.sha256(doc.strip().encode("utf-8")).hexdigest()[:16]
+
+
+def split_documents_by_content(
+    docs: Sequence[str],
+    val_fraction: float = 0.03,
+    seed: int = 1337,
+) -> Tuple[List[int], List[int]]:
+    """Assign whole documents to train or validation.  Returns index lists.
+
+    Three properties, each of which the previous tail split lacked:
+
+    1. **Whole documents.**  No document contributes tokens to both sides, so a
+       validation document is one the model has never seen any part of.  The
+       old code cut the token stream at ``len(ids) * (1 - val_fraction)`` with
+       no knowledge of boundaries; on this corpus the cut landed inside the
+       word ``functions-execution``.
+
+    2. **Grouped by content, not by index.**  Documents are grouped by content
+       hash and every member of a group is assigned together.  Without this, two
+       copies of the same document can fall on opposite sides and validation
+       measures memorised text.
+
+    3. **Shuffled before assignment.**  The corpus is source-ordered
+       (Shakespeare, then web code, then p2b, then conversations).  Taking the
+       first ``val_fraction`` of documents as validation would produce a
+       validation set of nothing but Shakespeare -- disjoint but not
+       representative.
+    """
+    n = len(docs)
+    if n == 0:
+        return [], []
+    if n < 2:
+        return [0], []
+
+    groups: Dict[str, List[int]] = {}
+    for i, doc in enumerate(docs):
+        groups.setdefault(_content_key(doc), []).append(i)
+
+    keys = sorted(groups)
+    g = len(keys)
+    n_val = max(1, int(round(g * float(val_fraction))))
+    n_val = min(n_val, g - 1)
+    order = np.random.default_rng(int(seed)).permutation(g)
+    val_groups = {int(k) for k in order[:n_val]}
+
+    train: List[int] = []
+    val: List[int] = []
+    for k, key in enumerate(keys):
+        (val if k in val_groups else train).extend(groups[key])
+    return sorted(train), sorted(val)
+
+
 def build_corpus(
     text: str,
     tokenizer: BPETokenizer,
     val_fraction: float = 0.05,
     stats: Optional[CorpusStats] = None,
+    *,
+    document_split: bool = True,
+    split_seed: int = 1337,
+    source_documents: bool = True,
 ) -> TokenizedCorpus:
+    """Tokenise ``text`` and split it into train/validation.
+
+    ``document_split=True`` (default) assigns **whole documents**.  The old
+    contiguous tail cut remains reachable via ``document_split=False`` so a
+    historical configuration can still be reproduced, but it bisects documents
+    and must not be used for a new run.
+
+    ``source_documents=True`` (default) uses the builder's own headers
+    (:func:`split_source_documents`) rather than raw blank lines, so one code
+    file or one conversation stays intact.
+    """
     ids = tokenizer.encode(text)
-    split = max(1, int(len(ids) * (1.0 - val_fraction)))
     tokens = np.asarray(ids, dtype=np.int32 if tokenizer.vocab_size > 65535 else np.uint16)
     st = stats or CorpusStats()
-    st.tokens_train = split
-    st.tokens_val = len(ids) - split
     st.vocab_size = tokenizer.vocab_size
     chars = max(1, len(text))
     st.bytes_per_token = chars / max(1, len(ids))
-    return TokenizedCorpus(tokens, split, tokenizer, st)
+
+    if not document_split:
+        split = min(len(ids), max(1, int(len(ids) * (1.0 - val_fraction))))
+        st.tokens_train = split
+        st.tokens_val = len(ids) - split
+        st.chars_train = int(len(text) * (1.0 - val_fraction))
+        st.chars_val = len(text) - st.chars_train
+        st.split_method = "token_tail"
+        st.split_version = 0
+        return TokenizedCorpus(tokens, split, tokenizer, st)
+
+    if len(ids) == 0:
+        st.tokens_train = st.tokens_val = 0
+        st.chars_train = st.chars_val = 0
+        st.split_method = "document"
+        st.split_version = 2
+        st.split_seed = int(split_seed)
+        st.bytes_per_token = 0.0
+        return TokenizedCorpus(tokens, 0, tokenizer, st)
+
+    raw_docs = split_source_documents(text) if source_documents else split_documents(text)
+    docs = dedupe_documents(raw_docs)
+    st.duplicate_docs_removed = len(raw_docs) - len(docs)
+    st.chat_turns = sum(d.count("<|user|>") for d in docs)
+
+    train_idx, val_idx = split_documents_by_content(docs, val_fraction, seed=split_seed)
+
+    if not val_idx:
+        # A corpus with a single distinct document cannot be split by document
+        # without dividing it, which is the thing this function exists to
+        # prevent.  An empty validation split is worse than an imperfect one:
+        # every evaluation would raise and the run could not be monitored.  Fall
+        # back to the token cut and record that we did.
+        split = min(len(ids), max(1, int(len(ids) * (1.0 - val_fraction))))
+        st.tokens_train = split
+        st.tokens_val = len(ids) - split
+        st.split_method = "token_tail_fallback"
+        st.split_version = 0
+        st.split_seed = int(split_seed)
+        st.doc_count_train = len(train_idx)
+        st.doc_count_val = 0
+        return TokenizedCorpus(tokens, split, tokenizer, st)
+
+    sep = tokenizer.encode("\n\n")
+    train_ids: List[int] = []
+    for i, idx in enumerate(train_idx):
+        if i:
+            train_ids.extend(sep)
+        train_ids.extend(tokenizer.encode(docs[idx]))
+    val_ids: List[int] = []
+    for i, idx in enumerate(val_idx):
+        if i:
+            val_ids.extend(sep)
+        val_ids.extend(tokenizer.encode(docs[idx]))
+
+    combined = np.asarray(
+        train_ids + val_ids,
+        dtype=np.int32 if tokenizer.vocab_size > 65535 else np.uint16,
+    )
+    split = len(train_ids)
+    st.tokens_train = split
+    st.tokens_val = len(val_ids)
+    st.chars_train = sum(len(docs[i]) for i in train_idx)
+    st.chars_val = sum(len(docs[i]) for i in val_idx)
+    st.split_method = "document"
+    st.split_version = 2
+    st.split_seed = int(split_seed)
+    st.doc_count_train = len(train_idx)
+    st.doc_count_val = len(val_idx)
+    st.doc_hashes_train = _digest([_content_key(docs[i]) for i in train_idx])
+    st.doc_hashes_val = _digest([_content_key(docs[i]) for i in val_idx])
+    st.bytes_per_token = chars / max(1, len(combined))
+    return TokenizedCorpus(combined, split, tokenizer, st)
 
 
 def prepare_dataset(cfg: DataConfig, tokenizer: Optional[BPETokenizer] = None,
@@ -193,7 +367,10 @@ def prepare_dataset(cfg: DataConfig, tokenizer: Optional[BPETokenizer] = None,
     text = clean_text(text, min_chars=cfg.min_chars, max_chars=cfg.max_chars,
                       dedupe=cfg.dedupe, lowercase=cfg.lowercase)
 
-    cache_key = f"{source_name}_v{cfg.vocab_size}_{len(text)}"
+    # ``clean_v2`` marks the indentation-preserving, document-deduped pipeline.
+    # The old key (``..._v2048_4130426``) names a corpus whose structure had
+    # already been destroyed; reusing it would silently load corrupted tokens.
+    cache_key = f"{source_name}_v{cfg.vocab_size}_{len(text)}_clean_v2"
     cache = Path(cfg.cache_dir) / cache_key
     tok_path = cache / "tokenizer.json"
 
@@ -209,8 +386,15 @@ def prepare_dataset(cfg: DataConfig, tokenizer: Optional[BPETokenizer] = None,
         else:
             if verbose:
                 print(f"[data] training BPE tokenizer (vocab_size={cfg.vocab_size}) on {len(text):,} chars...")
-            # Train on up to ~4M chars: enough to learn stable merges, bounded cost.
-            sample = text if len(text) <= 4_000_000 else text[: 4_000_000]
+            # Train on up to ~4M chars: enough to learn stable merges, bounded
+            # cost.  Sample with a *stride* rather than the first N chars: the
+            # corpus is source-ordered, so a prefix is all Shakespeare and
+            # early code and never reaches the conversations at the end.
+            if len(text) <= 4_000_000:
+                sample = text
+            else:
+                stride = max(1, len(text) // 4_000_000)
+                sample = text[::stride][:4_000_000]
             tokenizer = BPETokenizer().train(sample, vocab_size=cfg.vocab_size, min_frequency=2, verbose=verbose)
             tokenizer.save(tok_path)
             if verbose:
