@@ -337,23 +337,47 @@ def _extract_colors(text: str) -> Dict[str, str]:
 
 
 def _extract_counts(text: str) -> Dict[str, int]:
+    """How many of a thing the user asked for.
+
+    One table for both orders, because English puts the quantity either side of
+    the noun: "three hearts" and "with 100 health" are the same request.  The
+    earlier version read only the number-first order and matched only
+    "health"/"lives", so every "starts with N health", every "N hp" and every
+    "N players" was silently dropped -- visible in the held-out audit as
+    counts 0/12.
+    """
     out: Dict[str, int] = {}
     words = "|".join(_NUMBER_WORDS)
-    m = re.search(r"\b(\d+|" + words + r")\s+(?:hearts?|lives?)\b", text, re.I)
-    if m:
-        raw = m.group(1).lower()
-        out["health"] = int(raw) if raw.isdigit() else _NUMBER_WORDS[raw]
-    m = re.search(r"\b(\d+|" + words + r")\s+(?:enem(?:y|ies)|foes?|monsters?)\b",
-                  text, re.I)
-    if m:
-        raw = m.group(1).lower()
-        out["enemies"] = int(raw) if raw.isdigit() else _NUMBER_WORDS[raw]
-    m = re.search(r"\b(\d+|" + words + r")\s+(?:coins?|gems?|collectibles?)\b",
-                  text, re.I)
-    if m:
-        raw = m.group(1).lower()
-        out["collectibles"] = int(raw) if raw.isdigit() else _NUMBER_WORDS[raw]
+    for concept, nouns, after_nouns in _COUNTED_NOUNS:
+        # number before the noun: "ten coins", "5 hearts", "100 health"
+        m = re.search(r"\b(\d+|" + words + r")\s+(?:\w+\s+)?(?:" + nouns
+                      + r")\b", text, re.I)
+        if not m:
+            # noun before the number: "with 100 health" is the number-first
+            # order with a gap, so allow a short gap *before* this pattern
+            # instead ("starts with 100 health") -- and require the number to
+            # follow the noun directly, or after only "is/are/:/=" so an
+            # unrelated later number is never picked up.
+            # Only nouns that a quantity can *follow*.  "give the player three
+            # hearts" is not "player: 3" -- the number belongs to the hearts.
+            m = re.search(r"\b(?:" + after_nouns + r")(?:\s+(?:is|are|of|=|:))?\s*"
+                          r"(\d+|" + words + r")\b", text, re.I)
+        if m:
+            raw = m.group(1).lower()
+            out[concept] = int(raw) if raw.isdigit() else _NUMBER_WORDS[raw]
     return out
+
+
+#: The things a request can count, and the words that name each of them.
+#: Ordered: the first match for a concept wins.
+_COUNTED_NOUNS: List[Tuple[str, str, str]] = [
+    ("health", r"hearts?|lives?|life|health|hp|hitpoints?",
+     r"health|hp|hitpoints?"),
+    ("enemies", r"enem(?:y|ies)|foes?|monsters?|bosses?|waves?|players?",
+     r"enem(?:y|ies)|foes?|monsters?|bosses?|waves?"),
+    ("collectibles", r"coins?|gems?|collectibles?|pickups?|stars?|rings?",
+     r"coins?|gems?|collectibles?|pickups?|stars?|rings?"),
+]
 
 
 #: Sentence-initial imperatives and question words are capitalised by grammar,

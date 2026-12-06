@@ -65,7 +65,9 @@ def _run_one(engine, case: HeldOutCase) -> Result:
     result.preserved = list(u.preserved_terms)
     result.relations = [(a.subject, a.action, a.target) for a in u.actions]
     result.relationships = [a.relationship for a in u.actions]
-    result.counts = dict(getattr(u, "_counts", {}) or {})
+    # The schema field is ``counts``.  Reading a private ``_counts`` that never
+    # existed scored every quantity 0/12 even after the engine reported them.
+    result.counts = dict(u.counts or {})
     result.question = (u.clarification.question if u.clarification else "")
     result.ambiguity_types = [a.type for a in u.ambiguities]
     result.corrections = [(c.original, c.corrected)
