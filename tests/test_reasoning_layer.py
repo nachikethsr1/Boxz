@@ -159,3 +159,14 @@ def test_the_whole_turn_is_serialisable(layer):
     restored = TaskState.from_dict(payload["state"])
     assert restored.graph.order == turn.state.graph.order
     assert payload["comparison"]["agrees"] == turn.comparison.agrees
+
+
+# ------------------------------------------------------------------- cli
+def test_the_documented_cli_command_runs(capsys):
+    """A documented command that does not run is a doc bug; this pins it."""
+    from boxz.plan.reasoning_cli import main
+    assert main(["make", "a", "platformer", "with", "no", "coins"]) == 0
+    out = capsys.readouterr().out
+    assert "dependencies:" in out
+    assert "planner says:" in out
+    assert "forbids: no collectibles" in out

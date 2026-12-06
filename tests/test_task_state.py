@@ -134,6 +134,28 @@ def test_a_missing_capability_is_reported_and_not_invented(registry, language):
                 assert sub.skill_id == "" or sub.skill_id in registry
 
 
+def test_a_requirement_the_registry_can_satisfy_is_not_reported_unsupported(
+        registry, language):
+    """``create_player`` exists, so a missing player is a plan gap, not a gap.
+
+    "dodge lava and grab gems" names a collectible before it names a player.
+    ``collectible`` requires ``object:player``; calling that unsupported would
+    refuse work Boxz can do, which is the mirror image of claiming work it
+    cannot.
+    """
+    state = state_of("make a game where you dodge lava and grab gems", registry,
+                     language)
+    assert state.status in ("ready", "partial", "needs_clarification"), \
+        state.render()
+    deps = [u for u in state.unknowns if u.kind == "missing_dependency"]
+    assert deps, [u.to_dict() for u in state.unknowns]
+    player_dep = next(u for u in deps if "object:player" in u.concept)
+    assert player_dep.resolvable
+    assert "create_player" in player_dep.detail
+    # The hazard it cannot model is still reported.
+    assert any("lava" in u.text for u in state.unknowns)
+
+
 def test_an_unsupported_goal_blocks_everything_downstream():
     """A synthetic registry, so the ordering claim is tested in isolation."""
     owner = Skill(id="owner", name="owner", category="entities",
@@ -240,11 +262,21 @@ def test_two_conflicting_styles_are_reported_unsatisfiable(registry, language):
     assert "candy" in conflicts[0].related
 
 
-def test_a_request_that_needs_something_absent_is_not_ready(registry, language):
+def test_a_request_that_needs_something_absent_is_not_reported_ready(registry,
+                                                                    language):
+    """"a boss" builds, but it is not the thing that was asked for.
+
+    Buildable and complete are different answers.  A state that said ``ready``
+    for a request whose boss cannot exist would be exactly the quiet omission
+    this phase forbids; ``partial`` says "a project will be built, and this part
+    of it will be missing".
+    """
     state = state_of("make a game with a boss", registry, language)
-    assert state.status in ("unsupported", "needs_clarification", "blocked")
+    assert state.status == "partial", state.render()
+    assert state.ok, "partial is still buildable"
     assert state.capabilities.explanations, (
-        "an unsupported request must explain what is missing")
+        "a request with a missing part must explain what is missing")
+    assert any("boss" in e for e in state.capabilities.explanations)
 
 
 # ------------------------------------------------------------ unknown capability

@@ -36,6 +36,10 @@ user text
    |      \
    |       \-- research (only when the engine does not know the domain)
    v
+[ task state ]  task_state.py: goals, entities, requirements, constraints,
+   |            unknowns, dependency graph, completion criteria  (observes;
+   |            the decision below is unchanged -- see 3a)
+   v
 [ blueprint ]  validated: task, goal, skills[{id,params}], order, acceptance
    |
    v
@@ -81,6 +85,57 @@ Clarification is asked only when a **default would be unsafe** — which project
 to modify, a value outside its declared range, a request with no actionable
 content. A missing colour is not a question; it is an assumption, and the
 assumption is listed in the blueprint.
+
+## 3a. Task state and reasoning layer (phase 1)
+
+`boxz/plan/task_state.py`, `boxz/plan/reasoning.py`.
+
+The decision engine answers *which skills*. Nothing between "understood" and
+"planned" answered what the problem **is**: its goal, its parts, which part must
+precede which, what was forbidden, and what cannot be done. `Blueprint` is a
+skill list and `Understood` is a reading of the words; neither carries ordering
+or a capability report. This layer adds exactly that and nothing else.
+
+```
+StructuredUnderstanding (LUE)  ─┐
+                                ├─► build_task_state() ─► TaskState
+Understood (planner reading)   ─┘                          ├ goals/subgoals (g01, g01.s1)
+                                                           ├ entities (stable ids)
+                                                           ├ requirements (required|forbidden)
+                                                           ├ constraints (incl. unsatisfiable)
+                                                           ├ unknowns (missing capability/dependency)
+                                                           ├ DependencyGraph (order, cycles, uncompletable)
+                                                           └ completion criteria + status
+```
+
+* **The meaning is stored verbatim.** `lue` is `StructuredUnderstanding.to_dict()`
+  and is restored through that schema, not through this one, so a change here
+  cannot rewrite what the user meant. The planner's own reading is kept beside
+  it: a disagreement between the two is a finding, not something to resolve
+  silently.
+* **Decomposition is registry-driven.** A goal is one concept, realised by real
+  skill ids; a subgoal carries that skill's `requires`/`provides`. Dependency
+  edges come from `requires`/`provides`/`after` in the manifests, so adding a
+  skill changes the graph without this module changing. Only two tables are
+  hand-written, and both are about things a manifest *cannot* describe:
+  `UNMODELLED` (capabilities that do not exist) and `CONSTRAINT_CONFLICTS`
+  (pairs that cannot both be true).
+* **Every failure mode is data, not an exception.** Cycles are found with Tarjan
+  and named; a cyclic graph yields **no** order rather than a partial one,
+  because a caller executing a partial order has executed an unsafe plan.
+  Dangling edges, unsatisfiable slot requirements and absent skills all appear in
+  `graph`/`unknowns`/`capabilities`.
+* **The planner is untouched.** `ReasonedPlanner.handle()` runs the unchanged
+  `DecisionEngine` and returns its `Decision` byte-identical, plus a
+  `PlanComparison`. Corrections are opt-in (`apply_corrections`) and only ever
+  drop a forbidden skill or add one a stated goal needs; a missing capability
+  changes nothing, because it cannot be fixed by editing a list.
+
+Current findings, kept as tests rather than as prose: a request saying *"no
+coins"* still builds `collectible` (the LUE extracts the negation; the planner
+consults only its own concept table), and a request for a capability that does
+not exist (*quiz*, *tower defence*) builds a shell and reports it. The layer
+reports both; fixing the planner is a separate, evidence-led change.
 
 ## 4. Skills
 
@@ -237,3 +292,12 @@ back to the model. The router was not removed.
   in `understanding.py`; anything else depends on research or the model.
 - jsdom is not a browser: layout-dependent visual claims are unverifiable, and
   this is reported rather than papered over.
+- The reasoning layer (§3a) decomposes and validates; it does not plan. Its
+  `UNMODELLED` table is a finite list of capabilities Boxz lacks, so a request
+  naming something outside it and outside the registry is reported as an
+  unknown *word*, not as a missing *capability*. Closing that gap needs the
+  registry to be able to declare absence, which it cannot.
+- Decomposition is concept-granular, not a task space: it says "this capability
+  is needed and must follow that one", never "do these three actions". Action
+  sequencing, testing plans and diagnosis are later phases and are not
+  implemented.

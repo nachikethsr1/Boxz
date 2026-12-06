@@ -12,6 +12,11 @@ from .research import (ResearchEngine, ResearchResult, Finding, Specification,
                        WikipediaProvider, HttpProvider)
 from .orchestrator import Orchestrator, RunResult, RepairAttempt
 from .integration import PlannerAdapter, PlannerReply
+from .task_state import (
+    TaskState, Goal, Subgoal, EntityRef, Requirement, Constraint, Unknown,
+    DependencyGraph, CapabilityReport, build_task_state, decompose,
+)
+from .reasoning import ReasonedPlanner, ReasonedTurn, PlanComparison, Correction
 
 __all__ = [
     "Blueprint", "BlueprintError", "SkillChoice", "TASK_TYPES", "RESEARCH_MODES",
@@ -24,4 +29,8 @@ __all__ = [
     "WikipediaProvider", "HttpProvider",
     "Orchestrator", "RunResult", "RepairAttempt",
     "PlannerAdapter", "PlannerReply",
+    "TaskState", "Goal", "Subgoal", "EntityRef", "Requirement", "Constraint",
+    "Unknown", "DependencyGraph", "CapabilityReport",
+    "build_task_state", "decompose",
+    "ReasonedPlanner", "ReasonedTurn", "PlanComparison", "Correction",
 ]

@@ -560,7 +560,14 @@ class TaskState:
     #: What must be true for the task to count as done.
     completion_criteria: List[str] = field(default_factory=list)
 
-    #: ``ready`` | ``blocked`` | ``unsupported`` | ``needs_clarification``
+    #: ``ready``   every goal is supported and nothing the request named is
+    #:             missing
+    #: ``partial`` the plan is buildable, but part of what the request named has
+    #:             no capability behind it ("a boss", "lava").  Buildable and
+    #:             incomplete are different answers and must not share a word.
+    #: ``blocked`` the request contradicts itself, or its goals deadlock
+    #: ``unsupported`` nothing the user asked for can be built
+    #: ``needs_clarification`` the user has to answer something first
     status: str = "ready"
     trace: List[str] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
@@ -595,7 +602,8 @@ class TaskState:
 
     @property
     def ok(self) -> bool:
-        return self.status == "ready"
+        """Buildable.  ``partial`` is buildable -- it is just not complete."""
+        return self.status in ("ready", "partial")
 
     # ---------------------------------------------------------- serialisation
     def to_dict(self, include_lue_trace: bool = True) -> dict:
@@ -1265,11 +1273,17 @@ def _unknowns(state: TaskState, registry: SkillRegistry) -> List[Unknown]:
         out.append(Unknown(
             id="", text=f"{skill_id} needs {slot}, which nothing in this plan "
                         f"provides",
-            kind="missing_dependency", concept=slot, resolvable=bool(providers),
-            detail=(f"a skill providing {slot} exists "
-                    f"({', '.join(providers)}) but was not selected"
+            kind="missing_dependency", concept=slot,
+            # Resolvable means "a real skill provides it", so the fix is a
+            # planning decision.  Unresolvable means the capability is absent.
+            resolvable=bool(providers),
+            detail=(f"the plan must also include one of {', '.join(providers)}"
                     if providers else
                     f"no skill in the registry provides {slot}")))
+        if providers:
+            state.warnings.append(
+                f"the plan must add one of {', '.join(providers)} to satisfy "
+                f"{skill_id}'s requirement {slot}")
 
     # (b3) a word in the request that names something no skill models.  Kept
     # separate from (b): (b) reads the reading, this reads the request, and the
@@ -1345,6 +1359,19 @@ def _slot_gaps(goals: Sequence[Goal],
     return gaps
 
 
+def _fatal_slot_gaps(goals: Sequence[Goal], registry: SkillRegistry
+                     ) -> List[Tuple[str, str, str]]:
+    """Slot gaps that *cannot* be closed: nothing in the registry provides them.
+
+    A gap something in the registry can provide is a planning decision, not a
+    missing capability.  "dodge lava and grab gems" needs a player before a
+    collectible can exist, and ``create_player`` exists -- calling that
+    "unsupported" would be wrong in the direction of refusing work Boxz can do.
+    """
+    return [(gid, skill, slot) for gid, skill, slot in _slot_gaps(goals, registry)
+            if not registry.providers_of(slot)]
+
+
 def _build_graph(state: TaskState, registry: SkillRegistry) -> DependencyGraph:
     """Order goals, then check the four ways an order can fail to exist."""
     skills: List[str] = []
@@ -1404,7 +1431,8 @@ def _build_graph(state: TaskState, registry: SkillRegistry) -> DependencyGraph:
     # itself and everything downstream of it.
     # A goal is completable when its skills exist *and* every slot they need is
     # provided by something in the plan or injected by the runtime.
-    gap_goals = {gid for gid, _skill, _slot in _slot_gaps(state.goals, registry)}
+    gap_goals = {gid for gid, _skill, _slot
+                 in _fatal_slot_gaps(state.goals, registry)}
     missing_goals = {g.id for g in state.goals
                      if not g.supported or g.id in gap_goals}
     downstream: Set[str] = set()
@@ -1446,7 +1474,7 @@ def _capability_report(state: TaskState,
     report = CapabilityReport()
     gap_goals: Dict[str, List[str]] = {}
     if registry is not None:
-        for goal_id, skill_id, slot in _slot_gaps(state.goals, registry):
+        for goal_id, skill_id, slot in _fatal_slot_gaps(state.goals, registry):
             gap_goals.setdefault(goal_id, []).append(f"{skill_id} needs {slot}")
     for goal in state.goals:
         if goal.supported and goal.id not in gap_goals:
@@ -1537,6 +1565,8 @@ def _status(state: TaskState) -> str:
         return "unsupported"
     if state.capabilities.unsupported:
         return "unsupported"
+    if any(u.kind == "missing_capability" for u in state.unknowns):
+        return "partial"
     return "ready"
 
 
