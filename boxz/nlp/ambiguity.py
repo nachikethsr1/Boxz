@@ -81,6 +81,15 @@ def _within(a: str, b: str, limit: int) -> bool:
 #: Suffixes that mark ordinary English morphology rather than a name.  A word
 #: built from a known stem plus one of these is English the corpus lacks, not a
 #: proper noun.
+#: Hedges the user attached to a requirement.  The request is still a request,
+#: but "add some kind of obstacle maybe" asked for an obstacle *provisionally*,
+#: and building it as though it were certain would answer a question the user
+#: had not settled.
+_HEDGES = ("maybe", "perhaps", "possibly", "probably", "might", "might not",
+           "i think", "i guess", "sort of", "kind of", "some kind of",
+           "something like", "not sure", "or something", "if that works",
+           "if possible", "roughly", "around", "about", "approximately")
+
 _ENGLISH_SUFFIXES = ("ing", "ed", "ly", "ness", "ment", "tion", "sion", "er",
                      "est", "able", "ible", "ous", "ful", "less", "ish")
 
@@ -366,6 +375,12 @@ class AmbiguityDetector:
         ambiguities: List[Ambiguity] = []
         notes: List[str] = []
         confidence = Confidence()
+
+        # 0. hedging -- not an error, but not a firm requirement either
+        hedging = self._detect_hedging(normalized)
+        if hedging is not None:
+            ambiguities.append(hedging)
+            notes.append("hedged requirement")
 
         # 1. contradictions -- highest severity
         contradiction = self._contradiction(normalized, clauses)
@@ -725,6 +740,24 @@ class AmbiguityDetector:
             reason=(f"'{a}' and '{b}' are one edit apart, and treating them as "
                     f"one would merge two things you may have meant separately"),
             component="entity", severity="blocking")
+
+    def _detect_hedging(self, normalized: str) -> Optional[Ambiguity]:
+        """Surface a hedge instead of silently treating the request as firm."""
+        lowered = normalized.lower()
+        found = [h for h in _HEDGES if re.search(rf"\b{re.escape(h)}\b", lowered)]
+        if not found:
+            return None
+        return Ambiguity(
+            type="hedged_request",
+            items=found,
+            possible_interpretations=[
+                "include it for certain",
+                "keep it optional, or leave it out until you decide",
+            ],
+            reason=(f"You said '{found[0]}', so I do not know whether this is a "
+                    f"requirement or an idea you are still weighing"),
+            component="ambiguity",
+            severity="advisory")
 
     def _has_known_target(self, word: str) -> bool:
         """True when the vocabulary contains a plausible correction."""

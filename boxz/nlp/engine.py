@@ -213,6 +213,33 @@ _HOSTILE_ACTIONS = frozenset((
     "touch", "destroy"))
 
 
+_IMPROVEMENT_WORDS = frozenset(
+    "better nicer clearer cleaner prettier smoother faster slower simpler "
+    "smaller bigger shinier brighter darker easier harder funner more less "
+    "improve improved enhance enhanced polish polished".split())
+
+
+def _asks_for_an_improvement(text: str) -> bool:
+    """"make it better" / "a bit prettier" -- a direction with no content."""
+    return any(token.strip(".,!?").lower() in _IMPROVEMENT_WORDS
+               for token in text.split())
+
+
+def _names_nothing_but_a_placeholder(text: str) -> bool:
+    """True for "do the thing", "make it do stuff", "the thing and the thing"."""
+    lowered = text.lower()
+    placeholders = re.findall(r"\b(the thing|the stuff|something|it|that thing|"
+                              r"the thingamajig)\b", lowered)
+    if not placeholders:
+        return False
+    # strip the placeholder and the verbs around it; if nothing is left, the
+    # request genuinely names nothing.
+    rest = re.sub(r"\b(the thing|the stuff|something|it|that thing|"
+                  r"do|make|build|create|add|change|fix|improve|better|"
+                  r"please|a|an|the|some|to|and|for|me|my)\b", " ", lowered)
+    return not rest.strip(" .,!?")
+
+
 def _share_letters(a: str, b: str) -> bool:
     """True when two names have enough letters in common to be one name.
 
@@ -754,6 +781,18 @@ class LanguageUnderstandingEngine:
     def _validate(self, result: StructuredUnderstanding, intent: Intent,
                   clauses: Sequence[Clause], text: str) -> str:
         """Decide the status.  This is the only place status is set."""
+        # A hedge is not an error: the user means to add the thing, just not
+        # certainly.  Asking "did you mean it?" would be a question they had
+        # already answered, so it stays advice and never blocks.
+        hedged = [a for a in result.ambiguities if a.type == "hedged_request"]
+        if hedged and not result.clarification:
+            result.clarification = Clarification(
+                question=(f"Noted that '{hedged[0].items[0]}' means this is "
+                          f"still an idea -- I will build it as described and "
+                          f"you can drop it later."),
+                ambiguity_type=hedged[0].type,
+                kind="note")
+
         blocking = [a for a in result.ambiguities if a.severity == "blocking"]
         if blocking:
             result.clarification = self._clarify(result, blocking[0])
@@ -761,9 +800,34 @@ class LanguageUnderstandingEngine:
                 f"blocking ambiguity: {blocking[0].type}")
             return STATUS_CLARIFY
 
+        # A request like "do the thing" asks the engine to act on *something*,
+        # but names nothing to act on and there is no project to refer back to.
+        # Saying so is the only useful answer; "chat" would pretend the user had
+        # not asked for anything.
+        if intent.name in ("chat", "empty", "modify_project") \
+                and not result.implied_skills \
+                and _names_nothing_but_a_placeholder(result.corrected_text):
+            result.status = STATUS_CLARIFY
+            result.clarification = Clarification(
+                question=("I am not sure what 'the thing' is -- nothing has been "
+                          "built yet. What should the game do?"),
+                ambiguity_type="vague_reference", kind="choice")
+            return result.status
+
+        # "make it better" is a real request -- the user wants the thing they
+        # have improved, and "better" is a direction even though it is not a
+        # specification.  Asking "what should the game do?" answers a question
+        # they did not ask.  The judge is whether the request expresses a
+        # *change of quality*, which "better"/"nicer"/"clearer" do.
+        if not result.implied_skills \
+                and _asks_for_an_improvement(result.corrected_text):
+            result.status = STATUS_READY
+            result.confidence.reasons.append("quality-only request")
+            return result.status
+
         # An empty meaning is not an understanding.  A request that is only
-        # stopwords ("make it better") cannot be turned into software, and
-        # saying so is more useful than building something arbitrary.
+        # stopwords cannot be turned into software, and saying so is more
+        # useful than building something arbitrary.
         if intent.name in ("chat", "empty") and not clauses \
                 and not result.implied_skills:
             result.status = STATUS_INVALID

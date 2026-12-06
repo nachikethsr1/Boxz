@@ -801,3 +801,29 @@ def test_only_names_that_could_be_one_name_are_asked_about(engine, text,
                                                            status):
     """"Did you mean 'R2D2' and 'C3PO' to be the same character?" -- no."""
     assert engine.understand(text).status == status
+
+
+@pytest.mark.parametrize("text,status", [
+    # A placeholder names nothing to act on; there is nothing to build.
+    ("do the thing", "needs_clarification"),
+    ("make the thing do the thing", "needs_clarification"),
+    # ...but a quality direction IS a request, with a meaning of its own.
+    ("make it better", "ready"),
+])
+def test_a_request_that_names_nothing_still_gets_an_honest_answer(
+        engine, text, status):
+    assert engine.understand(text).status == status
+
+
+def test_a_hedge_is_surfaced_without_blocking(engine):
+    """The user means it, just not certainly -- so it is a note, not a question."""
+    understanding = engine.understand("add some kind of obstacle maybe")
+    hedges = [a for a in understanding.ambiguities if a.type == "hedged_request"]
+    assert hedges, "the hedge should be reported"
+    assert hedges[0].severity != "blocking"
+    assert understanding.status == "ready"
+
+
+def test_a_firm_request_is_not_reported_as_hedged(engine):
+    assert not [a for a in engine.understand("add an obstacle").ambiguities
+                if a.type == "hedged_request"]
