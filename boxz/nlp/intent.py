@@ -104,7 +104,22 @@ def classify_intent(text: str, has_project: bool = False) -> Intent:
 
     if _MATH.search(raw) and not _BUILD.search(raw):
         return Intent("math", 0.95, "arithmetic/quantity question")
-    if _MODIFY.match(raw):
+    # A question about how to do something is an explanation, not a request to
+    # build it: "how do I make a platformer in javascript" asks how, and
+    # answering by building would be a different act.  Checked before _BUILD
+    # because the question contains a build verb.
+    if _EXPLAIN.match(raw) and _BUILD.search(raw):
+        return Intent("explain", 0.9, "question about a build")
+    # With a project in context, "make it dark" and "also make the enemies
+    # faster" change the project they refer to; they do not start a new one.
+    # A request that asks for a *game* still does ("give me a game where ..."),
+    # which is why this requires the absence of one.
+    if has_project and _INTENT_MODIFY.match(raw) and not _asks_for_a_game(raw) \
+            and not _asks_for_a_build(raw):
+        return Intent("modify_project", 0.9,
+                      "modification of the project in context",
+                      targets_project=True)
+    if _INTENT_MODIFY.match(raw) and not _BUILD.search(raw):
         return Intent("modify_project", 0.9 if has_project else 0.6,
                       "starts with a modification verb",
                       targets_project=True)
@@ -120,6 +135,41 @@ def classify_intent(text: str, has_project: bool = False) -> Intent:
                       "short fragment with a project in context",
                       targets_project=True)
     return Intent("chat", 0.6, "no build, modify or question signal")
+
+
+#: Which turns are modifications, for the purpose of routing a request to an
+#: engine.  Wider than the planner's ``_MODIFY`` on purpose: the planner uses
+#: its pattern to decide *how* to change a project, and "make platfomer" must
+#: stay a build for it, while for routing "also make it dark" is a change.
+_INTENT_MODIFY = re.compile(
+    r"^\s*(?:(?:also|now|and|then|but|ok|okay|so|please|"
+    r"is\s+there\s+a\s+way\s+to|do\s+you\s+think\s+you\s+could|"
+    r"could\s+you\s+possibly|would\s+you\s+be\s+able\s+to|"
+    r"can\s+you\s+just|i'?d\s+like\s+you\s+to|can\s+you|could\s+you|"
+    r"one\s+more\s+thing|while\s+you'?re\s+at\s+it)\s+)*"
+    r"(?:add|change|make|set|remove|delete|rename|move|increase|decrease|"
+    r"reduce|speed|slow|turn|switch|use|put|give|update|fix|improve|polish|"
+    r"restyle|take|drop|swap|hide|show|darken|brighten|bigger|smaller|"
+    r"faster|slower|darker|brighter|more|less)\b", re.I)
+
+#: Phrases that ask for a game rather than for a change to the current one.
+_ASKS_FOR_A_GAME = re.compile(
+    r"\b(?:a|an|another|new|different)\s+(?:\w+\s+)?game\b|\bgame\s+where\b",
+    re.I)
+
+
+#: Phrases that introduce a *new* build even when a project exists.
+_ASKS_FOR_A_BUILD = re.compile(
+    r"\b(?:build|create|make|start|begin)\s+(?:me\s+)?(?:a|an|another)\s+"
+    r"(?:\w+\s+)?(?:game|platformer|shooter|runner|puzzle|snake)\b", re.I)
+
+
+def _asks_for_a_game(text: str) -> bool:
+    return bool(_ASKS_FOR_A_GAME.search(text or ""))
+
+
+def _asks_for_a_build(text: str) -> bool:
+    return bool(_ASKS_FOR_A_BUILD.search(text or ""))
 
 
 def _looks_like_new_request(text: str) -> bool:

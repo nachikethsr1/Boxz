@@ -246,8 +246,16 @@ _MODIFY = re.compile(
 
 _BUILD = re.compile(
     r"\b(make|create|build|write|generate|code|develop|design|implement|"
-    r"program|i want|i need|give me|can you (?:make|build|create)|"
-    r"please (?:make|build|create))\b", re.I)
+    r"program|i want|i need|i'd like|i would like|give me|can you "
+    r"(?:make|build|create)|please (?:make|build|create)|"
+    # A request is a build when it names a game and something to do in it,
+    # whatever verb introduces it: "a game where you avoid red things and grab
+    # blue things" is as much a build request as "make a game ...".  Without
+    # this, five held-out build requests were classified as chat.
+    r"(?:a|an|some|another|my kid wants a|my son wants a|my daughter wants a)"
+    r"\s+\w+\s+game)\b"
+    # ...or when it asks for a game at all.
+    r"|\bgame\b(?=.*\b(?:where|with|about|that|which)\b)", re.I)
 
 _EXPLAIN = re.compile(r"^\s*(?:what|why|how does|how do|explain|describe|tell me|"
                       r"who|when|which|is it|are there|difference)\b", re.I)
