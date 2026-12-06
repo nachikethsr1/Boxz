@@ -112,6 +112,31 @@ def _shared_frame(a: str, b: str) -> bool:
     return head >= 2 and tail >= 1 and head + tail < max(len(a), len(b))
 
 
+def _after_last_noun(nouns: Sequence[str], text: str) -> str:
+    """Everything after the last of the given nouns."""
+    if not nouns:
+        return text
+    matches = list(re.finditer(rf"\b{re.escape(nouns[-1])}\b", text))
+    return text[matches[-1].end():].strip() if matches else text
+
+
+def _no_noun_in_tail(text: str, nouns: Sequence[str]) -> bool:
+    """True when nothing after the last noun names a thing.
+
+    "where the player and the enemy" ends on its last noun and the verb is
+    "and" -- the sentence stops before saying what happens.  "where the player
+    and the enemy fight" says what happens.
+    """
+    tail = _after_last_noun(nouns, text)
+    # The clause *ends* on a conjunction: "where the player and the enemy".
+    # "the player shoots the enemies" also ends on a noun but says what
+    # happens, and the two are told apart by what came before the last noun.
+    if tail:
+        return False
+    before = text[:text.rfind(nouns[-1])] if nouns else ""
+    return bool(re.search(r"\band\s+the\s*$", before))
+
+
 def _within(a: str, b: str, limit: int) -> bool:
     """True when the Levenshtein distance between a and b is <= limit."""
     if abs(len(a) - len(b)) > limit:
@@ -162,6 +187,11 @@ def _introduced_words(named: Sequence[str]) -> set:
         words.update(w.lower() for w in name.split())
     return words
 
+
+#: The verb that says "build me this"; it is not what a clause does to a noun.
+_BUILD_VERBS = frozenset({"make", "makes", "making", "build", "builds",
+                          "building", "create", "creates", "creating",
+                          "want", "wants", "need", "needs"})
 
 #: Verbs that make a clause a request rather than a bare list.
 _ADD_VERBS = frozenset({"add", "adds", "adding", "make", "makes", "making",
@@ -786,9 +816,16 @@ class AmbiguityDetector:
             # ("the box and the coin collide").  With an object after the verb
             # the sentence is directional and complete ("a player and some
             # enemies to avoid"), so it must stay ready.
+            # "the player and the enemy fight" names both actors and the action
+            # between them, which is a complete rule; "the box and the coin
+            # collide" leaves the direction open in a way that changes the game.
+            mutual = any(w in ("fight", "fights", "fighting", "battle",
+                               "battles", "duel", "duels", "brawl", "brawls")
+                         for w in words)
             if len([w for w in words if w in ENTITY_NOUNS]) >= 2 \
                     and _COORDINATED_ACTORS.search(clause.text) \
                     and clause.relationship == "" \
+                    and not mutual \
                     and not _has_trailing_object(clause.text):
                 return self._relation_ambiguity(
                     clause,
@@ -1049,7 +1086,23 @@ class AmbiguityDetector:
         # player enemy" states nothing about anyone.
         # A clause whose nouns are *all* repeated ("enemy player enemy") states
         # nothing; one with any distinct noun names things to include.
-        if len(clauses) == 1 and not clauses[0].action:
+        # A clause with no verb is the common case; a sentence whose last noun
+        # is followed by "and" and nothing else is the same defect ("make a
+        # game where the player and the enemy" -- the verb is "and").
+        dangling = _no_noun_in_tail(
+            clauses[0].text.lower(),
+            [w for w in re.findall(r"[a-z']+", clauses[0].text.lower())
+             if w in ENTITY_NOUNS]) if len(clauses) == 1 else False
+        # "or dangling" only for a sentence that stated no action of its own:
+        # "make a game where the player and the enemy fight" has a verb and is
+        # a request, while "... and the enemy" stops before saying anything.
+        # "add" is the action a clause *has* when it merely lists things, so it
+        # counts as no action here alongside a genuine build verb.
+        build_actions = _BUILD_VERBS | {"add", "adds", "adding"}
+        build_only = clauses[0].action in build_actions if len(clauses) == 1 else False
+        verbless = len(clauses) == 1 and (
+            not clauses[0].action or (dangling and build_only))
+        if verbless:
             lower_words = [w for w in re.findall(r"[a-z']+",
                                                 clauses[0].text.lower())
                            if w in ENTITY_NOUNS]
@@ -1083,10 +1136,19 @@ class AmbiguityDetector:
             # The clause *is* the nouns: "enemy player enemy" is three words
             # and three nouns.  "platformer three lives enemies" carries an
             # extra word that names the kind of game, so it is a request.
+            # Two things with nothing said about them: "the player the enemy",
+            # and "a game where the player and the enemy" -- the last word
+            # before "and" is a verb, so the second thing is left hanging.
+            tail = _after_last_noun(lower_words, clauses[0].text.lower())
+            # The build verb ("make a game where ...") is not what makes a
+            # clause a request; a verb that acts on the nouns is.
+            content_verbs = [w for w in words
+                             if w in _ADD_VERBS and w not in _BUILD_VERBS]
             two_distinct = 2 <= len(lower_words) < 3 \
                 and len(set(lower_words)) >= 2 \
-                and len(words) <= len(lower_words) + 1 \
-                and not any(w in _ADD_VERBS for w in words)
+                and not content_verbs \
+                and (len(words) <= len(lower_words) + determiners + 1
+                     or _no_noun_in_tail(clauses[0].text.lower(), lower_words))
             # A noun repeated in a clause with no verb is the same defect
             # however many nouns surround it: "enemy player enemy" says nothing
             # about anyone, while "player boss dragon" is a list.
@@ -1095,7 +1157,11 @@ class AmbiguityDetector:
                 and not any(w in _ADD_VERBS for w in words)
             repeated = (single_repeat or listed or two_distinct
                         or noun_repeat)
-            bare = _content_nouns(clauses[0].text) if repeated else []
+            # Use the entity nouns themselves: _content_nouns also returns
+            # non-entity words ("where"), which is right for a contradiction
+            # and wrong here.
+            bare = sorted(set(lower_words), key=lower_words.index) \
+                if repeated else []
             # Two *distinct* things with no verb is undetermined ("enemy player
             # enemy"); repeating one noun ("platformer three lives enemies") is a
             # list, and a list needs nothing explained.

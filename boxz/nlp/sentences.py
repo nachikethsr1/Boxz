@@ -59,6 +59,10 @@ ACTIONS: Dict[str, Tuple[str, ...]] = {
                "kill", "kills", "killed", "hurt", "hurts", "strike",
                "strikes", "fire", "fires", "fired", "destroy", "destroys",
                "destroyed"),
+    # A fight is mutual by nature: "the dragon the knight fights" names both
+    # participants and the action, which is a complete rule.
+    "fight": ("fight", "fights", "fighting", "fought", "battle", "battles",
+              "duel", "duels", "brawl", "brawls", "combat"),
     "chase": ("chase", "chases", "chased", "follow", "follows", "followed",
               "pursue", "track"),
     "avoid": ("avoid", "avoids", "avoided", "dodge", "dodges", "escape",

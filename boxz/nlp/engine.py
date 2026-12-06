@@ -607,7 +607,10 @@ class LanguageUnderstandingEngine:
                              if a.lower() != b.lower()
                              and not self.detector._distinct_names(
                                  a.lower(), b.lower())
-                             and _share_letters(a.lower(), b.lower())),
+                             and _share_letters(a.lower(), b.lower())
+                             # Names that differ only in their digits are an
+                             # enumeration: "Mx7" and "Mx8" are two pets.
+                             and re.sub(r"\d", "", a) != re.sub(r"\d", "", b)),
                             None)
                 if pair:
                     result.ambiguities.append(Ambiguity(

@@ -980,3 +980,42 @@ def test_a_multi_word_phrase_is_not_broken_by_the_corrector():
         u = engine.understand("make a calming game")
         assert "calming" in u.corrected_text
         assert u.status == "ready"
+
+
+@pytest.mark.parametrize("text,status", [
+    # A sentence that stops on "and the <noun>" has said nothing yet.
+    ("make a game where the player and the enemy", "needs_clarification"),
+    ("the enemy the player", "needs_clarification"),
+    ("a player and an enemy", "needs_clarification"),
+    # ...but one with a verb, or a named kind of thing, is a request.
+    ("make a game where the player and the enemy fight", "ready"),
+    ("make a game with a player and some enemies to avoid", "ready"),
+    ("the player shoots the enemies", "ready"),
+    ("player boss dragon", "ready"),
+])
+def test_a_clause_that_names_things_and_stops_asks(engine, text, status):
+    assert engine.understand(text).status == status
+
+
+@pytest.mark.parametrize("text", [
+    "i want a cooking game",
+    "build a game about fishing",
+    "make a game with dinosaurs",
+    "create a game about building a city",
+    "make a multiplayer game for four people",
+    "make a game with pretty graphics",
+    "make a game with weather that changes",
+    "make a game with a sword",
+])
+def test_ordinary_words_resolve_the_same_with_and_without_the_corpus(text):
+    """The tests build a corpus-free engine; production loads the corpus.  A
+    word in one vocabulary and not the other turns a clear request into a
+    question in only one of them, which no single-configuration test can see."""
+    from boxz.nlp import Vocabulary, LanguageUnderstandingEngine
+    from boxz.skills import SkillRegistry
+    registry = SkillRegistry.from_directory(SKILLS)
+    for load_corpus in (False, True):
+        engine = LanguageUnderstandingEngine(
+            registry, vocabulary=Vocabulary(registry=registry,
+                                            load_corpus=load_corpus))
+        assert engine.understand(text).status == "ready", (text, load_corpus)
