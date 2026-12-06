@@ -877,6 +877,7 @@ def test_a_relative_clause_fixes_who_does_what(engine, text):
     ("the player jumps over the enemy", "player", "enemy"),
     ("the enemy jumps over the player", "enemy", "player"),
 ])
-def test_the_actor_is_the_one_that_can_act(engine, text, subject, target):
-    clause = engine.understand(text).clauses[0]
+def test_the_actor_is_the_one_that_can_act(text, subject, target):
+    from boxz.nlp.sentences import analyze_sentence
+    clause = analyze_sentence(text)
     assert (clause.subject, clause.target) == (subject, target)

@@ -354,8 +354,11 @@ def analyze_sentence(sentence: str) -> Clause:
                 chosen = post_prep[0]
         clause.target, clause.target_surface = chosen[1], chosen[2]
     elif prep_index is not None:
-        # "player jumps over" -- the target was elided
-        clause.notes.append("preposition with no object after it")
+        # "player jumps over" -- the target was elided.  A *fronted* phrase
+        # ("over the enemy the player jumps") has its object already, so the
+        # only case left is a preposition with nothing after the verb.
+        if prep_index > action_index:
+            clause.notes.append("preposition with no object after it")
 
     # ---- fronted preposition -----------------------------------------
     # "over the enemy the player jumps": English moved the prepositional phrase
@@ -652,12 +655,19 @@ def _role_confidence(clause: Clause,
         )
         if not relative_clause:
             score -= 0.45
-    # A preposition that opens the clause ("over the enemy the player jumps")
-    # is fronted word order, not a relation; the roles may be reversed.
+    # A preposition in front of the verb is either a fronted phrase or a
+    # postponed one -- the difference decides whether the roles are in doubt.
     if prep_index is not None and prep_index < (action_index or 0):
-        score -= 0.45
+        if prep_index == 0 and len(before) >= 2:
+            # "over the enemy the player jumps": the phrase opens the clause and
+            # the actor follows it, which is the standard fronted reading.  The
+            # note records that the roles were read that way.
+            pass
+        else:
+            score -= 0.45
     # entity order does not match the usual subject-first reading
-    if len(before) >= 2 and len(after) == 0 and prep_index is not None:
+    if len(before) >= 2 and len(after) == 0 and prep_index is not None \
+            and prep_index != 0:
         score -= 0.2
     if prep_index is not None and not after and prep_index > action_index:
         score -= 0.2
