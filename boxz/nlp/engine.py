@@ -98,6 +98,173 @@ player player's characters character
 """.split())
 
 
+#: Words that negate without a "not": "avoid spawning enemies", "free of
+#: bosses", "leave out the music".  The noun that follows is what is forbidden.
+_AVOIDANCE_WORDS = re.compile(
+    r"\b(?:avoid|avoids|avoiding|skip|skips|omit|omits|omit|exclude|excludes|"
+    r"leave\s+out|leaves\s+out|free\s+of|without|no|zero|never|none|"
+    r"nothing|nor|neither|drop|drops|remove|removes|delete|deletes|"
+    r"disable|disables|stop|stops|prevent|prevents|ban|bans|not?)\s+"
+    r"(?:any\s+|the\s+|a\s+|an\s+|all\s+|more\s+|spawning\s+|adding\s+|"
+    r"to\s+)?([a-z]+)", re.I)
+
+#: Direct "no <noun>" / "without <noun>" forms, kept separate because they are
+#: the ones whose noun is unambiguously forbidden.
+_NEGATED_NOUN_WORDS = re.compile(
+    r"\b(?:without|no|zero|never|none|nothing|nor|neither)\s+"
+    r"(?:any\s+|the\s+|a\s+|an\s+|all\s+|more\s+)?([a-z]+)", re.I)
+
+#: Verbs whose object names the thing being denied ("cannot take damage").
+_PROTECTED_OBJECT_VERBS = (
+    "take", "lose", "sustain", "receive", "get", "have", "do", "die", "dying",
+    "run", "finish", "end", "fail", "fall")
+
+
+def _nouns_under_negation(text: str) -> List[str]:
+    """Nouns a negator in this clause governs directly, in order.
+
+    "no enemies" -> ["enemies"]; "no enemies and no coins" -> both.  A negator
+    that precedes a verb governs the verb instead, and returns nothing here.
+    """
+    out: List[str] = []
+    words = (text or "").split()
+    for index, word in enumerate(words):
+        cleaned = word.lower().strip(",.;:!?'\"()")
+        if cleaned not in _NEGATOR_WORDS:
+            continue
+        # the next noun-ish word, skipping determiners and quantities
+        for follow in words[index + 1:index + 4]:
+            candidate = follow.lower().strip(",.;:!?'\"()")
+            if not candidate or candidate in _FILLER_BEFORE_NOUN:
+                continue
+            if NEGATION_TARGETS.get(candidate):
+                out.append(candidate)
+            break
+    return out
+
+
+def _objects_of_negated_verb(text: str) -> List[str]:
+    """What a negated verb forbids.
+
+    "cannot take damage" -> ["damage"], "cannot die" -> ["die"], "cannot jump"
+    -> [] (the verb *is* the thing, handled by the caller).
+
+    The verb has to be under a negator: "the player can take damage" protects
+    nothing, and reading the object of any of these verbs as forbidden would
+    delete things the user asked for.
+    """
+    out: List[str] = []
+    words = [w.lower().strip(",.;:!?'\"()") for w in (text or "").split()]
+    negated_verbs: List[int] = []
+    for index, word in enumerate(words):
+        if word in _NEGATOR_WORDS or word.replace("'", "") in _NEGATOR_WORDS:
+            negated_verbs.append(index)
+        elif _NEGATOR_WORDS & {word.split("'")[0]}:
+            negated_verbs.append(index)
+    for index, word in enumerate(words):
+        if word not in _PROTECTED_OBJECT_VERBS:
+            continue
+        # the nearest negator must be close by and before the verb
+        if not any(0 <= index - n <= 3 for n in negated_verbs):
+            continue
+        for follow in words[index + 1:index + 3]:
+            if _EXTRA_NEGATION_TARGETS.get(follow) or NEGATION_TARGETS.get(follow):
+                out.append(follow)
+                break
+    return out
+
+
+#: Actions whose subject is the thing acting against the player.
+_HOSTILE_ACTIONS = frozenset((
+    "attack", "hit", "shoot", "damage", "kill", "hurt", "chase", "collide",
+    "touch", "destroy"))
+
+
+#: Concepts a negation can name that the entity nouns do not cover.
+_EXTRA_NEGATION_TARGETS = {
+    "boss": "boss", "bosses": "boss", "bossfight": "boss", "attack": None,
+    "attacking": None, "shoot": None, "shooting": None,
+    "fight": "boss", "enemy": "enemies", "player": "health",
+    "die": "health", "dying": "health", "death": "health", "damage": "health",
+    "lose": "health", "losing": "health", "hurt": "health", "hurting": "health",
+    "timer": "timer", "countdown": "timer", "clock": "timer", "time": "timer",
+    "music": "sound", "sound": "sound", "audio": "sound", "sfx": "sound",
+    "jump": "jump", "jumping": "jump", "coin": "collectibles",
+    "coins": "collectibles", "gem": "collectibles", "gems": "collectibles",
+    "touch": "touch", "swipe": "touch", "gravity": "gravity",
+}
+
+#: "<negator> ... <noun>" inside one clause, including a second negation after
+#: a contrast marker.  Two groups: the noun a negator governs directly, and a
+#: noun followed by a negated verb ("coins are not").
+_NEGATOR_SCOPE_WORDS = re.compile(
+    # The contractions arrive both spelled out ("don't") and stripped
+    # ("dont"), because normalization folds apostrophes either way.
+    r"\b(?:no|not|never|without|zero|none|nothing|nor|neither|avoid|skip|"
+    r"exclude|omit|drop|remove|delete|disable|stop|prevent|"
+    r"don'?t|doesn'?t|didn'?t|can'?t|cannot|won'?t|isn'?t|aren'?t|"
+    r"shouldn'?t|wouldn'?t|couldn'?t)\s+"
+    r"(?:any\s+|the\s+|a\s+|an\s+|all\s+|more\s+|"
+    # request verbs and light verbs sit between the negator and its noun
+    r"(?:include|includes|including|add|adds|adding|want|wants|wanted|need|"
+    r"needs|let|lets|have|has|having|get|gets|getting|make|makes|making|"
+    r"put|puts|putting|spawn|spawns|spawning|allow|allows|allowing|give|"
+    r"gives|giving|see|sees|seeing|use|uses|using|support|supports|"
+    r"create|creates|building|build)\s+)*"
+    r"([a-z]+)"
+    r"|\b([a-z]+)\s+(?:is|are|was|were)\s+not\b", re.I)
+
+#: A negated causative ("don't let ...") and the verb whose effect it forbids.
+_CAUSATIVE = re.compile(
+    r"\b(?:don'?t|doesn'?t|didn'?t|can'?t|cannot|won'?t|shouldn'?t|never|not)\s+"
+    r"(?:let|lets|allow|allows|make|makes|leave|permit|want|have)\s+"
+    r"(?:\w+\s+){0,3}?(%s)\b" % "|".join(sorted(
+        ("damage", "hurt", "die", "dying", "lose", "losing", "attack", "hit",
+         "shoot", "kill", "touch", "collide", "fall"))), re.I)
+
+#: Concept words for the effects a negated causative can forbid.
+_EFFECT_TARGETS = {
+    "damage": "health", "hurt": "health", "die": "health", "dying": "health",
+    "lose": "health", "losing": "health", "kill": "health",
+    "attack": "enemies", "hit": "enemies", "shoot": "enemies",
+    "touch": "touch", "collide": "touch", "fall": "gravity",
+}
+
+#: "cannot jump and cannot die" -- each negated verb names its own concept.
+_SECOND_NEGATED_CONCEPT = re.compile(
+    r"\b(?:and|or|nor)\s+(?:also\s+)?(?:can'?t|cannot|won'?t|never|not|"
+    r"don'?t|doesn'?t|isn'?t)\s+(?:\w+\s+)?([a-z]+)", re.I)
+
+
+def _effect_of_negated_causative(text: str) -> Optional[str]:
+    match = _CAUSATIVE.search(text or "")
+    if not match:
+        return None
+    return _EFFECT_TARGETS.get(match.group(1).lower())
+
+
+#: A negation that governs a *verb*, and the nouns later in the same clause that
+#: name what is being kept ("don't let the enemies damage the player" forbids
+#: damage, not enemies).  Applied only when no noun was found under a negator.
+_NEGATED_VERB_CLAUSE = re.compile(
+    r"\b(?:don'?t|doesn'?t|didn'?t|can'?t|cannot|won'?t|shouldn'?t|not|never)\s+"
+    r"(?:let\s+|allow\s+|make\s+|have\s+)?[a-z]+", re.I)
+
+#: Words that make a clause negative.
+_NEGATOR_WORDS = frozenset((
+    "no", "not", "never", "without", "zero", "none", "nothing", "nor",
+    "neither", "dont", "don't", "doesnt", "doesn't", "didnt", "didn't", "cant", "can't",
+    "cannot", "wont", "won't", "isnt", "isn't", "arent", "aren't",
+    "shouldnt", "shouldn't", "wouldnt", "wouldn't", "couldnt", "couldn't",
+    "avoid", "skip", "omit", "exclude", "drop", "remove", "delete", "disable",
+    "stop", "prevent"))
+
+#: Determiners and quantities that sit between a negator and its noun.
+_FILLER_BEFORE_NOUN = frozenset((
+    "any", "the", "a", "an", "all", "more", "some", "of", "spawning",
+    "adding", "to", "way", "such", "kind", "sort", "extra", "new"))
+
+
 class LanguageUnderstandingEngine:
     """Read a request into a structured meaning, or refuse to guess."""
 
@@ -442,28 +609,77 @@ class LanguageUnderstandingEngine:
         "Don't add enemies" must reach the planner as "enemies: forbidden", not
         as a sentence with the word "enemies" in it and a "don't" the planner
         cannot see.  The output is deliberately the *noun*, not the sentence.
+
+        The scope is what makes this hard, and the held-out audit found the
+        engine getting it wrong in three ways:
+
+        * "don't let the enemies damage the player" negates the *damage*, not
+          the enemies -- reading the subject as the forbidden thing deletes a
+          thing the user explicitly asked to keep;
+        * "never add enemies and never add coins" has two negations in one
+          clause and only the first was recorded;
+        * "avoid spawning enemies", "skip the countdown", "free of bosses",
+          "leave out the music" and "there should be no way to lose" use
+          words the negator list did not have.
         """
         forbidden: List[str] = []
+
+        def add(word: str) -> None:
+            lowered = (word or "").lower()
+            mapped = NEGATION_TARGETS.get(lowered) or _EXTRA_NEGATION_TARGETS.get(lowered)
+            if mapped and mapped not in forbidden:
+                forbidden.append(mapped)
+
         for clause in clauses:
             if not clause.negated:
                 continue
-            for candidate in (clause.target, clause.subject):
-                key = (candidate or "").lower()
-                mapped = NEGATION_TARGETS.get(key)
-                if mapped and mapped not in forbidden:
-                    forbidden.append(mapped)
-            # A negated action with no entity target ("cannot jump")
-            if clause.action and not forbidden:
-                mapped = NEGATION_TARGETS.get(clause.action)
-                if mapped and mapped not in forbidden:
-                    forbidden.append(mapped)
+            # (a) a noun the negator governs directly: "no enemies"
+            negated_nouns = _nouns_under_negation(clause.text)
+            if negated_nouns:
+                for noun in negated_nouns:
+                    add(noun)
+                continue
+            # (b) a negator with no noun after it in the same position, but a
+            # countable noun elsewhere in the clause ("never add enemies and
+            # never add coins", "enemies are fine, coins are not").  Every
+            # negation in the clause contributes, not just the first.
+            for word in _NEGATOR_SCOPE_WORDS.finditer(clause.text):
+                add(word.group(1))
+                add(word.group(2))
+            # (c) the negated *verb* may itself name the forbidden thing
+            # ("cannot jump"); and when the verb's object is the thing being
+            # protected ("cannot take damage"), that object is the concept.
+            add(clause.action)
+            # (d) "enemy no attack player" forbids enemies attacking: the
+            # subject of a negated hostile action is the thing being ruled
+            # out.  The player is never forbidden (the player acts, the game
+            # reacts), so that subject is skipped.
+            if (clause.action in _HOSTILE_ACTIONS and clause.subject
+                    and clause.subject != "player"):
+                add(clause.subject)
+            for noun in _objects_of_negated_verb(clause.text):
+                add(noun)
 
-        # "without X" / "no X" where the clause analyzer saw no verb
-        for match in re.finditer(r"\b(?:without|no|zero|not?)\s+([a-z]+)", text,
-                                 re.I):
-            mapped = NEGATION_TARGETS.get(match.group(1).lower())
-            if mapped and mapped not in forbidden:
-                forbidden.append(mapped)
+        # A negated causative names the forbidden concept itself; the nouns in
+        # its scope are the *actors* being kept ("don't let the enemies damage
+        # the player" keeps the enemies), so the sentence-wide noun scan must
+        # not add them again.
+        causative_effect = _effect_of_negated_causative(text or "")
+        if causative_effect:
+            return [causative_effect] + [w for w in forbidden
+                                         if w != causative_effect
+                                         and w not in ("enemies",)]
+
+        # "without X" / "no X" anywhere in the sentence, including the words
+        # that negate without a "not".
+        for match in _NEGATED_NOUN_WORDS.finditer(text or ""):
+            add(match.group(1))
+        for match in _AVOIDANCE_WORDS.finditer(text or ""):
+            add(match.group(1))
+        # A second negated verb in the same sentence ("cannot jump and cannot
+        # die") names its own concept; the clause loop only reaches the first.
+        for match in _SECOND_NEGATED_CONCEPT.finditer(text or ""):
+            add(match.group(1))
         return forbidden
 
     # ---------------------------------------------------------- validation

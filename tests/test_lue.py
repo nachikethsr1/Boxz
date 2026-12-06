@@ -663,3 +663,75 @@ def test_a_negator_after_the_noun_scopes_the_verb():
     clause = analyze_sentence("enemy no attack player")
     assert clause.subject == "enemy"
     assert clause.negated
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("make a game without a timer", "timer"),
+    ("never add enemies and never add coins", "collectibles"),
+    ("please do not include any boss fight", "boss"),
+    ("keep the game free of bosses", "boss"),
+    ("leave out the music", "sound"),
+    ("avoid spawning enemies", "enemies"),
+    ("skip the countdown", "timer"),
+    ("enemies are fine, coins are not", "collectibles"),
+    ("I do not want the player to die", "health"),
+    ("there should be no way to lose", "health"),
+    ("me no want boss", "boss"),
+])
+def test_every_negation_names_what_it_forbids(engine, text, expected):
+    """A negation that reaches the planner as a sentence instead of a
+    requirement is silently dropped."""
+    assert expected in engine.understand(text).negated_requirements
+
+
+def test_a_negated_causative_forbids_the_effect_not_the_actor(engine):
+    """"don't let the enemies damage the player" keeps the enemies.  Reading
+    the subject as the forbidden thing deletes what the user asked for."""
+    u = engine.understand("don't let the enemies damage the player")
+    assert u.negated_requirements == ["health"]
+    assert "enemies" not in u.negated_requirements
+
+
+def test_two_negated_verbs_each_contribute(engine):
+    u = engine.understand("the player cannot jump and cannot die")
+    assert "jump" in u.negated_requirements
+    assert "health" in u.negated_requirements
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("give the player three hearts", {"health": 3}),
+    ("the player starts with 100 health", {"health": 100}),
+    ("start the player with 250 hp", {"health": 250}),
+    ("add 12 coins and 4 enemies", {"collectibles": 12, "enemies": 4}),
+    ("make a game with 2 players competing", {"enemies": 2}),
+])
+def test_quantities_are_read_in_both_orders(engine, text, expected):
+    assert engine.understand(text).counts == expected
+
+
+def test_a_speed_is_not_a_quantity_of_a_thing(engine):
+    """'make the speed 300' sets a property; it does not ask for 300 of
+    anything, and inventing a count would change the request."""
+    assert engine.understand("make the speed 300").counts == {}
+
+
+@pytest.mark.parametrize("word", ["hit", "box", "collide", "runs", "jump"])
+def test_the_engines_own_vocabulary_is_never_corrected_away(registry, word):
+    """A word the parser acts on must be a known word, or the corrector
+    rewrites it and the meaning changes ('hit' -> 'git')."""
+    v = Vocabulary(registry=registry, load_corpus=False)
+    assert v.known(word)
+
+
+@pytest.mark.parametrize("text", [
+    "make it bigger",
+    "make the screen darker",
+    "make it faster",
+    "the player chases the enemy and the enemy runs away",
+])
+def test_modification_vocabulary_does_not_need_the_corpus(engine, text):
+    """Gradable adjectives and direction adverbs are core words; without them
+    every modification request is an 'unknown term' and the engine asks a
+    question instead of changing the thing."""
+    u = engine.understand(text)
+    assert not any(a.type == "unknown_term" for a in u.ambiguities)
