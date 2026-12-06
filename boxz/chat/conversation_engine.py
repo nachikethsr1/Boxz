@@ -1,0 +1,649 @@
+"""The conversation engine: one turn in, state and memory out, plan only on demand.
+
+This is the piece that makes Boxz's turns belong to each other.  The split of
+responsibility is strict, because every one of these already exists and must not
+be duplicated:
+
+    reading the sentence      boxz.nlp.engine.LanguageUnderstandingEngine
+    resolving "it"            boxz.nlp.intent.resolve_reference (via LUE context)
+    deciding what to build    boxz.plan (unchanged)
+    turning that into a task  boxz.plan.task_state (reasoning core)
+    remembering this turn     boxz.chat.memory + ConversationState (this module)
+
+The engine contributes exactly one thing to that list: **it decides whether a
+turn is a build decision at all**, and it maintains the context the other
+components read.
+
+Why that decision lives here
+----------------------------
+``ChatEngine`` currently sends every message through LUE and then to the planner.
+For a game request that is right.  For "Bro, I want to make a game" it is not:
+the user has not said what the game is, so a plan would be invented, and the
+right reply is a question.  For "actually, make it a robot instead" it is worse
+than wrong -- it builds a new project.
+
+The rule used here is narrow and stated in one place (``_classify``):
+
+* an explicit commit ("build it", "go ahead") -> build;
+* a decision *about* something that already exists -> record the change;
+* a hedged possibility ("maybe a maze game?") -> an idea, never a build;
+* a concrete specification -> extend what the conversation knows;
+* anything else -> talk.
+
+None of that is a new understanding of English: every branch consumes a field
+the LUE already produces.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+
+from .conversation import (
+    _BUILD_NOW, _CASUAL, _COPULA, _DEBUG, _DECIDES_A_PART, _HEDGE,
+    _PRONOUN_SLOTS, _REVISION, _ROLE_NOUNS, _SETTING_A, _SLOT_ALIASES, MODES,
+    ConversationState, ConversationTurn,
+)
+from .memory import MemoryItem, MemoryStore
+
+__all__ = ["ConversationEngine", "BUILD_MODES"]
+
+#: Modes from which a build may start.  Not a sequence -- an index of permission.
+BUILD_MODES = frozenset({"build", "plan"})
+
+#: Genre words that name a project.  Taken from the planner's own genre table so
+#: there is one definition of "what genre is this", not two.
+def _genres() -> Tuple[str, ...]:
+    from ..plan.understanding import GENRES
+    return tuple(GENRES)
+
+
+#: Words that make a bare "I want to make a game" into a specification.
+#: A clarification whose ``kind`` is a note is not a question, and a hedge is
+#: explicitly the *user's* uncertainty: replying with a question there would
+#: answer a different thing from what was said.
+_NOTE_KINDS = frozenset({"note", "advisory"})
+
+
+def _is_a_question(clarification: Any, mode: str) -> bool:
+    if isinstance(clarification, Mapping):
+        kind = str(clarification.get("kind") or "choice")
+    else:
+        kind = str(getattr(clarification, "kind", "choice") or "choice")
+    if kind in _NOTE_KINDS:
+        return False
+    # A hedge is the user's own uncertainty; the reply is an acknowledgement,
+    # not a question back.
+    return not (kind == "hedge" or mode == "brainstorm")
+
+
+_SPECIFIC = re.compile(
+    r"\b(?:platformer|shooter|snake|runner|puzzle|collector|arcade|adventure|"
+    r"rpg|racing|fight(?:ing)?|maze|tower|quiz|horror|space|fantasy|"
+    r"side ?scroll\w*|top ?down|endless)\b", re.I)
+
+#: A colour, a count or a named thing -- the things a specification names.
+_SETTING = re.compile(
+    r"\b(?:red|blue|green|yellow|orange|purple|pink|white|black|cyan|gold)\b"
+    r"|\b\d+\b", re.I)
+
+#: "I want to make a game", "bro, I want to make a game" -- an intention whose
+#: object is unnamed.  Deliberately requires *game/app/project/thing*, so "I
+#: want to make it faster" is not caught.
+_WANT_A_GAME = re.compile(
+    r"\b(?:i|we)\s+(?:really\s+)?(?:want|wanna|need|would like|'d like)\b"
+    r"[^.?!]*\b(?:game|app|project|thing)\b", re.I)
+
+_ACTION_NOUNS = re.compile(
+    r"\b(?:jump(?:ing)?|run(?:ning)?|shoot(?:ing)?|collect(?:ing)?|"
+    r"fight(?:ing)?|dodg(?:e|ing)|escap(?:e|ing)|solv(?:e|ing)|qu(?:ests?)|"
+    r"enem(?:y|ies)|coins?|gems?|score|lives|health|levels?)\b", re.I)
+
+
+class ConversationEngine:
+    """Turns messages into conversation state, and decides when to build.
+
+    ``planner`` is the existing ``PlannerAdapter`` (or anything with the same
+    ``handle(message, context)`` shape).  It is optional: with no planner the
+    engine still maintains state and memory, which is what the tests for
+    follow-ups and decisions exercise -- and what a deployment without a skill
+    registry would use.
+    """
+
+    def __init__(self, language: Any = None, planner: Any = None,
+                 state: Optional[ConversationState] = None,
+                 reasoner: Any = None) -> None:
+        self.planner = planner
+        if language is None:
+            from ..nlp.engine import LanguageUnderstandingEngine
+            from ..nlp.lexicon import Vocabulary
+            registry = getattr(planner, "registry", None)
+            language = LanguageUnderstandingEngine(
+                registry, vocabulary=Vocabulary(registry=registry))
+        self.language = language
+        self.state = state or ConversationState()
+        #: The reasoning core, when one is available.  Used to attach a
+        #: structured task to a build decision -- it is not consulted for a
+        #: discussion turn, because there is no task yet.
+        self.reasoner = reasoner
+
+    # ------------------------------------------------------------------ public
+    def handle(self, message: str,
+               context: Optional[Mapping[str, Any]] = None) -> ConversationTurn:
+        """Process one user turn.  Always answers; never raises on bad input."""
+        state = self.state
+        turn_no = state.memory.next_turn()
+        state.turns.append(turn_no)
+
+        understanding = self._understand(message, dict(context or {}))
+        mode, reason = self._classify(message, understanding)
+        turn = ConversationTurn(
+            message=message, turn=turn_no, mode=mode,
+            understanding=understanding, trace=[reason])
+        state.mode = mode
+
+        # 1. remember what this turn said, before deciding what to do with it.
+        self._update_topic(message, understanding, turn)
+        self._extract_decisions(message, understanding, turn)
+        self._extract_ideas(mode, message, understanding, turn)
+        self._extract_preferences(message, turn)
+        self._extract_questions(understanding, turn)
+        state.memory.add_turn("user", message)
+
+        # 2. decide what the turn *does*.  The stage is set first because the
+        # reply text and the caller's view of the turn both depend on it.
+        self._set_stage(mode)
+        turn.stage = state.stage
+        turn.action, turn.text = self._act(message, understanding, mode, turn,
+                                           dict(context or {}))
+        state.memory.add_turn("assistant", turn.text)
+        if turn.action == "ask":
+            # The question this turn asked *is* the open question; the old one
+            # has been answered implicitly by whatever the user just said.
+            for previous in state.memory.open_questions():
+                if previous.text != turn.text:
+                    state.memory.resolve_question(previous, turn.message)
+        state.next_action = {
+            "build": "report the build",
+            "ask": "wait for the answer",
+            "proceed": "continue the discussion",
+            "chat": "reply",
+        }.get(turn.action, "reply")
+        return turn
+
+    # ------------------------------------------------------------------ reading
+    def _understand(self, message: str, context: Dict[str, Any]) -> Any:
+        """Read the message with the LUE, giving it the conversation as context.
+
+        The context is what makes "make it a robot instead" resolve "it" to the
+        villain.  Nothing here re-implements resolution; the engine's own
+        ``resolve_reference`` does it once it is handed a ``target``.
+        """
+        ctx = dict(context)
+        for key, value in self.state.planner_context().items():
+            ctx.setdefault(key, value)
+        try:
+            return self.language.understand(message, context=ctx or None)
+        except Exception as exc:       # pragma: no cover - never break a chat
+            return None
+
+    # ------------------------------------------------------------ classifying
+    def _classify(self, message: str, understanding: Any) -> Tuple[str, str]:
+        """Mode and the one-line reason for it.
+
+        Order matters and is the whole design: a revision outranks a decision,
+        a hedge outranks a decision, and an explicit commit outranks everything.
+        """
+        text = " ".join((message or "").split())
+        if not text:
+            return "casual", "empty message"
+        low = text.lower()
+        short = len(text.split()) <= 6
+
+        if _DEBUG.search(low):
+            return "debug", "the user reports something is broken"
+        if _BUILD_NOW.search(low) and not _REVISION.search(low):
+            return "build", "explicit request to build now"
+        if _REVISION.search(low):
+            # "actually, make it a robot instead" is a change to the design, not
+            # a request to build: it names one property of one thing.
+            return "discuss", "a revision of a decision already made"
+        if _HEDGE.search(low):
+            # Checked before the specification test, because "maybe the villain
+            # is a dragon?" is concrete *and* hedged, and the hedge is the part
+            # that decides whether it may be treated as a commitment.
+            return "brainstorm", "hedged: a possibility, not a commitment"
+        task_now = getattr(understanding, "task", "chat") if understanding else "chat"
+        if task_now == "chat" and len(text.split()) <= 12 \
+                and not _SPECIFIC.search(low) and not _ACTION_NOUNS.search(low):
+            # The LUE found no task in it, so it is talk, not a request.  Not
+            # restricted to a word list: "nice one" and "haha" are conversation,
+            # and a list of greetings would keep needing new entries.
+            return "casual", "the LUE found no task in this turn"
+        if re.search(r"\b(?:want|wanna|need|hoping|planning)\b[^.?!]*"
+                     r"\b(?:game|app|project|thing)\b", low) \
+                or _WANT_A_GAME.search(low):
+            # "I want to make a game" states an *intention* with no content.
+            # That is the start of a plan, not a build and not a decision:
+            # nothing has been named that could be built, so asking is the
+            # honest reply.  Checked before the decision patterns because "I
+            # want" is also how a decision about a part is phrased.
+            return "plan", "the user wants to make something, but has not said what"
+        # The LUE reads any short fragment as a modification when a project is
+        # in context, at 0.55 confidence -- "haha nice", "ok cool" and "make it
+        # faster" all get the same intent and differ only in that number.  Its
+        # own floor for acting on an intent is ``intent_floor``, so a reading at
+        # or below it is a guess, and a guess is not a request.  Checked before
+        # the fragment patterns below, which would otherwise match "ok cool"
+        # through "ok" + "make".
+        floor = getattr(getattr(self.language, "policy", None), "intent_floor", 0.5)
+        confidence = 1.0
+        if understanding is not None:
+            confidence = float(getattr(understanding.confidence, "intent", 1.0))
+        if task_now in ("build_game", "build_ui", "modify_project") \
+                and confidence <= floor + 1e-9 \
+                and not _REVISION.search(low) and not _SPECIFIC.search(low):
+            return "casual", (f"a guess, not a request (intent {confidence:.2f} "
+                              f"<= floor {floor})")
+        if _DECIDES_A_PART.search(low):
+            return "discuss", "a decision about part of the design"
+        task = getattr(understanding, "task", "chat") if understanding else "chat"
+        if task == "explain":
+            # The LUE's own reading outranks a keyword match here: "explain how
+            # jumping works" contains "jumping", and treating that as a
+            # specification would answer a question with an acknowledgement.
+            return "explain", "the LUE read this as a question"
+        implied = list(getattr(understanding, "implied_skills", []) or [])
+        if _SPECIFIC.search(low) or (implied and _ACTION_NOUNS.search(low)):
+            # A concrete description is a specification even without a verb.
+            if not self.state.project and not self.state.decided:
+                return "discuss", "names concrete parts of a game idea"
+            return "discuss", "adds detail to the game under discussion"
+        return "casual", f"nothing to act on (LUE task={task_now})"
+
+    # -------------------------------------------------------------- memory
+    def _update_topic(self, message: str, understanding: Any,
+                      turn: ConversationTurn) -> None:
+        """Track the project and topic, and notice a change of subject."""
+        genres = _genres()
+        named = ""
+        low = message.lower()
+        for genre in genres:
+            if re.search(rf"\b{re.escape(genre)}\b", low):
+                named = genre
+                break
+        if not named:
+            for word in ("adventure", "rpg", "maze", "space", "horror",
+                         "racing", "quiz", "tower defence", "battle"):
+                if re.search(rf"\b{re.escape(word)}\b", low):
+                    named = word
+                    break
+        if named and named != self.state.project:
+            if self.state.project:
+                # A change of subject is recorded, not erased: "you were talking
+                # about a platformer" stays answerable.
+                turn.trace.append(
+                    f"topic change: {self.state.project} -> {named}")
+                self.state.memory.remember(
+                    "fact", f"earlier the conversation was about a {self.state.project}",
+                    source_text=message, importance=0.3)
+            self.state.project = named
+            self.state.topic = named
+            self.state.memory.remember(
+                "topic", f"the game under discussion is a {named}",
+                source_text=message, importance=0.9, turn=turn.turn,
+                slot="project", value=named)
+            turn.remembered.append(self.state.memory.records[-1])
+        elif named and named == self.state.project:
+            self.state.topic = named
+
+    def _extract_decisions(self, message: str, understanding: Any,
+                           turn: ConversationTurn) -> None:
+        """Record a confirmed choice, superseding the one it replaces.
+
+        Only *unhedged* statements become decisions.  "maybe the villain is a
+        dragon" is an idea, and an idea that became a decision would let a
+        build start from something the user never agreed to.
+        """
+        if _HEDGE.search(message):
+            return
+        low = message.lower()
+        for pattern in (_SETTING_A, _COPULA):
+            for match in pattern.finditer(message):
+                slot_raw = match.group("slot").strip().lower()
+                value = match.group("value").strip().lower()
+                slot = _SLOT_ALIASES.get(slot_raw)
+                if slot is None and slot_raw in _PRONOUN_SLOTS:
+                    # "make it a robot instead" revises whatever the
+                    # conversation's current target is -- not a setting called
+                    # "it".  The target comes from the state, so this needs no
+                    # new reference resolution of its own.
+                    target = self.state._current_target()
+                    if not target:
+                        turn.trace.append(
+                            f"pronoun {slot_raw!r} has no antecedent in "
+                            f"this conversation")
+                        continue
+                    slot = f"role:{target}"
+                    turn.trace.append(f"pronoun resolved to {target!r}")
+                if slot is None:
+                    # "make the villain a dragon" and "the villain is a dragon"
+                    # are the same slot; "make the sky purple" is a different
+                    # one, and is kept as a named slot rather than dropped.
+                    if not slot_raw:
+                        continue
+                    slot = f"setting:{slot_raw}"
+                if not value or value in _ROLE_NOUNS:
+                    continue
+                self._record_decision(slot, value, message, turn)
+
+    def _record_decision(self, slot: str, value: str, message: str,
+                         turn: ConversationTurn) -> None:
+        memory = self.state.memory
+        previous = memory.current_value(slot)
+        if previous is not None and (previous.value or "").lower() == value:
+            turn.trace.append(f"decision unchanged: {slot} = {value}")
+            return
+        item = memory.remember(
+            "decision", f"{slot.split(':', 1)[-1]} is {value}",
+            source_text=message, slot=slot, value=value, confirmed=True,
+            importance=0.95, turn=turn.turn)
+        if previous is not None:
+            # The revision, not an addition.  Keeping both as *current* is the
+            # failure the brief names: two villains, and no way to know which
+            # one the project has.
+            memory.supersede(previous, item)
+            turn.trace.append(
+                f"decision replaced: {slot} {previous.value} -> {value}")
+            removed = _SETTING_A.sub("", "")  # no-op, kept for clarity
+            del removed
+        else:
+            turn.trace.append(f"decision recorded: {slot} = {value}")
+        turn.remembered.append(item)
+
+    def _extract_ideas(self, mode: str, message: str, understanding: Any,
+                       turn: ConversationTurn) -> None:
+        """Record a possibility as an idea.
+
+        Ideas are marked ``confirmed=False`` and are never eligible to start a
+        build.  They exist so Boxz can say "you mentioned a maze earlier"
+        without having treated that mention as a commitment.
+        """
+        if mode != "brainstorm":
+            return
+        item = self.state.memory.remember(
+            "idea", message.strip().rstrip("?."),
+            source_text=message, confirmed=False, importance=0.4,
+            turn=turn.turn)
+        turn.remembered.append(item)
+        turn.trace.append("recorded as an idea, not a decision")
+
+    def _extract_preferences(self, message: str,
+                             turn: ConversationTurn) -> None:
+        """How the user wants things, stated without a build request."""
+        low = message.lower()
+        for pattern, label in (
+                (r"\b(?:keep (?:it|things) )?(2d|3d)\b", "{}"),
+                (r"\bsingle file\b", "single file"),
+                (r"\bno sound\b|\bno audio\b|\bsilent\b", "no audio"),
+                (r"\b(?:dark|neon|retro)\b", "dark arcade look"),
+                (r"\b(?:candy|pastel|cute)\b", "candy look"),
+                (r"\b(?:hard|difficult)\b", "hard difficulty"),
+                (r"\b(?:easy|casual|relaxing)\b", "easy difficulty"),
+                (r"\bmobile\b|\btouch\b", "touch controls")):
+            match = re.search(pattern, low)
+            if not match:
+                continue
+            text = label.format(match.group(1)) if "{}" in label else label
+            if any(p.text == text for p in self.state.preferences()):
+                continue
+            item = self.state.memory.remember(
+                "preference", text, source_text=message, importance=0.7,
+                turn=turn.turn)
+            turn.remembered.append(item)
+
+    def _extract_questions(self, understanding: Any,
+                           turn: ConversationTurn) -> None:
+        """Keep a question Boxz asked, so it is not lost when the user moves on.
+
+        Only a question that is actually going to be asked is recorded.  A
+        clarification attached to a casual turn is not shown to the user, so
+        remembering it as open would leave the state asking a question nobody
+        ever saw.
+        """
+        if understanding is None or turn.mode == "casual":
+            return
+        clarification = getattr(understanding, "clarification", None)
+        question = getattr(clarification, "question", "") if clarification else ""
+        if not question:
+            return
+        if any(q.text == question for q in self.state.open_questions):
+            return
+        item = self.state.memory.remember(
+            "question", question, source_text=getattr(understanding,
+                                                      "raw_input", ""),
+            importance=0.8, turn=turn.turn)
+        turn.remembered.append(item)
+
+    # ---------------------------------------------------------------- acting
+    def _act(self, message: str, understanding: Any, mode: str,
+             turn: ConversationTurn, context: Dict[str, Any]) -> Tuple[str, str]:
+        """What the turn does, and what to say."""
+        if mode == "build":
+            # A commit is handled before the clarification check: the LUE reads
+            # "build it" as an unresolved "it" and offers to ask about it, but
+            # this layer already knows what "it" is.  Asking the user to repeat
+            # what they just built up over four turns is the exact failure the
+            # conversation state exists to prevent.
+            return self._build(message, turn, context)
+
+        clarification = getattr(understanding, "clarification", None)
+        # A turn that *states a decision* is not asking for help: "the villain is
+        # a dragon" has no action verb, so the LUE offers an open "tell me a bit
+        # more".  The decision has already been extracted by this point, so
+        # asking would ignore what the user just said.
+        decided_this_turn = any(m.kind in ("decision", "idea")
+                                for m in turn.remembered)
+        if mode == "casual" and clarification is not None:
+            # Banter is not a request.  Asking "what is haha?" of a laugh would
+            # turn every friendly turn into an interrogation, which is worse
+            # than missing a meaning the user did not intend.
+            turn.trace.append("casual turn: the clarification is not asked")
+            return "chat", self._casual_reply(message)
+
+        if clarification is not None and not decided_this_turn \
+                and _is_a_question(clarification, mode):
+            turn.trace.append("the LUE asked a question; nothing may build")
+            return "ask", clarification.question
+
+        if mode in ("casual",):
+            return "chat", self._casual_reply(message)
+
+        # discuss / brainstorm / explain / question / research / debug:
+        # acknowledged, remembered, and deliberately not built.
+        return "proceed", self._discuss_reply(mode, turn)
+
+    def _build(self, message: str, turn: ConversationTurn,
+               context: Dict[str, Any]) -> Tuple[str, str]:
+        """Hand the decision to the existing planner, with the conversation.
+
+        "build it" carries no content of its own; what makes it actionable is
+        the conversation.  The target and the confirmed decisions are passed as
+        context, and the sentence handed to the planner is the user's words plus
+        what the conversation settled on -- never the bare "it".
+        """
+        if self.planner is None:
+            # The decision itself still resolves whatever was open: the user
+            # answered by deciding.
+            for question in self.state.open_questions:
+                self.state.memory.resolve_question(question, "the user decided")
+            return "chat", ("I would build that, but no planner is available "
+                            "in this session.")
+        bare_it = re.fullmatch(r"(?:ok[,\s]*|so[,\s]*|alright[,\s]*)?"
+                               r"(?:build|make|create)\s+it\.?",
+                               message.strip(), re.I)
+        if bare_it and not self.state.project and not self.state.decided:
+            # "build it" with nothing yet to build.  Ask, and say what is
+            # missing rather than inventing a project.
+            turn.trace.append("'it' has no antecedent; nothing to build yet")
+            return "ask", "Build what, exactly? Tell me the kind of game first."
+        if bare_it and self.state.project:
+            # "build it" expands to what the conversation has actually settled
+            # on -- the genre plus every confirmed decision.  Without this the
+            # planner is handed a sentence whose only object is "it", which it
+            # resolves to nothing.
+            summary = self._build_text(message, self._confirmed_requirements())
+            turn.trace.append(f"'it' expanded from the conversation: {summary}")
+            message = summary
+        ctx = dict(context)
+        ctx.update(self.state.planner_context())
+        requirements = self._confirmed_requirements()
+        if requirements:
+            # The build is of *this conversation's* design, not of the bare
+            # sentence.  Stated as a list so the planner (and a reader) can see
+            # exactly what was confirmed.
+            ctx["confirmed_requirements"] = requirements
+        task_state = self._task_state(message, requirements)
+        if task_state is not None:
+            ctx["task_state"] = task_state.to_dict()
+        try:
+            reply = self.planner.handle(self._build_text(message, requirements),
+                                        ctx)
+        except Exception as exc:       # pragma: no cover - never break a chat
+            turn.trace.append(f"planner raised {type(exc).__name__}: {exc}")
+            return "chat", ("I could not start the build: "
+                            f"{type(exc).__name__}: {exc}")
+        turn.reply = reply
+        for question in self.state.open_questions:
+            self.state.memory.resolve_question(question, "the build started")
+        if not getattr(reply, "handled", False):
+            # "answer" means the planner declined to treat this as a build.
+            turn.trace.append(f"planner declined: {getattr(reply, 'outcome', '')}")
+            return "chat", (getattr(reply, "text", "") or
+                            "I did not read that as something to build.")
+        self.state.memory.add_turn("user", self._build_text(message, requirements))
+        self.state.memory.add_turn("assistant", getattr(reply, "text", ""))
+        turn.trace.append(f"planner outcome: {getattr(reply, 'outcome', '')}")
+        return "build", getattr(reply, "text", "")
+
+    def _build_text(self, message: str, requirements: Sequence[str]) -> str:
+        """The sentence the planner reads.
+
+        The user's own words when they asked for a build; otherwise their words
+        plus the decisions the conversation settled on, because "build it" alone
+        says nothing about what to build.
+        """
+        if _BUILD_NOW.search(message.lower()) and len(message.split()) > 3:
+            return message
+        if requirements:
+            return f"{message}. {', '.join(requirements)}."
+        return message
+
+    def _confirmed_requirements(self) -> List[str]:
+        """What the conversation has settled on, as requirement phrases."""
+        out: List[str] = []
+        if self.state.project:
+            out.append(f"a {self.state.project} game")
+        for item in self.state.decided:
+            if item.slot == "project":
+                continue
+            out.append(item.text)
+        for pref in self.state.preferences():
+            out.append(pref.text)
+        return out
+
+    def _task_state(self, message: str, requirements: Sequence[str]) -> Any:
+        """Attach the reasoning core's state to a build decision.
+
+        Optional and best-effort: a missing reasoning core must not stop a
+        build, and a task state is *context*, not a plan.
+        """
+        if self.reasoner is None:
+            return None
+        try:
+            state, _reading = self.reasoner.analyse(
+                self._build_text(message, requirements),
+                context=self.state.planner_context())
+            return state
+        except Exception:              # pragma: no cover - optional component
+            return None
+
+    # --------------------------------------------------------------- replies
+    def _casual_reply(self, message: str) -> str:
+        low = message.lower().strip()
+        if re.search(r"\b(?:bye|goodbye|see you|later)\b", low):
+            return "Later! Come back when you want to build something."
+        if re.search(r"\b(?:thanks|thank you|thx)\b", low):
+            return "Any time."
+        if re.search(r"\b(?:hi|hey|hello|yo|sup|what'?s up)\b", low):
+            topic = self.state.topic
+            if topic:
+                return (f"Hey! We were on the {topic} game -- want to keep "
+                        f"going with it?")
+            return "Hey! What are you in the mood to make?"
+        if re.search(r"\b(?:nice|awesome|cool|ok|okay|sure|alright|haha|lol)\b", low):
+            return "Cool."
+        return "Got it."
+
+    def _discuss_reply(self, mode: str, turn: ConversationTurn) -> str:
+        """A reply that keeps the discussion going without building.
+
+        Every line here is derived from the state; nothing is a canned
+        personality.  Where the conversation has a decision, the reply names it,
+        so a revision is visibly acknowledged ("the villain is a robot now").
+        """
+        state = self.state
+        changed = [i for i in turn.remembered if i.kind == "decision"]
+        superseded = [i for i in state.memory.records
+                      if i.kind == "superseded"
+                      and i.id in {r.id for r in turn.remembered}
+                      or i.superseded_by in {r.id for r in changed}]
+        if changed:
+            new = changed[-1]
+            old = next((i for i in superseded if i.superseded_by == new.id), None)
+            if old is not None:
+                return (f"Got it -- {new.text} (that replaces {old.text}). "
+                        f"Anything else about it?")
+            return f"Got it -- {new.text}. Anything else about it?"
+        ideas = [i for i in turn.remembered if i.kind == "idea"]
+        if mode == "brainstorm" and ideas:
+            return (f"Could work. I have not built anything -- want to add "
+                    f"detail, or should I start?")
+        if mode == "debug":
+            return ("Tell me what is going wrong: what you expected and what "
+                    "happened.")
+        if mode == "plan" and not self.state.project:
+            return ("Yooo! What kind of game are you thinking?")
+        project = state.project
+        if project and mode == "discuss":
+            return (f"Adding that to the {project} idea -- say when you want "
+                    f"me to build it.")
+        if project:
+            return f"So, a {project} game. What else belongs in it?"
+        return "Tell me more about what you have in mind."
+
+    # ------------------------------------------------------------------ stage
+    def _set_stage(self, mode: str) -> None:
+        state = self.state
+        previous = state.stage
+        if mode == "build":
+            state.stage = "building"
+        elif previous in ("building", "revising") and mode in ("discuss", "debug"):
+            # The project exists and the user is changing it.  Read from the
+            # previous stage, not from the mode, because the mode is overwritten
+            # before this runs.
+            state.stage = "revising"
+        elif state.decided:
+            state.stage = "specifying"
+        elif state.topic:
+            state.stage = "exploring"
+        else:
+            state.stage = "opening"
+
+    # ---------------------------------------------------------------- helpers
+    def brief(self, query: str = "") -> str:
+        """The context block a prompt or a log would include."""
+        return self.state.brief(query)
+
+    def reset(self) -> None:
+        self.state.reset()

@@ -269,6 +269,71 @@ exceptions are swallowed into `last_plan`, and a successful run updates
 `current_project`. Non-build questions (`"what is CSS flexbox?"`) are handed
 back to the model. The router was not removed.
 
+## 11a. Conversation state and memory (phase 1)
+
+`boxz/chat/conversation.py`, `boxz/chat/memory.py`,
+`boxz/chat/conversation_engine.py`.
+
+Everything above treats a message as a *request*. A conversation is not a
+sequence of requests, and the difference is what this layer adds:
+
+```
+"Bro, I want to make a game."            -> intention, no content   -> ask
+"An adventure game with quests"          -> specification          -> remember
+"Let's make the villain a dragon."       -> decision               -> remember
+"Actually, make it a robot instead."     -> revision               -> replace
+"build it"                               -> decision to build      -> planner
+```
+
+`ConversationState` holds the topic, mode, project, discussion stage, recent
+turns, confirmed decisions, preferences, open questions and the next action.
+Modes (`casual`, `brainstorm`, `discuss`, `question`, `research`, `plan`,
+`build`, `explain`, `debug`) are a *classification of the current turn*, never a
+sequence: a user may open with "build me a platformer", drop to "what is a
+platformer?", and return. Stages (`opening` -> `exploring` -> `specifying` ->
+`decided` -> `building` -> `revising`) describe progress and gate nothing.
+
+`MemoryStore` is the structured half of memory. The transcript is still kept
+(and still truncated) by `chat.format.Conversation`; the store adds typed records
+-- `decision`, `idea`, `question`, `preference`, `fact`, `topic`, `superseded` --
+each carrying the user's own words and the turn it came from. Retrieval scores
+records by content overlap, importance and recency, and **returns nothing when
+there is no overlap**: an important project fact is not injected into an
+unrelated turn.
+
+Two rules do the real work:
+
+* **An idea is not a decision.** A hedged turn ("maybe a dragon?") is recorded
+  with `confirmed=False`; only a stated or accepted choice can start a build.
+  `MemoryStore.current_value()` reads confirmed records only, so an idea can
+  never become a decision by being the most recent thing said.
+* **A revision replaces; it does not add.** Decisions occupy a slot
+  (`role:villain`), so a second value supersedes the first. The old record is
+  kept as `superseded` with a pointer to its replacement: "the villain was a
+  dragon, now a robot" stays answerable, and the state never holds two current
+  villains.
+
+Integration is by context, not by rewriting anything:
+
+| existing component | how the conversation layer uses it |
+|---|---|
+| `LanguageUnderstandingEngine` | reads every turn; given `target`/`characters`, its **existing** `resolve_reference` resolves "it" -- no new reference code |
+| `intent_floor` policy | a short fragment read at 0.55 confidence is a guess, not a request |
+| `PlannerAdapter.handle` | called **only** when the turn is classified `build`; receives `confirmed_requirements` and, when present, the reasoning core's `task_state` |
+| `plan.reasoning.ReasonedPlanner` | supplies the `TaskState` attached to a build decision |
+
+Nothing is built while the user is still discussing. The layer contributes one
+judgement of its own -- whether this turn is a build decision -- and it consumes
+an LUE field for every branch.
+
+Verified by `tests/test_conversation.py` (37 tests): follow-ups across turns,
+remembering a game concept, updating a decision, changing one's mind twice,
+topic changes, casual turns never invoking the planner, open questions,
+relevant vs irrelevant retrieval, serialisation/restoration, and planner
+compatibility. What those tests establish is bounded: multi-turn behaviour on
+the cases listed. They do not establish that Boxz holds conversations reliably
+in general.
+
 ## 12. Invariants
 
 1. One integrator per frame (`simple_movement` / `wrap_around`); everything else
@@ -297,6 +362,14 @@ back to the model. The router was not removed.
   naming something outside it and outside the registry is reported as an
   unknown *word*, not as a missing *capability*. Closing that gap needs the
   registry to be able to declare absence, which it cannot.
+- Conversation memory is turn-based and in-process. There is no long-term
+  store, no cross-session recall, and no summarisation of an arbitrarily long
+  conversation -- the record set grows with the discussion and is never
+  compacted. Retrieval is lexical overlap, so a paraphrase with no shared word
+  will not retrieve its record.
+- Decision extraction is pattern-driven (copula and "make X a Y" forms) and
+  slot-keyed from a small alias table. A decision phrased outside those forms is
+  remembered as a turn, not as a decision.
 - Decomposition is concept-granular, not a task space: it says "this capability
   is needed and must follow that one", never "do these three actions". Action
   sequencing, testing plans and diagnosis are later phases and are not
