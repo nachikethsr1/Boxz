@@ -195,8 +195,12 @@ def split_sentences(text: str) -> List[str]:
 
 #: Ways a user introduces a name.  A name is user-defined vocabulary: it must
 #: never be spell-corrected, and two names that look alike must not be merged.
+#: A name is one or two words ("R2D2", "Sir Lancel"): the second word is only
+#: taken when it starts with a capital, so "named bob is nice" does not swallow
+#: "is".
 _NAMING = re.compile(
-    r"\b(?:named|called|name[ds]?|titled)\s+[\"']?([A-Za-z][A-Za-z0-9'_-]*)"
+    r"\b(?:named|called|name[ds]?|titled)\s+[\"']?"
+    r"([A-Za-z][A-Za-z0-9'_-]*(?:\s+[A-Z][A-Za-z0-9'_-]*)?)"
     # "two characters called Zeek and Zeke": the conjunction is part of the
     # same naming phrase, and stopping at the first name silently dropped the
     # second -- which is the pair the ambiguity check exists to compare.

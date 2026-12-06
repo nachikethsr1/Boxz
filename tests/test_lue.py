@@ -892,3 +892,25 @@ def test_a_rare_word_that_is_clearly_a_typo_is_corrected(registry, typo, expecte
     v = Vocabulary(registry=registry, load_corpus=True)
     resolver = ContextualSpellingResolver(SpellingCandidateGenerator(v), v)
     assert resolver.resolve_token(typo, [typo]).corrected == expected
+
+
+@pytest.mark.parametrize("text,status", [
+    # Two names close enough to be one spelled twice: ask, do not merge.
+    ("add a knight called Sir Lancel and another called Sir Lancelot",
+     "needs_clarification"),
+    ("add two characters called Zeek and Zeke", "needs_clarification"),
+    # Two plainly different names: never ask.
+    ("make a game with heroes called Kai and Kaito", "ready"),
+    ("add a hero named Bob and a villain named Rob", "ready"),
+    ("add a bot named R2D2 and one named C3PO", "ready"),
+])
+def test_two_introduced_names_are_compared_not_merged(engine, text, status):
+    assert engine.understand(text).status == status
+
+
+def test_a_two_word_name_is_one_name(engine):
+    """\"called Sir Lancel\" is a name with a title, not the name \"Sir\"."""
+    from boxz.nlp.sentences import named_entities
+    assert named_entities(
+        "add a knight called Sir Lancel and another called Sir Lancelot"
+    ) == ["Sir Lancel", "Sir Lancelot"]

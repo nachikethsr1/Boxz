@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 from .schema import Ambiguity, Confidence
-from .sentences import Clause, ENTITY_NOUNS
+from .sentences import Clause, ENTITY_NOUNS, named_entities
 
 __all__ = ["AmbiguityDetector", "ConfidencePolicy", "DEFAULT_POLICY",
            "DetectorResult"]
@@ -62,6 +62,52 @@ def _looks_invented(word: str) -> bool:
     return False
 
 
+#: Words that sit in front of a name without adding a second character.
+_TITLE_OR_SALUTATION = frozenset({"sir", "lady", "lord", "king", "queen",
+                                  "prince", "princess", "doctor", "dr",
+                                  "captain", "capt", "mr", "mrs", "ms",
+                                  "master", "the", "a", "an"})
+
+
+def _same_name(a: str, b: str) -> bool:
+    """True when two names are close enough to be one name spelled twice.
+
+    Not the same question as "is this a typo":
+    "griffin"/"gryphon" is four edits apart and still one creature, while
+    "Kai"/"Kaito" is two edits apart and plainly two names.
+    """
+    # A different opening letter is a different name: "Bob"/"Rob".
+    if a[:1] != b[:1]:
+        return False
+
+    # One name is the other with something extra on the end.  That is a second
+    # name ("Kai"/"Kaito") unless what was added is a title ("Sir Lancel" /
+    # "Sir Lancelot", where the title was already there).
+    if b.startswith(a) or a.startswith(b):
+        shorter, longer = (a, b) if len(a) < len(b) else (b, a)
+        return shorter.split()[0] in _TITLE_OR_SALUTATION
+
+    if _shared_frame(a, b):
+        return True
+    return _within(a, b, 2)
+
+
+def _shared_frame(a: str, b: str) -> bool:
+    """True when two names open and close the same way but differ inside."""
+    if a[0] != b[0]:
+        return False
+    tail = 0
+    while tail < min(len(a), len(b)) and a[-1 - tail] == b[-1 - tail]:
+        tail += 1
+    head = 0
+    while head < min(len(a), len(b)) and a[head] == b[head]:
+        head += 1
+    # "griffin"/"gryphon" agree on the opening "gr" and on the final "n" only --
+    # the two spellings of one creature diverge almost immediately and rejoin
+    # almost immediately.
+    return head >= 2 and tail >= 1 and head + tail < max(len(a), len(b))
+
+
 def _within(a: str, b: str, limit: int) -> bool:
     """True when the Levenshtein distance between a and b is <= limit."""
     if abs(len(a) - len(b)) > limit:
@@ -88,6 +134,19 @@ _OPPOSITES = (
     ("dark", "bright"), ("black", "white"), ("silent", "loud"),
     ("frozen", "moving"), ("invincible", "mortal"), ("never", "always"),
 )
+
+def _introduced_words(named: Sequence[str]) -> set:
+    """Every word of an introduced name, lowercased.
+
+    "called Sir Lancelot" is one name, but the words of it are what the token
+    stream sees, and neither is an unknown word -- the user just told us what
+    they name.
+    """
+    words = set()
+    for name in named:
+        words.update(w.lower() for w in name.split())
+    return words
+
 
 #: Hedges the user attached to a requirement.  The request is still a request,
 #: but "add some kind of obstacle maybe" asked for an obstacle *provisionally*,
@@ -398,7 +457,9 @@ class AmbiguityDetector:
             notes.append("contradiction detected")
 
         # 2. entity identity -- two surfaces for one word
-        identity = self._entity_identity(tokens, unknown_words, spelling_scores)
+        identity = self._entity_identity(
+            tokens, unknown_words, spelling_scores,
+            named=list(named_entities(raw_input)))
         if identity is None:
             # The collision rule above only fires when two *unresolvable* words
             # compete for one correction.  A request can be ambiguous with only
@@ -463,9 +524,13 @@ class AmbiguityDetector:
         # ordinary English that the corpus simply lacks, and asking "is
         # 'funny' a name you want me to keep?" for a joke is the kind of
         # question that makes the engine unusable for a conversation.
+        # A name the user introduced ("called Sir Lancelot") is not an unknown
+        # word: they told us what it names.
+        introduced = _introduced_words(named_entities(raw_input))
         unresolved = [w for w in unknown_words
                       if spelling_scores.get(w.lower(), 1.0) < self.policy.entity_floor
                       and not self._has_known_target(w)
+                      and w.lower() not in introduced
                       and _looks_like_a_name(w)]
         if unresolved:
             names = ", ".join(sorted(set(unresolved))[:3])
@@ -523,7 +588,8 @@ class AmbiguityDetector:
     # ------------------------------------------------------------------
     def _entity_identity(self, tokens: Sequence[str],
                          unknown: Sequence[str],
-                         scores: Dict[str, float]) -> Optional[Ambiguity]:
+                         scores: Dict[str, float],
+                         named: Sequence[str] = ()) -> Optional[Ambiguity]:
         """Detect two surface forms that would collapse to the same word.
 
         *"Make a game with quenn and qween."*  Both are one edit from "queen",
@@ -544,6 +610,36 @@ class AmbiguityDetector:
         both as separate entities.
         """
         unknown_lower = [w.lower() for w in unknown]
+        # A name the user introduced is a name, not an unknown word: without
+        # this, "called Sir Lancelot" reported "I do not know what Lancelot
+        # refers to" *and* never compared the two names.
+        introduced = _introduced_words(named)
+        unknown_lower = [w for w in unknown_lower if w not in introduced]
+
+        # Two introduced names ("called Kai and Kaito", "a griffin and a
+        # gryphon") may be one thing written twice or two things deliberately
+        # named.  The engine cannot tell, and guessing collapses a second
+        # character into the first.
+        if len(named) >= 2:
+            pairs = [(a, b) for i, a in enumerate(list(named))
+                     for b in list(named)[i + 1:]
+                     if a.lower() != b.lower()
+                     and _same_name(a.lower(), b.lower())]
+            if not pairs:
+                return None
+            a, b = pairs[0]
+            return Ambiguity(
+                type="entity_identity",
+                items=[a, b],
+                possible_interpretations=[
+                    f"they are the same thing, spelled '{a}'",
+                    f"they are the same thing, spelled '{b}'",
+                    f"they are two different things",
+                ],
+                reason=(f"'{a}' and '{b}' are close enough that they may be "
+                        f"one name spelled twice"),
+                component="entity", severity="blocking")
+
         if len(unknown_lower) < 2:
             return None
 
