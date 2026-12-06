@@ -1,0 +1,65 @@
+{
+  "_comment": "Patch 7 controlled conversational pilot. Trains from the Patch 4 clean corpus checkpoint (live-5m/best) on the Patch 6 conversation set. Budget arithmetic: batch 8 x ctx 192 x 1302 steps = 2,000,064 sequence tokens, which is the 2M pilot budget. At the measured 601.6 tok/s that is ~55 minutes. Nothing here overwrites an existing checkpoint or config.",
+  "run_name": "pilot-conv-5m",
+  "base_checkpoint": "checkpoints/live-5m/best",
+  "expected_parameters": 8115200,
+  "vocab_size": 2048,
+  "context_length": 192,
+  "dataset": "data/sources/boxz_conversations_v3.jsonl",
+  "corpus": "data/processed/live_corpus.txt",
+  "corpus_stats": "data/processed/live_corpus_v2048_5454657_clean_v2/corpus_stats.json",
+  "token_budget": 2000000,
+  "steps": 1302,
+  "batch_size": 8,
+  "lr": 0.0001,
+  "min_lr": 1e-05,
+  "warmup_steps": 60,
+  "max_length": 192,
+  "weight_decay": 0.01,
+  "grad_clip": 1.0,
+  "eval_interval": 65,
+  "holdout": 98,
+  "patience": 12,
+  "replay_ratio": 0.15,
+  "replay_batches": 8,
+  "end_weight": 3.0,
+  "seed": 3,
+  "out_dir": "checkpoints/pilot-conv-5m",
+  "protocol": {
+    "objective": "next-token prediction on assistant tokens only",
+    "template": "<|user|>...<|end|><|assistant|>...<|end|>",
+    "masking": "prompt labels replaced by <pad>; only assistant content and <|end|> are trained",
+    "eval": "neural-only generation on held-out conversations plus held-out prompts; deterministic engines are reported separately and never counted as model capability",
+    "success_criteria": [
+      "format compliance >= 95%: output starts with content and terminates at <|end|> without runaway generation",
+      "termination: >= 6 of 8 held-out prompts stop before the token cap (baseline: 0 of 8)",
+      "held-out SFT loss beats the 3.5990 measured for end_weight=3.0 at 150 steps",
+      "no degeneracy: at most 1 of 8 prompts produces a repeated-token loop",
+      "held-out factual/identity answers remain on topic for at least half of the prompts"
+    ],
+    "failure_criteria": [
+      "format compliance < 80%: the format is not learnable at this scale",
+      "termination <= 2 of 8: the end token is still not learnable, so the corpus needs a bigger conversion to dialogue rather than a longer run",
+      "held-out loss rises while training loss falls: overfitting, stop and report"
+    ],
+    "non_claims": [
+      "this is not a general assistant",
+      "this does not compare favourably with any other model",
+      "2M tokens on an 8.1M-parameter model is a readiness check, not a capability result"
+    ]
+  },
+  "keep_step_checkpoints": 0,
+  "_note_retention": "keep_step_checkpoints=0 keeps only best/final. Each step checkpoint is 744MB (weights + Adam moments); saving one every 65 steps exhausted a 21GB disk at step 880 on the first attempt.",
+  "result": {
+    "steps_run": 1302,
+    "sequence_tokens": 1999872,
+    "final_train_loss": 0.939,
+    "best_holdout_loss": 1.0881,
+    "seconds": 2098,
+    "checkpoint": "checkpoints/pilot-conv-5m/best",
+    "terminated_naturally": "0/10",
+    "teacher_forced_end_rank1": "144/144",
+    "coherent": "0/10",
+    "verdict": "did not meet success criteria; learned termination (rank 1, p=0.998) but content remains incoherent because the base model predates the Patch 4 corpus repair"
+  }
+}

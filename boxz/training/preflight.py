@@ -41,7 +41,7 @@ __all__ = ["PreflightError", "PreflightResult", "Check",
            "EXPECTED_PARAMETERS", "EXPECTED_SPECIALS",
            "check_tokenizer", "check_tokenizer_specials", "check_architecture",
            "check_mixture", "check_suites", "check_external_backup",
-           "preflight", "assert_preflight",
+           "check_pilot", "preflight", "assert_preflight",
            "hash_file", "hash_file_if_present"]
 
 #: Frozen by project rule. Changing these invalidates every historical result.
@@ -416,3 +416,164 @@ def assert_preflight(result: PreflightResult) -> None:
     """Raise :class:`PreflightError` carrying every failed check."""
     if not result.ok:
         raise PreflightError(result.problems)
+
+
+# ----------------------------------------------------------------------
+# Patch 7: conversational pilot preflight.
+#
+# Every check here exists because a pilot can waste an hour on a defect that
+# costs a second to detect.  They are additive: the frozen 26M/4096 pins above
+# still apply to the runs they were written for, and none of them is relaxed.
+# ----------------------------------------------------------------------
+
+def check_pilot(cfg: dict) -> PreflightResult:
+    """Verify everything a conversational pilot depends on before it starts.
+
+    Returns a :class:`PreflightResult`; callers should refuse to train when
+    ``result.ok`` is false.  Checks:
+
+    1. the base checkpoint exists and loads;
+    2. its parameter count, vocab and context match what the config claims;
+    3. the tokenizer round-trips text losslessly and has all specials;
+    4. the conversation dataset exists, parses, and is not mostly truncating;
+    5. the corpus is the Patch 4 rebuild, not the corrupted v1 cache;
+    6. the learning-rate schedule can actually complete within the run;
+    7. the token budget arithmetic is self-consistent.
+    """
+    checks: List[Check] = []
+
+    base = cfg.get("base_checkpoint")
+    base_ok = bool(base) and Path(base).exists()
+    checks.append(Check("base_checkpoint", base_ok,
+                        f"{base} {'present' if base_ok else 'MISSING'}"))
+
+    model_cfg = {}
+    tokenizer = None
+    n_params = 0
+    if base_ok:
+        try:
+            from .checkpoint import load_checkpoint
+
+            ck = load_checkpoint(str(base))
+            tokenizer = ck.tokenizer
+            model_cfg = ck.model_config.to_dict() if hasattr(ck.model_config, "to_dict") \
+                else dict(vars(ck.model_config))
+            n_params = int(ck.model.num_parameters())
+            checks.append(Check("checkpoint_loads", True, f"{n_params:,} parameters"))
+        except Exception as exc:  # noqa: BLE001 - any load failure is a failure
+            checks.append(Check("checkpoint_loads", False, str(exc)))
+    else:
+        checks.append(Check("checkpoint_loads", False, "no checkpoint to load"))
+
+    want = cfg.get("expected_parameters")
+    if want and n_params:
+        checks.append(Check("parameter_count", int(want) == n_params,
+                            f"config {int(want):,} vs checkpoint {n_params:,}"))
+
+    if tokenizer is not None:
+        probe = "Hello, world! 1 + 1 = 2.\n    indented\tline"
+        rt = tokenizer.decode(tokenizer.encode(probe))
+        checks.append(Check("tokenizer_roundtrip", rt.strip() == probe.strip(),
+                            "lossless" if rt.strip() == probe.strip() else "lossy"))
+        missing = [s for s, i in EXPECTED_SPECIALS.items()
+                   if tokenizer.special_id(s) != i]
+        checks.append(Check("tokenizer_specials", not missing,
+                            "all present" if not missing else f"mismatched: {missing}"))
+        checks.append(Check("tokenizer_vocab",
+                            tokenizer.vocab_size == int(cfg.get("vocab_size", tokenizer.vocab_size)),
+                            f"vocab {tokenizer.vocab_size}"))
+
+    # -- dataset -------------------------------------------------------
+    ds = cfg.get("dataset")
+    ds_path = Path(ds) if ds else None
+    if ds_path is not None and ds_path.exists():
+        import json as _json
+
+        n = 0
+        multi = 0
+        bad = 0
+        try:
+            with ds_path.open("r", encoding="utf-8") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    obj = _json.loads(line)
+                    msgs = obj.get("messages") or []
+                    if not msgs or msgs[0].get("role") != "user":
+                        bad += 1
+                    n += 1
+                    if len(msgs) > 2:
+                        multi += 1
+            checks.append(Check("dataset_parses", bad == 0,
+                                f"{n:,} conversations, {bad} malformed"))
+            checks.append(Check("dataset_multiturn", multi > 0,
+                                f"{multi:,} multi-turn ({100 * multi / max(1, n):.0f}%)"))
+        except Exception as exc:  # noqa: BLE001
+            checks.append(Check("dataset_parses", False, str(exc)))
+    else:
+        checks.append(Check("dataset_parses", False, f"{ds} MISSING"))
+
+    # -- truncation rate ----------------------------------------------
+    ctx = int(cfg.get("context_length") or model_cfg.get("context_length") or 0)
+    if tokenizer is not None and ds_path is not None and ds_path.exists() and ctx:
+        import json as _json
+
+        from ..data.instructions import InstructionExample, _render
+
+        over = 0
+        total = 0
+        try:
+            with ds_path.open("r", encoding="utf-8") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    obj = _json.loads(line)
+                    ids, _l = _render(InstructionExample(obj["messages"]), tokenizer)
+                    total += 1
+                    if len(ids) > ctx + 1:
+                        over += 1
+            frac = over / max(1, total)
+            checks.append(Check("dataset_fits_context", frac < 0.05,
+                                f"{over}/{total} exceed ctx {ctx} ({100 * frac:.1f}%)"))
+        except Exception as exc:  # noqa: BLE001
+            checks.append(Check("dataset_fits_context", False, str(exc)))
+
+    # -- corpus is the Patch 4 rebuild --------------------------------
+    stats_path = cfg.get("corpus_stats")
+    if stats_path and Path(stats_path).exists():
+        import json as _json
+
+        st = _json.loads(Path(stats_path).read_text(encoding="utf-8"))
+        method = st.get("split_method", "")
+        ok = method == "document" and st.get("split_version", 0) >= 2
+        checks.append(Check("corpus_is_rebuilt", ok,
+                            f"split_method={method!r} version={st.get('split_version')} "
+                            f"chat_turns={st.get('chat_turns')}"))
+    else:
+        checks.append(Check("corpus_is_rebuilt", False,
+                            f"{stats_path} MISSING (stale v1 cache?)"))
+
+    # -- schedule ------------------------------------------------------
+    steps = int(cfg.get("steps", 0))
+    warm = int(cfg.get("warmup_steps", 0))
+    if steps:
+        checks.append(Check("lr_schedule", warm <= steps,
+                            f"warmup {warm} / steps {steps}"))
+
+    # -- budget arithmetic ---------------------------------------------
+    bs = int(cfg.get("batch_size", 0))
+    budget = int(cfg.get("token_budget", 0))
+    # ``completed_steps`` matters when a run resumes: the budget is for the whole
+    # pilot, so the check must count what has already been spent rather than
+    # demanding the full budget from the remaining steps alone.
+    completed = int(cfg.get("completed_steps", 0) or 0)
+    if bs and ctx and steps and budget:
+        this_run = bs * ctx * steps
+        got = bs * ctx * (completed + steps)
+        checks.append(Check("token_budget", abs(got - budget) / budget < 0.05,
+                            f"{bs} x {ctx} x ({completed} done + {steps} to go) "
+                            f"= {got:,} of {budget:,} ({100 * got / budget:.1f}%)"))
+
+    return PreflightResult(checks)

@@ -62,6 +62,7 @@ class SFTConfig:
         replay_ratio: float = 0.15,
         replay_batches: int = 8,
         end_weight: float = 1.0,
+        keep_step_checkpoints: int = 0,
         seed: int = 3,
         out_dir: str = "checkpoints/sft",
     ) -> None:
@@ -80,6 +81,12 @@ class SFTConfig:
         self.replay_ratio = replay_ratio
         self.replay_batches = replay_batches
         self.end_weight = end_weight
+        #: How many ``step_*`` checkpoints to retain.  0 keeps none, which is
+        #: what a long run wants: each one is a full model plus optimiser state
+        #: (~744 MB at 8.1M parameters, because Adam keeps two moments).  A
+        #: pilot that saved one every 65 steps filled a 21 GB disk at step 880
+        #: and died mid-write; ``best`` and ``final`` are kept regardless.
+        self.keep_step_checkpoints = int(keep_step_checkpoints)
         self.seed = seed
         self.out_dir = out_dir
         if float(end_weight) < 1.0:
@@ -286,7 +293,9 @@ class InstructionTuner:
                 self.history.append({"step": self.step, "val_loss": round(val, 4),
                                      "lr": float(f"{self.opt.lr:.2e}")})
                 self._say(f"  sft eval step {self.step}: holdout_loss {val:.4f}")
-                self._save(tag=f"step_{self.step}")
+                if cfg.keep_step_checkpoints:
+                    self._save(tag=f"step_{self.step}")
+                    self._prune_step_checkpoints(cfg.keep_step_checkpoints)
                 if val == val and val < best_val:  # val == val filters NaN
                     best_val = val
                     stale = 0
@@ -323,6 +332,23 @@ class InstructionTuner:
         }
         (self.out / "sft_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
         return report
+
+    def _prune_step_checkpoints(self, keep: int) -> None:
+        """Delete all but the newest ``keep`` step checkpoints.
+
+        Disk exhaustion is not a hypothetical here: an earlier version of this
+        pilot wrote a 744 MB checkpoint every 65 steps and died with ENOSPC at
+        step 880, leaving a half-written directory behind.  ``best`` and
+        ``final`` are never pruned -- they are the artifacts worth keeping.
+        """
+        import shutil
+
+        dirs = sorted(
+            (d for d in self.out.glob("step_*") if d.is_dir()),
+            key=lambda d: int(d.name.split("_")[1]) if d.name.split("_")[1].isdigit() else -1,
+        )
+        for d in dirs[: max(0, len(dirs) - keep)]:
+            shutil.rmtree(d, ignore_errors=True)
 
     def _save(self, tag: str) -> Path:
         d = self.out / tag
