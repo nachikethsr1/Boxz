@@ -532,7 +532,27 @@ class AmbiguityDetector:
                       and not self._has_known_target(w)
                       and w.lower() not in introduced
                       and _looks_like_a_name(w)]
-        if unresolved:
+        # Two unknown words that are one name spelled twice is an identity
+        # question, not an unknown-word question: ask once, about the pair.
+        identity_pair = next(((a, b) for i, a in enumerate(unresolved)
+                              for b in unresolved[i + 1:]
+                              if _same_name(a.lower(), b.lower())), None)
+        if identity_pair is not None:
+            a, b = identity_pair
+            ambiguities.append(Ambiguity(
+                type="entity_identity",
+                items=[a, b],
+                possible_interpretations=[
+                    f"they are the same thing, spelled '{a}'",
+                    f"they are the same thing, spelled '{b}'",
+                    f"they are two different things",
+                ],
+                reason=(f"'{a}' and '{b}' may be one name spelled twice"),
+                component="entity", severity="blocking"))
+            notes.append("entity identity unverified")
+            spelling_scores = {w: v for w, v in spelling_scores.items()
+                               if w.lower() not in {a.lower(), b.lower()}}
+        if unresolved and identity_pair is None:
             names = ", ".join(sorted(set(unresolved))[:3])
             ambiguities.append(Ambiguity(
                 type="unknown_term",
