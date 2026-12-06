@@ -370,6 +370,69 @@ JavaScript. That is a property of the checkpoint, not of the layer, and it is
 the reason phase 2 exists. The honest summary: Boxz can now *follow* this
 conversation; it cannot yet *say* anything the layer did not template.
 
+### 11a.3 One turn decision, and a trace that states it
+
+`boxz/chat/tracing.py`, plus `ChatEngine._resolve_turn` and `StreamedReply`.
+
+Two entry points produce replies -- `/api/chat` through `ChatEngine.reply` and
+`/api/stream` through `ChatEngine.reply_stream` -- and they were *not* the same
+pipeline. Streaming consulted the router and the coding templates and then went
+straight to the weights. It never asked the conversation layer. The measured
+consequence, with the layer switched on:
+
+| message | `reply()` | `reply_stream()` |
+|---|---|---|
+| `Brooo yoooooo` | `Hey! What are you in the mood to make?` | `\ufffdI& \ufffd\ufffd\ufffd\ufffd` |
+| `Cool, let's build it.` (after a design conversation) | a verified 11-skill build | `\ufffdiB` |
+
+Both defects are the same defect. `_resolve_turn` is now the *only* thing that
+decides a turn: it asks the conversation layer, then the language gate, then the
+router, then the templates, then the planner, and returns `None` only when the
+weights must speak. `reply` and `reply_stream` both call it. A turn it answers
+generates zero tokens; a turn it declines streams from the model exactly as
+before, one growing chunk per visible token.
+
+Because streaming now shares that decision, a routed turn is emitted as
+**one chunk** -- there is nothing to stream -- and the weights are not invoked
+at all.
+
+**The trace.** The UI used to infer the route from the step that went wrong:
+`if (!tools.used_math) show("model")`. The conversation layer sends
+`tools.conversation` and no `used_math` key, so *every* layer turn rendered as
+"model", and so did every planner turn. That is a guess, and it was wrong in
+both directions.
+
+`ChatReply.trace` now *states* what happened, derived from `finish_reason` --
+the engine's own contract -- so there is no second source of truth:
+
+| `finish_reason` | source | `model_invoked` | `tokens_generated` |
+|---|---|---|---|
+| `conversation_*` | `conversation` | false | `None` |
+| `plan_*`, `coding_*`, `clarification`, `math_engine` | `tool` | false | `None` |
+| `stop`, `length`, `context` | `model` | true | the real count |
+
+`None` is deliberate. A routed turn generating 0 tokens is not a measurement,
+and rendering "0 tokens" invites the reader to think it was. A build handoff is
+reported as both halves -- `conversation layer · build → planner verified` --
+because it genuinely is both: the layer decided, and a tool composed.
+
+The SSE stream carries the same contract on a final frame, so the two endpoints
+describe themselves identically; that frame repeats `text` so a client written
+against the old "every frame has text" shape keeps working unchanged.
+
+Verified by `tests/test_stream_trace.py` (26 tests), including seven
+parametrised checks that the two endpoints produce the same text, the same
+`finish_reason` and the same source for the same turn.
+
+Two bugs this patch found while making the paths equivalent:
+
+* `_resolve_turn` recorded the user message before returning `None`, and the
+  model path recorded it again -- two user turns in the transcript for one
+  message. Side effects now commit only on the branch that answers.
+* `reply_stream` never recorded the user message for a model turn at all, so
+  the next prompt was missing what the user had just said. Both paths now leave
+  the same transcript, which is asserted.
+
 ## 12. Invariants
 remembering a game concept, updating a decision, changing one's mind twice,
 topic changes, casual turns never invoking the planner, open questions,

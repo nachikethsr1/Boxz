@@ -143,6 +143,32 @@ function el(tag, cls, text) {
   return e;
 }
 
+// Render the engine's own description of a turn.  Every value here comes from
+// the reply's `trace`, which the engine derives from its finish_reason -- the UI
+// never decides what "counts as" a model reply.  A missing token count is shown
+// as "--", not as 0, because a conversation turn generating 0 tokens is not a
+// measurement and printing 0 invites the reader to think it was.
+function traceLine(trace, wallSeconds) {
+  if (!trace || !trace.source) return 'route unavailable';
+  const label = { conversation: 'conversation layer', tool: 'tool route', model: 'neural model' }[trace.source]
+    || trace.source;
+  const bits = [label];
+  if (trace.finish_reason) bits.push(trace.finish_reason);
+  if (trace.conversation_action && trace.conversation_action !== trace.finish_reason) {
+    bits.push(trace.conversation_action);
+  }
+  if (trace.handoff_outcome) bits.push('planner ' + trace.handoff_outcome);
+  if (trace.model_invoked) {
+    const n = (trace.tokens_generated === null || trace.tokens_generated === undefined)
+      ? '--' : trace.tokens_generated;
+    bits.push(trace.model_invoked ? `${n} tokens` : '');
+    if (wallSeconds !== undefined && wallSeconds !== null) bits.push(`${wallSeconds}s wall`);
+  } else {
+    bits.push('model not invoked');
+  }
+  return bits.filter(Boolean).join(' · ');
+}
+
 function addMessage(role, text, meta) {
   const wrap = el('div', 'msg ' + (role === 'user' ? 'user' : 'boxz'));
   wrap.appendChild(el('div', 'who', role === 'user' ? 'you' : 'boxz'));
@@ -250,8 +276,8 @@ async function send(message) {
     // Stream server-sent events so the first words appear immediately.  Every
     // chunk is the cumulative reply, so we simply replace the text each time.
     const t0 = performance.now();
-    let tokens = 0;
     let text = '';
+    let final = null;
     await new Promise((resolve, reject) => {
       const src = new EventSource('/api/stream?' + q.toString());
       src.onmessage = (ev) => {
@@ -259,20 +285,30 @@ async function send(message) {
         let msg;
         try { msg = JSON.parse(ev.data); } catch { return; }
         if (msg.error) { src.close(); reject(new Error(msg.error)); return; }
-        tokens++;
-        text = msg.text;
-        body.textContent = text;
-        $('log').scrollTop = $('log').scrollHeight;
+        // Two frame kinds: "text" extends the reply, "final" carries the same
+        // contract /api/chat returns.  An older server sends only "text".
+        if (msg.final) { final = msg.final; return; }
+        if (typeof msg.text === 'string') {
+          text = msg.text;
+          body.textContent = text;
+          $('log').scrollTop = $('log').scrollHeight;
+        }
       };
       src.onerror = () => { src.close(); resolve(); };
     });
     const wall = ((performance.now() - t0) / 1000).toFixed(2);
     pending.remove();
     if (!text.trim()) {
-      $('err').textContent = 'the model produced an empty reply';
+      $('err').textContent = 'the reply was empty';
     } else {
-      const tps = (tokens / Math.max(0.001, Number(wall))).toFixed(1);
-      addMessage('boxz', text, `${tokens} chunks · ${tps} chunk/s · ${wall}s wall`);
+      const trace = final && final.trace ? final.trace : null;
+      const meta = traceLine(trace, wall);
+      // Flag the case the bug report described, so it cannot pass silently.
+      if (trace && trace.source === 'conversation' && trace.model_invoked) {
+        addMessage('boxz', text, meta + ' · INCONSISTENT: layer reply with model tokens');
+      } else {
+        addMessage('boxz', text, meta);
+      }
     }
   } catch (e) {
     pending.remove();

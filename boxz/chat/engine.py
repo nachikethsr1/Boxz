@@ -24,9 +24,11 @@ from ..coding.system import CodingSystem, build_default_system
 from ..router import Route, postprocess, route as route_question
 from ..tokenizer.bpe import BPETokenizer
 from .format import SYSTEM_PROMPT, Conversation, Message
+from .tracing import CONVERSATION, MODEL, TOOL, classify_turn
+from .tracing import trace as turn_trace
 from .template import decode_ids_stopping_at_role
 
-__all__ = ["ChatEngine", "ChatReply"]
+__all__ = ["ChatEngine", "ChatReply", "StreamedReply"]
 
 
 @dataclass
@@ -39,6 +41,17 @@ class ChatReply:
     prompt: str = ""
     tools: Optional[dict] = None
 
+    @property
+    def trace(self) -> dict:
+        """What this reply actually is: conversation, tool, or model.
+
+        Derived from ``finish_reason`` by the shared classifier, so the UI never
+        has to infer the route from which tool key is missing.  Built on read
+        rather than stored so a caller that edits ``finish_reason`` cannot leave
+        a stale trace behind.
+        """
+        return turn_trace(self).to_dict()
+
     def to_dict(self) -> dict:
         return {
             "text": self.text,
@@ -48,7 +61,64 @@ class ChatReply:
             "tokens_per_second": round(self.tokens_generated / max(self.seconds, 1e-9), 2),
             "finish_reason": self.finish_reason,
             "tools": self.tools or {},
+            #: Additive: existing clients ignore it, the UI renders from it.
+            "trace": self.trace,
         }
+
+
+class StreamedReply:
+    """A streamed turn: the chunks, and the same contract a buffered reply has.
+
+    Iterating yields the cumulative text.  :attr:`reply` is the ``ChatReply``
+    for the turn once streaming finishes, so a transport can emit the route,
+    token count and trace it needs without re-deriving them from the text.  A
+    conversation-layer turn produces exactly one chunk and never calls the
+    weights, and :attr:`model_invoked` says so.
+    """
+
+    def __init__(self, engine: "ChatEngine", user_message: str,
+                 cfg: GenerationConfig) -> None:
+        self.engine = engine
+        self.user_message = user_message
+        self.cfg = cfg
+        self.reply: Optional[ChatReply] = None
+        self.chunks_emitted = 0
+
+    def chunks(self):
+        """Yield cumulative text, recording the final reply as a side effect."""
+        self.reply = None
+        self.chunks_emitted = 0
+        for text, reply in self.engine._stream_chunks(self.user_message, self.cfg):
+            self.chunks_emitted += 1
+            if reply is not None:
+                self.reply = reply
+            if text:
+                yield text
+            elif reply is not None:
+                # An empty final reply still has to reach the client so it can
+                # clear the typing indicator; yield it as empty text.
+                yield ""
+
+    def __iter__(self):
+        return self.chunks()
+
+    @property
+    def trace(self) -> dict:
+        if self.reply is None:
+            return {}
+        return self.reply.trace
+
+    @property
+    def model_invoked(self) -> bool:
+        return bool(self.reply is not None and self.reply.trace["model_invoked"])
+
+    def to_dict(self) -> dict:
+        """The buffered endpoint's dict, once streaming has completed."""
+        if self.reply is None:
+            return {}
+        out = self.reply.to_dict()
+        out["streamed_chunks"] = self.chunks_emitted
+        return out
 
 
 class ChatEngine:
@@ -393,26 +463,32 @@ class ChatEngine:
 
     def reply(self, user_message: str, cfg: Optional[GenerationConfig] = None) -> ChatReply:
         cfg = cfg or GenerationConfig()
+        routed = self._resolve_turn(user_message, cfg)
+        if routed is not None:
+            return routed
+        return self._model_reply(user_message, cfg)
 
-        # The conversation layer, when enabled, decides what *kind* of turn this
-        # is before anything else runs.  It is the only thing in the pipeline
-        # that knows the previous turns, so it is the only thing that can tell a
-        # discussion from a build request -- and it is the only thing that can
-        # read a greeting, which the LUE would otherwise answer with "is Brooo a
-        # name you want me to keep?".
-        #
-        # When it returns nothing the turn falls through to the unchanged
-        # pipeline below: the model still answers, and nothing about the old
-        # path changes.
+    def _resolve_turn(self, user_message: str,
+                      cfg: GenerationConfig) -> Optional[ChatReply]:
+        """Answer the turn without the weights, or return ``None``.
+
+        This is the single decision both entry points share.  It asks, in order:
+        does the conversation layer take this turn?  does the language layer want
+        a clarification?  is it arithmetic?  is it a template, or a build?
+
+        ``None`` means "the weights must speak", and it is the only thing that
+        means that.  Streaming used to have its own narrower pipeline -- it
+        consulted the router and the coding templates but never the conversation
+        layer -- so the same message produced a thoughtful reply on ``/api/chat``
+        and raw model output on ``/api/stream``.  There is now one pipeline.
+        """
         if self.dialogue is not None:
             conversational = self._conversation_turn(user_message)
             if conversational is not None:
                 return conversational
-            return self._reply_through_model(user_message, cfg)
+            # The layer declined.  Its own rule is that an empty ``chat`` turn
+            # belongs to the model, so fall through without a second opinion.
 
-        # Language understanding runs first, before any engine or the weights.
-        # Two outcomes change the turn: a question to ask instead of answering,
-        # and a corrected request that the rest of the pipeline reads better.
         original_message = user_message
         understood = self._understand(user_message)
         if understood is not None and self._asked_a_question():
@@ -425,22 +501,38 @@ class ChatEngine:
         if understood:
             user_message = understood
 
-        return self._continue_reply(user_message, original_message, understood,
-                                    cfg)
+        planned = self.plan(user_message)
+        self.last_route = planned
+        if planned.used_math:
+            # Recorded by _math_reply, which owns the assistant half too.
+            self.conversation.add_user(original_message)
+            return self._math_reply(planned, user_message)
 
-    def _reply_through_model(self, user_message: str,
-                             cfg: GenerationConfig) -> ChatReply:
-        """The model path, used when the conversation layer did not act.
+        coding = self._try_coding(user_message)
+        if coding is not None and not self._coding_was_a_guess():
+            self.conversation.add_user(original_message)
+            return coding
 
-        Unchanged from the original pipeline in everything it does: the router
-        still routes, the math engine still answers arithmetic, and the weights
-        still speak for everything else.  It is a method rather than a branch
-        only so both callers can use it.
-        """
+        planned_reply = self._try_planner(user_message)
+        if planned_reply is not None:
+            self.conversation.add_user(original_message)
+            return planned_reply
+        if coding is not None:
+            self.conversation.add_user(original_message)
+            return coding
+        # Nothing took the turn.  Do NOT record the user message here: the
+        # model path records it, and recording it twice put two user turns in
+        # the transcript for one message.
+        return None
+
+    def _model_reply(self, user_message: str,
+                     cfg: GenerationConfig) -> ChatReply:
+        """Generate with the weights.  Only reached when ``_resolve_turn`` said so."""
+        original_message = user_message
         understood = self._understand(user_message)
         if understood is not None and self._asked_a_question() \
                 and not self._layer_says_banter():
-            self.conversation.add_user(user_message)
+            self.conversation.add_user(original_message)
             self.conversation.add_assistant(understood)
             return ChatReply(
                 text=understood, tokens_generated=0, seconds=0.0,
@@ -448,27 +540,10 @@ class ChatEngine:
                 tools={"clarification": self.last_understanding})
         if understood:
             user_message = understood
-        return self._continue_reply(user_message, user_message, understood, cfg)
-
-    def _continue_reply(self, user_message: str, original_message: str,
-                        understood: Optional[str],
-                        cfg: GenerationConfig) -> ChatReply:
-        planned = self.plan(user_message)
-        self.last_route = planned
         self.conversation.add_user(original_message)
-        if planned.used_math:
-            return self._math_reply(planned, user_message)
-        coding = self._try_coding(user_message)
-        if coding is not None and not self._coding_was_a_guess():
-            return coding
-        planned = self._try_planner(user_message)
-        if planned is not None:
-            return planned
-        if coding is not None:
-            return coding
+
         prompt = self.build_prompt()
         prompt_ids = self.tokenizer.encode(prompt)
-
         stop_ids = [
             self.tokenizer.special_id("<|end|>"),
             self.tokenizer.special_id("<|user|>"),
@@ -499,31 +574,44 @@ class ChatEngine:
             tools=tools,
         )
 
+    def stream_reply(self, user_message: str,
+                     cfg: Optional[GenerationConfig] = None) -> "StreamedReply":
+        """The whole streamed turn, as an object rather than a bare generator.
+
+        A bare generator cannot tell a caller *why* it produced what it did --
+        the caller sees text and nothing else, which is how the UI ended up
+        guessing the route.  This wraps the chunks with the same
+        :class:`ChatReply` contract the buffered path returns, so both endpoints
+        describe themselves identically.
+        """
+        cfg = cfg or GenerationConfig()
+        return StreamedReply(self, user_message, cfg)
+
     def reply_stream(self, user_message: str, cfg: Optional[GenerationConfig] = None):
         """Yield the cumulative reply text as tokens are generated.
 
-        Streaming matters on CPU: the first words appear in milliseconds even
-        when a full 200-token reply takes several seconds.  Each yielded value
-        is the *whole* reply so far, so a client just replaces its text node.
-        The generator's return value is the final cleaned reply string.
+        Kept as a generator for existing callers.  It now decides the turn
+        through :meth:`_resolve_turn`, so a conversation-layer turn is answered
+        by the conversation layer here exactly as it is on the buffered path --
+        emitted as a single chunk because there is nothing to stream.  Use
+        :meth:`stream_reply` instead when the caller needs the route and token
+        accounting as well as the text.
         """
-        cfg = cfg or GenerationConfig()
-        planned = self.plan(user_message)
-        self.last_route = planned
+        yield from self.stream_reply(user_message, cfg).chunks()
+
+    def _stream_chunks(self, user_message: str, cfg: GenerationConfig):
+        """Yield ``(cumulative_text, reply_or_None)``; reply is set on the last item."""
+        # One decision, shared with the buffered path.  When it answers, the
+        # weights are not invoked at all.
+        routed = self._resolve_turn(user_message, cfg)
+        if routed is not None:
+            yield routed.text, routed
+            return
+
+        # The buffered model path records the user message; streaming must too,
+        # or the next turn's prompt is missing what the user just said.
         self.conversation.add_user(user_message)
-        if planned.used_math:
-            # Streaming cannot stream a number it did not generate; emit the
-            # verified sentence in one chunk so the UI still updates.
-            body = self._phrase_calculation(planned.math, user_message)
-            self.verified_values += 1
-            self.conversation.add_assistant(body)
-            yield body
-            return
-        coding = self._try_coding(user_message)
-        if coding is not None:
-            yield coding.text
-            return
-        prompt_ids = self.tokenizer.encode(self.build_prompt())
+        prompt_ids = self.tokenizer.encode(self.conversation.render_prompt())
         stop_ids = {
             self.tokenizer.special_id("<|end|>"),
             self.tokenizer.special_id("<|user|>"),
@@ -535,6 +623,8 @@ class ChatEngine:
         ctx = int(self.model.cfg.context_length)
         generated: List[int] = []
         shown = ""
+        finish_reason = "length"
+        started = time.time()
 
         self.model.eval()
         with no_grad():
@@ -548,9 +638,11 @@ class ChatEngine:
                 text = self._visible(generated)
                 if text != shown:
                     shown = text
-                    yield text
+                    yield text, None
                 if nxt in stop_ids:
+                    finish_reason = "stop"
                     break
+        elapsed = time.time() - started
 
         final = self._clean(self._visible(generated))
         check = Route() if self.model_only else postprocess(final)
@@ -559,7 +651,15 @@ class ChatEngine:
         if check.used_coding and check.coding_verdict:
             final = final + "\n\n(" + check.coding_verdict + ")"
         self.conversation.add_assistant(final)
-        yield final
+        yield final, ChatReply(
+            text=final,
+            tokens_generated=len(generated),
+            seconds=elapsed,
+            finish_reason=finish_reason,
+            prompt_tokens=len(prompt_ids),
+            prompt="",
+            tools=check.to_dict() if check.used_coding else {},
+        )
 
     def _visible(self, ids: List[int]) -> str:
         """Decode generated ids, cut at the first structural marker, tidy edges."""

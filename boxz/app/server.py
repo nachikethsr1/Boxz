@@ -112,7 +112,14 @@ class BoxzApp:
         return reply.to_dict()
 
     def chat_stream(self, payload: Dict[str, Any]):
-        """Yield cumulative reply text as the model produces it."""
+        """Yield the streamed turn: ``{"text": ...}`` frames, then a final frame.
+
+        The last frame carries the same contract ``chat()`` returns, so the UI
+        can report the route and token count instead of inferring them from the
+        text it happened to receive.  It is emitted as ``final`` rather than as
+        another ``text`` so an older client sees the same growing reply it
+        always did and simply ignores it.
+        """
         message = str(payload.get("message", "")).strip()
         if not message:
             raise ValueError("message must not be empty")
@@ -126,8 +133,15 @@ class BoxzApp:
         )
         # The lock serialises generation: one CPU-bound model, no interleaving.
         with self.lock:
-            for chunk in self.engine.reply_stream(message, cfg):
-                yield chunk
+            stream = self.engine.stream_reply(message, cfg)
+            for chunk in stream.chunks():
+                yield {"text": chunk}
+            final = stream.to_dict()
+            if final:
+                # The full text is repeated on the last frame so a client that
+                # only knows the old "every frame has text" contract keeps
+                # working unchanged; the extra "final" object is additive.
+                yield {"text": final.get("text", ""), "final": final}
 
     def history(self) -> List[dict]:
         return self.engine.history()
@@ -192,8 +206,8 @@ def _make_handler(app: BoxzApp):
             self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
             try:
-                for chunk in app.chat_stream(payload):
-                    body = json.dumps({"text": chunk})
+                for frame in app.chat_stream(payload):
+                    body = json.dumps(frame)
                     self.wfile.write(f"data: {body}\n\n".encode("utf-8"))
                     self.wfile.flush()
                 self.wfile.write(b"data: [DONE]\n\n")

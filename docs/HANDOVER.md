@@ -13,6 +13,7 @@ was just done, and what is still wrong. Read this first, then
 |---|---|
 | Branch | `arena/982f5844-boxz` |
 | Base | `01f4e1d` on `main` |
+| Commits | `eb3cd0e` patch 1 · `d55ac56` patch 2 · patch 3 on top |
 | Pull request | **#1, OPEN, unmerged** — deliberately not merged |
 | Python | 3.11.2 |
 
@@ -125,10 +126,48 @@ it only surfaced once the villain killed the player earlier in the step.
 
 ---
 
+## 4b. Patch 3 — streaming and trace consistency
+
+**Problem.** `reply_stream` had its own pipeline. It consulted the router and the
+coding templates, then went to the weights; it never asked the conversation
+layer. With the layer on, the same greeting produced a friendly sentence on
+`/api/chat` and raw model bytes on `/api/stream`.
+
+**Fix.** `ChatEngine._resolve_turn` is the single decision both entry points
+use. It returns `None` only when the weights must speak; `reply` and
+`reply_stream` both call it, so they cannot drift again. A routed turn streams
+as one chunk and generates zero tokens.
+
+**The UI half.** The demo inferred the route from `!tools.used_math`, which is
+wrong for every conversation-layer turn and every planner turn. `ChatReply.trace`
+now states the route, whether the model ran, and the real token count — `None`
+rather than `0` when nothing was generated, because a zero invites the reader to
+think it was measured.
+
+| `finish_reason` | source | model invoked | tokens |
+|---|---|---|---|
+| `conversation_*` | conversation | no | `None` |
+| `plan_*` / `coding_*` / `clarification` / `math_engine` | tool | no | `None` |
+| `stop` / `length` / `context` | model | yes | real count |
+
+A build handoff reports both halves: `conversation layer · build → planner verified`.
+
+**Files.** `boxz/chat/tracing.py` (new), `boxz/chat/engine.py`
+(`_resolve_turn`, `_model_reply`, `StreamedReply`), `boxz/app/server.py` (the
+final SSE frame), `boxz/app/static/index.html` (`traceLine`).
+
+**Verified by** `tests/test_stream_trace.py` (26 tests), and by driving the live
+`/api/stream` endpoint against `checkpoints/boxz-30m-step400` — see §5.
+
+**Two bugs found on the way.** `_resolve_turn` recorded the user message before
+returning `None` (the model path recorded it again → two user turns per
+message), and `reply_stream` never recorded the user message for a model turn
+(the next prompt was missing it). Both fixed; both asserted.
+
 ## 5. Current measured state
 
 ```
-suite   1382 passed, 56 skipped   (1364 + 18 new; baseline preserved)
+suite   1409 passed, 57 skipped   (1382 + 26 new for patch 3; baselines preserved)
 audit   262/262 dimensions, 0 exposed
 build   2-villain cast -> verified, 11 skills, 33 behaviour checks, 0 failures
 ```
@@ -174,6 +213,16 @@ and in the artifact, `villain_robot {robot, laser, 34x40}` and
   conversational engine and it has not been started.
 - **The conversation layer is opt-in** (`use_conversation=True`). The served app
   gets it; the default path does not.
+- **On the deployed path almost every turn is the conversation layer.** Measured
+  live: `"hello"`, `"the cat sat on the mat"` and `"write something interesting"`
+  were all `conversation_casual`. The layer's casual replies are templated, so
+  whether the weights are ever asked in practice depends on the layer declining
+  — which on the ordinary greeting-shaped input the demo receives it rarely
+  does.
+- **`reply_stream` yields text only.** The route and token accounting live on
+  `engine.stream_reply(...).reply` / `.trace`. A caller that uses the bare
+  generator gets the same words and no metadata, which is the API that existed
+  before this patch.
 
 ---
 
@@ -202,10 +251,13 @@ and in the artifact, `villain_robot {robot, laser, 34x40}` and
 
 **Conversational engine phase 2: let the existing neural model speak.** The
 layer's replies are templated today, and the model is only consulted when the
-layer has nothing to say — which is the case where coherence is worst. The next
-patch should route the layer's *unhandled* turns through the existing checkpoint
-(never a new model, never a new training run) and measure whether the output is
-usable, with a test that says so honestly if it is not.
+layer has nothing to say — which is the case where coherence is worst. The
+measured problem is now sharper than it was: on the live endpoint the layer
+answered every greeting-shaped message itself, so the weights were never asked
+at all. The next patch should route the layer's *unhandled* turns through the
+existing checkpoint (never a new model, never a new training run), decide which
+turns genuinely need generated language, and measure whether the output is
+usable — with a test that says so honestly if it is not.
 
 Do not start it before the current patch is reviewed. Do not merge PR #1 to
 start it.
