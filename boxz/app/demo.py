@@ -280,7 +280,8 @@ def make_server(checkpoint: Optional[str], port: int, host: str = "0.0.0.0"):
         ck = load_checkpoint(checkpoint)
         _State.model = ck.model
         _State.tokenizer = ck.tokenizer
-        _State.engine = ChatEngine(ck.model, ck.tokenizer, use_tools=True)
+        _State.engine = ChatEngine(ck.model, ck.tokenizer, use_tools=True,
+                                   use_conversation=True)
         info.update(params=sum(p.data.size for p in ck.model.parameters()),
                     context_length=int(ck.model_config.context_length),
                     vocab_size=int(ck.tokenizer.vocab_size))

@@ -343,9 +343,13 @@ pipeline had four defects the unit tests could not see:
 | "Wait, before building, explain…" | model emitted binary noise | interrupt unreadable |
 
 `ChatEngine(..., use_conversation=True)` now runs the layer first and lets it
-own the turn. It is **opt-in, not the default**: switching it on changes what a
-turn does for every existing caller (a discussion stops building), so the old
-behaviour stays reachable and `tests/test_chat.py` is unchanged and still green.
+own the turn. The flag defaults to **off** in `ChatEngine`, because switching it
+on changes what a turn does for every existing caller (a discussion stops
+building); the old behaviour stays reachable and `tests/test_chat.py` is
+unchanged and still green. The *served* app turns it on explicitly
+(`app/server.py`, `app/demo.py`), so the behaviour a user meets is the layer's.
+`model_only=True` still bypasses the layer entirely -- it remains the pure
+weights path, and a test holds it there.
 When the layer classifies a turn as `casual` *and* has a reply, that reply is
 used; when it has nothing to say, the turn falls through to the untouched
 pipeline -- router, math engine, weights -- exactly as before.

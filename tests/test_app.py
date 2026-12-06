@@ -66,11 +66,24 @@ def test_app_status_and_chat(checkpoint):
     status = app.status()
     assert status["model"]["parameters"] > 0
     assert status["backend"]["name"] in ("numpy", "rust")
+    # The served app runs the conversation layer, so "hello" is answered by it
+    # rather than by the weights: a chat server that replies to a greeting with
+    # a clarification question is the behaviour the layer exists to prevent.
     reply = app.chat({"message": "hello", "max_new_tokens": 6, "temperature": 0.7})
-    assert "text" in reply and reply["tokens_generated"] == 6
+    assert reply["text"].strip()
+    assert reply["tokens_generated"] == 0, "a greeting needs no generation"
     assert app.history()[-1]["role"] == "assistant"
     app.reset()
     assert app.history() == []
+
+
+def test_app_model_only_still_generates(checkpoint):
+    """``model_only`` must remain the pure-weights path, layer bypassed."""
+    from boxz.app.server import BoxzApp
+
+    app = BoxzApp(str(checkpoint), model_only=True)
+    reply = app.chat({"message": "hello", "max_new_tokens": 6, "temperature": 0.7})
+    assert reply["tokens_generated"] == 6
 
 
 def test_app_rejects_empty_message(checkpoint):
@@ -99,11 +112,15 @@ def test_http_server_end_to_end(checkpoint):
         status = json.loads(urllib.request.urlopen(base + "/api/status", timeout=10).read())
         assert status["model"]["vocab_size"] > 0
 
-        body = json.dumps({"message": "hi", "max_new_tokens": 4, "temperature": 0.5}).encode()
+        body = json.dumps({"message": "make me a snake game", "max_new_tokens": 4,
+                           "temperature": 0.5}).encode()
         req = urllib.request.Request(base + "/api/chat", data=body,
                                      headers={"Content-Type": "application/json"})
         out = json.loads(urllib.request.urlopen(req, timeout=30).read())
-        assert out["tokens_generated"] == 4
+        # The conversation layer owns this turn (it is a build request), so the
+        # assertion is that a reply came back, not that the weights spoke.
+        assert out["text"].strip()
+        assert "finish_reason" in out
     finally:
         server.shutdown()
         server.server_close()
