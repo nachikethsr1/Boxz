@@ -881,3 +881,14 @@ def test_the_actor_is_the_one_that_can_act(text, subject, target):
     from boxz.nlp.sentences import analyze_sentence
     clause = analyze_sentence(text)
     assert (clause.subject, clause.target) == (subject, target)
+
+
+@pytest.mark.parametrize("typo,expected", [
+    ("whit", "with"),
+    ("taht", "that"),
+])
+def test_a_rare_word_that_is_clearly_a_typo_is_corrected(registry, typo, expected):
+    """"whit" for "with" moves one letter; the corpus rank shows it is not used."""
+    v = Vocabulary(registry=registry, load_corpus=True)
+    resolver = ContextualSpellingResolver(SpellingCandidateGenerator(v), v)
+    assert resolver.resolve_token(typo, [typo]).corrected == expected

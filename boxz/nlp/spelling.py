@@ -529,25 +529,26 @@ class ContextualSpellingResolver:
             if fallback is not None and self.vocab.is_domain(fallback.corrected):
                 return fallback
 
-        # A *rare* spelling of a very common function word is almost always a
-        # typo for the common one: "were" for "where", "whit" for "with".  Only
-        # applies when the typed word is rare in the corpus and the candidate
-        # is one of the most frequent words in English, so real words are left
-        # alone.
+        # A word the corpus almost never uses, one edit from a word that is far
+        # more common, is a typo: "whit" for "with".  The rank is corpus
+        # evidence, and the gap has to be large -- a frequently used word is
+        # not corrected however close another spelling stands, which is what
+        # keeps "four" from becoming "for" and "were" from becoming "where".
         if (self.vocab.known(lower) and self.vocab.rank(lower) < 100
                 and lower not in _COMMON_FUNCTION_WORDS
-                # "four" is a rare rank in prose, but it is a perfectly good
-                # word and "for" is not what the user meant.
                 and lower not in _COMMON_CONTENT_WORDS):
             for suggestion in self.generator.suggestions(lower):
-                if (self.vocab.rank(suggestion.word) >= 2000
-                        and suggestion.distance <= 1
-                        and self.vocab.is_domain(suggestion.word) is False):
+                # One edit, or the same letters in a different order: "whit"
+                # for "with" only moves a letter, and it is still two edits.
+                transposed = (sorted(suggestion.word) == sorted(lower)
+                              and suggestion.word[:1] == lower[:1])
+                if (suggestion.distance <= 1 or transposed) \
+                        and suggestion.word not in _COMMON_CONTENT_WORDS \
+                        and self.vocab.rank(suggestion.word) >= 1000:
                     return Resolution(
                         token, suggestion.word, 0.7, True,
-                        f"corrected to {suggestion.word} (rare word "
-                        f"'{lower}' is one edit from the much more common "
-                        f"{suggestion.word})")
+                        f"corrected to {suggestion.word} ('{lower}' is rare in "
+                        f"the corpus and one edit away)")
 
         # A word we know is left exactly as the user typed it.  Correcting known
         # words is how a corrector "fixes" a legitimate informal spelling -- and
