@@ -390,7 +390,14 @@ def analyze_sentence(sentence: str) -> Clause:
     # no relation between them, so there is no relation to be unsure about.
     if request_verbs >= 2:
         distinct_entities = set()
-    if action_index is not None and len(distinct_entities) >= 3:
+    # A pronoun is not an entity to be assigned a role: "where the character
+    # can double jump" names one character, and "that hurt you" names the
+    # player without a role to fill.  Counting them made a three-noun terse
+    # request ("platformer three lives enemies that hurt you") look like a
+    # relation with a noun left over.
+    if action_index is not None and len(distinct_entities) >= 3 \
+            and not _PRONOUN_SURFACES.intersection(
+                {surface.lower() for _, _, surface in entity_positions}):
         # A clause that also contains a second verb is a sequence of separate
         # statements ("jump over the enemy then collect the coin", "chases the
         # player and runs away"); each verb has its own pair.
@@ -508,6 +515,14 @@ def _is_transitive(action: str) -> bool:
     return (action or "") in _TRANSITIVE_ACTIONS
 
 
+#: Lemmas that stand for a pronoun rather than a named entity.
+#: Words that are pronouns, not named things.  Checked on the surface form,
+#: because the entity table maps "you" to the "player" lemma just like the noun
+#: does.
+_PRONOUN_SURFACES = frozenset({"you", "it", "they", "them", "this", "that",
+                               "these", "those", "he", "she", "him", "her"})
+
+
 def _role_confidence(clause: Clause,
                      entities: Sequence[Tuple[int, str, str]],
                      action_index: Optional[int],
@@ -550,7 +565,24 @@ def _role_confidence(clause: Clause,
     # AND the verb needs an object.  "the box and the coin collide" is
     # undetermined; "a player and some enemies to avoid" is not, because the
     # trailing verb's subject is the player and nothing acts on the enemies.
-    if len(before) >= 2 and prep_index is None and _is_transitive(clause.action):
+    # A verb right after a relativizer belongs to the relative clause that
+    # modifies the noun before it: "enemies that hurt you" says exactly who
+    # hurts whom, and no other noun is competing to be the subject.
+    relative_clause_verb = action_index > 0 and lower[action_index - 1] in (
+        "that", "who", "which", "where")
+    # ...and a relative clause cuts the clause in two: in "could you put
+    # together a game where the character can jump", "you" is the person being
+    # asked, not a second candidate subject for "jump".
+    relative_cut = relative_clause_verb
+    if not relative_cut and action_index is not None:
+        for marker in ("where", "that", "which", "who"):
+            if marker in lower[:action_index]:
+                cut = lower.index(marker)
+                if any(e[0] < cut for e in before):
+                    relative_cut = True
+                break
+    if len(before) >= 2 and prep_index is None \
+            and _is_transitive(clause.action) and not relative_cut:
         # ...unless the nouns form a relative clause: "the coin the player
         # collects" has the object first and the actor second, which English
         # only allows when a relative clause is doing the work.  Both nouns

@@ -855,3 +855,14 @@ def test_an_ordinal_reference_asks_which_one(engine):
     context = {"skills": ["create_player", "enemy_patrol"]}
     assert engine.understand("make the second one bigger",
                              context=context).status == "needs_clarification"
+
+
+@pytest.mark.parametrize("text", [
+    "ok so platformer three lives enemies that hurt you dark theme",
+    "could you put together a game where the character can double jump",
+    "make a game where the player collects coins",
+])
+def test_a_relative_clause_fixes_who_does_what(engine, text):
+    """"enemies that hurt you" and "a game where the character can jump" state
+    the roles; the noun before the relative clause is not competing for them."""
+    assert engine.understand(text).status == "ready"
