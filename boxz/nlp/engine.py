@@ -37,9 +37,11 @@ from .normalize import NormalizedText, normalize
 from .schema import (STATUS_CLARIFY, STATUS_INVALID, STATUS_READY, Action,
                      Ambiguity, Clarification, Correction, Entity,
                      StructuredUnderstanding)
+from .sentences import _ACTION_LOOKUP  # noqa: E402  (used by _miswritten_where)
 from .sentences import (Clause, ENTITY_NOUNS, analyze_sentence, named_entities,
                         split_sentences)
-from .spelling import (ContextualSpellingResolver, SpellingCandidateGenerator)
+from .spelling import (ContextualSpellingResolver, SpellingCandidateGenerator,
+                        Resolution)
 
 __all__ = ["LanguageUnderstandingEngine", "DEFAULT_POLICY", "ConfidencePolicy"]
 
@@ -247,6 +249,28 @@ def _names_nothing_but_a_placeholder(text: str) -> bool:
     return not rest.strip(" .,!?")
 
 
+def _miswritten_where(context_words) -> bool:
+    """True when "were" stands where "where" belongs.
+
+    Two signals, both from the sentence: it follows a noun introduced by "a" or
+    "the" (a relative clause head), and it is followed by a subject -- not by a
+    past participle, which is what "were" normally precedes.
+    """
+    lowered = [w.lower() for w in context_words]
+    if "were" not in lowered:
+        return False
+    index = lowered.index("were")
+    if index < 2 or index + 1 >= len(lowered):
+        return False
+    # A past participle follows the real "were" ("were collected", "were
+    # made").  Any action word ending in -ed is one, plus the irregulars.
+    following = lowered[index + 1]
+    if following in _PAST_PARTICIPLES or (
+            following.endswith("ed") and following in _ACTION_LOOKUP):
+        return False
+    return lowered[index - 2] in ("a", "an", "the", "my", "your", "game")
+
+
 def _share_letters(a: str, b: str) -> bool:
     """True when two names have enough letters in common to be one name.
 
@@ -270,6 +294,14 @@ _JOINED_TYPOS = (
     ("double jump", "jump"),
     ("game over", "health"),
 )
+
+
+#: Words that follow the real "were": a past participle, or a plural subject
+#: in a past-tense clause.  "were you jump" has neither, so "were" there is not
+#: the verb.
+_PAST_PARTICIPLES = frozenset(
+    "made built created added killed hit hurt able going done set placed "
+    "supposed meant told given taken seen born".split())
 
 
 #: Concepts a negation can name that the entity nouns do not cover.
@@ -583,6 +615,16 @@ class LanguageUnderstandingEngine:
                 scores[lower] = 1.0
                 continue
             resolution = self.resolver.resolve_token(token, context_words)
+            # "a game were you jump" is not a question about the past: "were"
+            # sits where a relative pronoun belongs, right after the noun it
+            # describes.  Corrected here rather than in the spelling stage
+            # because it needs the sentence, not the word.
+            if lower == "were" and _miswritten_where(context_words):
+                resolution = Resolution(token, "where", 0.7, True,
+                                        "corrected to where ('a game were' "
+                                        "needs a relative pronoun)")
+                context_words = ["where" if w.lower() == "were" else w
+                                 for w in context_words]
             scores[lower] = resolution.confidence
             if resolution.applied and resolution.changed:
                 corrections.append(Correction(

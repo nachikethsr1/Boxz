@@ -914,3 +914,13 @@ def test_a_two_word_name_is_one_name(engine):
     assert named_entities(
         "add a knight called Sir Lancel and another called Sir Lancelot"
     ) == ["Sir Lancel", "Sir Lancelot"]
+
+
+def test_were_where_depends_on_the_sentence_not_the_word(engine):
+    """"a game were you jump" needs a relative pronoun; "were collected" does
+    not.  The word alone cannot tell the two apart, so the sentence decides."""
+    assert "where" in engine.understand("make a game were you jump").corrected_text
+    preserved = engine.understand("there were three enemies").corrected_text
+    assert "were" in preserved
+    passive = engine.understand("the coins were collected by the player")
+    assert "were" in passive.corrected_text

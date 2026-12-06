@@ -426,8 +426,10 @@ HELD_OUT: List[HeldOutCase] = [
        "should_clarify", "no content at all; what should improve?"),
     _c("game",
        "should_clarify", "one word, no request in it"),
+    # "referents with no antecedent" is a question, not a ready request.
     _c("make the thing do the thing",
-       "should_clarify", "referents with no antecedent"),
+       "should_clarify", "referents with no antecedent",
+       expect_status="needs_clarification"),
 
     # ===== 24. can safely proceed =========================================
     _c("make a simple game with a player that moves",
@@ -695,11 +697,16 @@ HELD_OUT += [
     _c("use the same colour",
        "context_reference", "reuse the existing player colour",
        context={"skills": ["create_player"], "target": "player"}),
+    # The expected_meaning here is "must ask"; the status said "ready".  Two
+    # parts and no way to tell which "it" means is exactly a question.
     _c("remove it",
        "context_reference", "no single referent: must ask",
+       expect_status="needs_clarification",
        context={"skills": ["collectible", "enemy_patrol"]}),
+    # Same defect: an ordinal reference with no order given cannot be resolved.
     _c("make the second one bigger",
        "context_reference", "an ordinal reference",
+       expect_status="needs_clarification",
        context={"skills": ["create_player", "enemy_patrol"]}),
 
     # ---- follow-up (more) -----------------------------------------------
@@ -987,7 +994,8 @@ HELD_OUT += [
     _c("ok cool thanks", "not_a_game_request", "acknowledgement"),
     _c("what time is it", "not_a_game_request", "a question"),
     _c("I am not sure what to make", "not_a_game_request",
-       "the user has not decided; must not invent a game"),
+       "the user has not decided; must not invent a game",
+       expect_status="needs_clarification"),
     _c("maybe later", "not_a_game_request", "deferral"),
 
     # arithmetic and explanation
