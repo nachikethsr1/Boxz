@@ -182,6 +182,8 @@ CORE_WORDS: Dict[str, int] = {
 DOMAIN_WORDS: Dict[str, int] = {
     # genre and structure
     "platformer": 900, "platform": 900, "platforms": 800, "shooter": 800,
+    # a misspelling split across two words ("plat former") must survive spelling
+    "plat": 700,
     "snake": 800, "runner": 800, "puzzle": 700, "arcade": 800, "roguelike": 600,
     "level": 900, "levels": 800, "stage": 700, "world": 800, "map": 700,
     "checkpoint": 600, "spawn": 600, "spawnpoint": 500, "respawn": 600,

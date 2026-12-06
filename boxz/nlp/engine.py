@@ -74,8 +74,16 @@ CONCEPT_WORDS: Dict[str, Tuple[str, ...]] = {
     "goal": ("goal", "finish", "finished", "door", "exit", "queen", "king",
              "boss", "checkpoint", "win", "wins", "winning", "won", "victory",
              "flag", "end", "goalpost", "complete", "completing"),
-    "style": ("style", "theme", "dark", "neon", "retro", "candy", "pastel",
-              "bright", "colours", "colors"),
+    "style": ("style", "theme", "dark", "darker", "neon", "retro", "candy",
+              "pastel", "bright", "colours", "colors", "colour", "color",
+              "look", "aesthetic", "palette", "arcade", "classic", "pixel"),
+    # Things a request can ask to change or add that are not entities.
+    "timer": ("timer", "timers", "time limit", "countdown", "clock",
+              "time", "deadline", "stopwatch"),
+    "speed": ("speed", "speeds", "speed up", "slower", "faster", "velocity",
+              "pace", "quick", "slow", "fast"),
+    "music": ("music", "sound", "sounds", "audio", "sfx", "song", "songs",
+              "melody", "noise"),
     "wrap": ("wrap", "wraps", "wrap around", "edges"),
     # Technical vocabulary is a concept in its own right: "build it with
     # typescript" and "make it run at 60fps" name something to do, and without
@@ -203,6 +211,23 @@ def _objects_of_negated_verb(text: str) -> List[str]:
 _HOSTILE_ACTIONS = frozenset((
     "attack", "hit", "shoot", "damage", "kill", "hurt", "chase", "collide",
     "touch", "destroy"))
+
+
+#: Two-word spellings of one game word.  Only the typos whose joined form is a
+#: word the engine acts on are listed; anything else would be invention.
+_JOINED_TYPOS = (
+    ("plat former", "platformer"),
+    ("plat form", "platformer"),
+    ("platform er", "platformer"),
+    ("plat former", "platformer"),
+    ("high score", "score"),
+    ("life bar", "health"),
+    ("health bar", "health"),
+    ("power up", "collectibles"),
+    ("power ups", "collectibles"),
+    ("double jump", "jump"),
+    ("game over", "health"),
+)
 
 
 #: Concepts a negation can name that the entity nouns do not cover.
@@ -379,6 +404,13 @@ class LanguageUnderstandingEngine:
 
         # -- stage 6: concepts and negations ----------------------------
         result.implied_skills = self._implied_skills(corrected)
+        # A misspelling split across two words is still one word: "plat former"
+        # is "platformer", and the user typed a space where a letter belongs.
+        lowered_corrected = corrected.lower()
+        for joined, concept in _JOINED_TYPOS:
+            if joined in lowered_corrected:
+                if concept not in result.implied_skills:
+                    result.implied_skills.append(concept)
         result.negated_requirements = self._negations(corrected, clauses)
         # Reuse the planner's own quantity extractor rather than writing a
         # second one: two extractors would drift, and the number the language
