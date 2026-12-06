@@ -816,8 +816,9 @@ def test_a_request_that_names_nothing_still_gets_an_honest_answer(
 
 
 def test_a_hedge_is_surfaced_without_blocking(engine):
-    """The user means it, just not certainly -- so it is a note, not a question."""
-    understanding = engine.understand("add some kind of obstacle maybe")
+    """The user means it, just not certainly -- so it is a note, not a question.
+    "maybe add a boss" names the thing; only the decision is unsure."""
+    understanding = engine.understand("maybe add a boss")
     hedges = [a for a in understanding.ambiguities if a.type == "hedged_request"]
     assert hedges, "the hedge should be reported"
     assert hedges[0].severity != "blocking"
@@ -929,7 +930,9 @@ def test_were_where_depends_on_the_sentence_not_the_word(engine):
 @pytest.mark.parametrize("text,status", [
     # The thing itself is undecided: ask.
     ("add some kind of obstacle maybe", "needs_clarification"),
-    ("add something like a coin", "needs_clarification"),
+    ("add some sort of power-up", "needs_clarification"),
+    # ...but "something like a coin" does name the thing it resembles.
+    ("add something like a coin", "ready"),
     # The thing is named and only the decision is unsure: note it, do not block.
     ("maybe add a boss", "ready"),
     ("make something like snake but faster", "ready"),

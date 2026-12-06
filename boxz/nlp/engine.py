@@ -72,6 +72,10 @@ CONCEPT_WORDS: Dict[str, Tuple[str, ...]] = {
     # Movement is the thing the player does; controls are how they do it.
     # "a character walks around" is a request for movement, and without this
     # the request named only its collectibles.
+    "fighting": ("fight", "fights", "fighting", "combat", "brawl", "brawls",
+                 "battle", "battles", "duel", "duels", "punch", "punches",
+                 "kick", "kicks", "melee", "damage", "damages", "attack",
+                 "attacks", "defeat", "defeats"),
     "movement": ("move", "moves", "moving", "walk", "walks", "walking", "run",
                  "runs", "running", "wander", "wanders", "explore", "roam",
                  "roams", "fly", "swim", "crawl", "dash", "dashes",

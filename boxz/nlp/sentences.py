@@ -448,9 +448,13 @@ def analyze_sentence(sentence: str) -> Clause:
     # player without a role to fill.  Counting them made a three-noun terse
     # request ("platformer three lives enemies that hurt you") look like a
     # relation with a noun left over.
-    if action_index is not None and len(distinct_entities) >= 3 \
-            and not _PRONOUN_SURFACES.intersection(
-                {surface.lower() for _, _, surface in entity_positions}):
+    # Two different surface forms can share one lemma ("wall" and "platform"
+    # are both scenery), and that is one thing, not two, so the count is over
+    # the words the user actually wrote.
+    surfaces = {surface.lower() for _, _, surface in entity_positions}
+    if (action_index is not None and len(distinct_entities) >= 3
+            and len(surfaces) >= 3
+            and not _PRONOUN_SURFACES.intersection(surfaces)):
         # A clause that also contains a second verb is a sequence of separate
         # statements ("jump over the enemy then collect the coin", "chases the
         # player and runs away"); each verb has its own pair.
@@ -627,17 +631,19 @@ def _role_confidence(clause: Clause,
     # modifies the noun before it: "enemies that hurt you" says exactly who
     # hurts whom, and no other noun is competing to be the subject.
     relative_clause_verb = action_index > 0 and lower[action_index - 1] in (
-        "that", "who", "which", "where")
+        "that", "who", "which", "where", "so")
     # ...and a relative clause cuts the clause in two: in "could you put
     # together a game where the character can jump", "you" is the person being
     # asked, not a second candidate subject for "jump".
     relative_cut = relative_clause_verb
     if not relative_cut and action_index is not None:
-        for marker in ("where", "that", "which", "who"):
+        # "so" opens a complement clause the same way "that" does: "make it so
+        # the player can jump" has one actor, and "it" is the game.
+        # Anything before the marker belongs to the matrix clause and is not a
+        # rival subject for the verb after it, so the marker alone is enough.
+        for marker in ("where", "that", "which", "who", "so"):
             if marker in lower[:action_index]:
-                cut = lower.index(marker)
-                if any(e[0] < cut for e in before):
-                    relative_cut = True
+                relative_cut = True
                 break
     if len(before) >= 2 and prep_index is None \
             and _is_transitive(clause.action) and not relative_cut:

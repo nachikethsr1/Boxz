@@ -79,6 +79,10 @@ def _same_name(a: str, b: str) -> bool:
     # A different opening letter is a different name: "Bob"/"Rob".
     if a[:1] != b[:1]:
         return False
+    # Names that differ only in their digits are an enumeration, not a
+    # spelling mistake: "Mx7" and "Mx8" are two pets.
+    if re.sub(r"\d", "", a) == re.sub(r"\d", "", b) and a != b:
+        return False
 
     # One name is the other with something extra on the end.  That is a second
     # name ("Kai"/"Kaito") unless what was added is a title ("Sir Lancel" /
@@ -1011,6 +1015,10 @@ class AmbiguityDetector:
             lower_words = [w for w in re.findall(r"[a-z']+",
                                                 clauses[0].text.lower())
                            if w in ENTITY_NOUNS]
+            # A relation with nothing said about it has a noun repeated
+            # ("enemy player enemy": two enemies and a player, and no verb to
+            # say which acts).  "player boss dragon" names three different
+            # things and is a request.
             repeated = len(lower_words) >= 3 \
                 and len(set(lower_words)) < len(lower_words)
             bare = _content_nouns(clauses[0].text) if repeated else []

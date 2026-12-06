@@ -45,8 +45,24 @@ CACHE_PATH = pathlib.Path("data/nlp/lexicon.json")
 #: "the" as domain vocabulary would let it outrank real candidates when ranking
 #: corrections.
 CORE_WORDS: Dict[str, int] = {
+    # Things a game request names that the corpus lacks.  These are ordinary
+    # nouns, not names: reporting "I do not recognise lasers" tells the user
+    # nothing they did not already know.
+    "laser": 600, "lasers": 600, "asteroid": 600, "asteroids": 600,
+    "floor": 600, "floors": 600, "wall": 600, "walls": 600,
+    "plum": 600, "plums": 600, "traffic": 600, "block": 600, "blocks": 600,
+    "puzzle": 600, "puzzles": 600, "race": 600, "racing": 600,
+    "tower": 600, "towers": 600, "maze": 600, "mazes": 600,
+    "boss": 600, "bosses": 600, "lava": 600, "ice": 600, "sand": 600,
+    "disappear": 600, "disappears": 600, "vanish": 600, "vanishes": 600,
+    "rotate": 600, "rotates": 600, "slide": 600, "slides": 600,
     # "double jump", "double the coins" -- an ordinary modifier the corpus
     # happens not to contain.
+    # Everyday words whose absence made the no-corpus vocabulary rewrite them:
+    # "some kind of" became "some king of", which changes the sentence.
+    "kind": 800, "kinds": 700, "sort": 800, "sorts": 700,
+    "type": 700, "types": 700, "something": 900, "anything": 800,
+    "everything": 700, "nothing": 800, "someone": 800, "anyone": 700,
     "double": 700,
     "triple": 600,
     "half": 600,
