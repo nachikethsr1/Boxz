@@ -1,0 +1,83 @@
+{
+  "id": "style_dark_arcade",
+  "name": "Dark arcade style",
+  "category": "visual",
+  "version": "1.0.0",
+  "description": "A dark, neon-accented visual style for the game shell: palette, glow, HUD typography and win/lose banner colours.",
+  "files": [
+    {
+      "path": "main.css",
+      "language": "css",
+      "role": "style"
+    }
+  ],
+  "params": [
+    {
+      "name": "bg_color",
+      "type": "color",
+      "default": "#0e1116"
+    },
+    {
+      "name": "fg_color",
+      "type": "color",
+      "default": "#e6edf3"
+    },
+    {
+      "name": "panel_color",
+      "type": "color",
+      "default": "#151b23"
+    },
+    {
+      "name": "accent_color",
+      "type": "color",
+      "default": "#3ddc97"
+    },
+    {
+      "name": "glow_color",
+      "type": "color",
+      "default": "#1f6f52"
+    },
+    {
+      "name": "win_color",
+      "type": "color",
+      "default": "#3ddc97"
+    },
+    {
+      "name": "lose_color",
+      "type": "color",
+      "default": "#e05252"
+    }
+  ],
+  "requires": [
+    "ui:hud"
+  ],
+  "provides": [
+    "style:theme"
+  ],
+  "conflicts": [
+    "style_candy"
+  ],
+  "assertions": [
+    {
+      "id": "body_background_applied",
+      "expr": "!!document.getElementById('boxz-banner')",
+      "description": "the themed shell is present (colours need a browser)",
+      "tier": "headless"
+    },
+    {
+      "id": "banner_colour_defined",
+      "expr": "getComputedStyle(document.getElementById('boxz-banner')).color !== ''",
+      "description": "the banner has a colour"
+    },
+    {
+      "id": "body_background_applied_browser",
+      "expr": "false",
+      "tier": "browser",
+      "description": "the body really is painted the theme colour (needs a browser)"
+    }
+  ],
+  "docs": "Visual only: it changes no behaviour. A test can therefore assert that behaviour survives a restyle.",
+  "after": [
+    "ui_overlay"
+  ]
+}

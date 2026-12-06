@@ -1,0 +1,44 @@
+{
+  "id": "simple_movement",
+  "name": "Simple movement",
+  "category": "motion",
+  "version": "1.0.0",
+  "description": "Integrates velocity into position for any object that has one, and keeps the player inside the world. Needs no platforms.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "wrap_edges",
+      "type": "bool",
+      "default": false,
+      "description": "Leave edge handling to wrap_around instead of clamping."
+    }
+  ],
+  "requires": [
+    "runtime:loop"
+  ],
+  "provides": [
+    "system:movement"
+  ],
+  "assertions": [
+    {
+      "id": "velocity_moves_object",
+      "expr": "var probe=BOXZ.add('probe_obj',{x:0,y:0,w:10,h:10,vx:120,vy:0});BOXZ.step(6);(probe.x>0)",
+      "description": "an object with velocity actually moves"
+    },
+    {
+      "id": "player_stays_in_world",
+      "expr": "var p=BOXZ.get('player');p.x=-500;p.vx=-100;BOXZ.step(2);p.vx=0;(p.x>=0)",
+      "description": "the player cannot be pushed out of the world"
+    }
+  ],
+  "docs": "Provides system:movement. The composer auto-adds it to any plan that has a player but no collision system.",
+  "after": [
+    "create_player"
+  ]
+}

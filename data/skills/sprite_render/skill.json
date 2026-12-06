@@ -1,0 +1,55 @@
+{
+  "id": "sprite_render",
+  "name": "Scene renderer",
+  "category": "visual",
+  "version": "1.0.0",
+  "description": "Draws every scene object generically by role (box, circle, enemy face), so entities are visible even when no physics skill draws them.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "outline",
+      "type": "color",
+      "default": "#0b0f14"
+    },
+    {
+      "name": "rounded",
+      "type": "bool",
+      "default": true
+    }
+  ],
+  "requires": [
+    "ui:canvas"
+  ],
+  "provides": [
+    "system:render"
+  ],
+  "assertions": [
+    {
+      "id": "render_registered",
+      "expr": "BOXZ.state.systems.some(function(s){return s.id==='sprite_render'})",
+      "description": "the renderer is in the draw list"
+    },
+    {
+      "id": "objects_have_colours",
+      "expr": "BOXZ.all().every(function(o){return !o.role || typeof o.color==='string'})",
+      "description": "every rendered role has a colour"
+    },
+    {
+      "id": "scene_paints_pixels",
+      "expr": "var c=document.getElementById('boxz-canvas');var x=c.getContext('2d');BOXZ.step(2);BOXZ.render(x);var d=x.getImageData(0,0,BOXZ.params.width,BOXZ.params.height).data;var n=0;for(var i=3;i<d.length;i+=4){if(d[i]>0)n++;}(n>1000)",
+      "description": "drawing a frame actually puts pixels on the canvas",
+      "tier": "render"
+    }
+  ],
+  "docs": "Provides system:render, which most gameplay skills assume exists. tier=browser for what it actually looks like.",
+  "tier_note": "registration and colour presence are headless-checkable; pixels are not",
+  "after": [
+    "ui_overlay"
+  ]
+}

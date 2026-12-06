@@ -1,0 +1,64 @@
+{
+  "id": "quest",
+  "name": "Quests",
+  "category": "progression",
+  "version": "1.0.0",
+  "description": "A short ordered list of objectives shown on screen and completed by reaching each one. Reaching the last quest wins the game. Provides the structure an adventure or RPG request is actually asking for.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "count",
+      "type": "int",
+      "default": 3,
+      "min": 1,
+      "max": 6
+    },
+    {
+      "name": "radius",
+      "type": "int",
+      "default": 26,
+      "min": 10,
+      "max": 90
+    },
+    {
+      "name": "color",
+      "type": "color",
+      "default": "#ffd75e"
+    }
+  ],
+  "requires": [
+    "runtime:loop",
+    "object:player"
+  ],
+  "provides": [
+    "system:quests",
+    "system:progression"
+  ],
+  "assertions": [
+    {
+      "id": "quests_exist",
+      "expr": "BOXZ.withRole('quest').length >= 1",
+      "description": "at least one quest marker is in the scene"
+    },
+    {
+      "id": "quest_completes_on_reach",
+      "expr": "var q=BOXZ.withRole('quest')[0];var p=BOXZ.get('player');var n0=(BOXZ.state.hud.questsDone||0);p.x=q.x;p.y=q.y;BOXZ.step(2);(BOXZ.state.hud.questsDone>n0)",
+      "description": "reaching a quest marker completes it"
+    },
+    {
+      "id": "last_quest_wins",
+      "expr": "var qs=BOXZ.withRole('quest');var p=BOXZ.get('player');for(var i=0;i<qs.length;i+=1){p.x=qs[i].x;p.y=qs[i].y;BOXZ.step(2);}(BOXZ.state.status==='won')",
+      "description": "completing every quest wins the game"
+    }
+  ],
+  "docs": "Ordered objectives, not a score. Only the current quest is reachable, so quests cannot be completed out of order.",
+  "after": [
+    "create_player"
+  ]
+}

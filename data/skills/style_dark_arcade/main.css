@@ -1,0 +1,62 @@
+/* Dark arcade styling: a single palette the runtime draws against too. */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: __bg_color__;
+  color: __fg_color__;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+.boxz-stage {
+  position: relative;
+  padding: 14px;
+  background: __panel_color__;
+  border: 2px solid __accent_color__;
+  border-radius: 10px;
+  box-shadow: 0 0 24px __glow_color__;
+}
+
+.boxz-hud {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+.boxz-stat { color: __accent_color__; }
+.boxz-hint { color: __fg_color__; opacity: 0.7; }
+
+canvas {
+  display: block;
+  image-rendering: pixelated;
+  background: __bg_color__;
+  border-radius: 6px;
+}
+
+.boxz-banner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  pointer-events: none;
+  color: __accent_color__;
+}
+.boxz-banner.won { color: __win_color__; }
+.boxz-banner.lost { color: __lose_color__; }
+
+.boxz-help {
+  margin: 10px 0 0;
+  font-size: 12px;
+  opacity: 0.55;
+  text-align: center;
+}

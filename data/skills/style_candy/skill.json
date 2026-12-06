@@ -1,0 +1,66 @@
+{
+  "id": "style_candy",
+  "name": "Candy bright style",
+  "category": "visual",
+  "version": "1.0.0",
+  "description": "A bright, rounded, playful visual style for the game shell.",
+  "files": [
+    {
+      "path": "main.css",
+      "language": "css",
+      "role": "style"
+    }
+  ],
+  "params": [
+    {
+      "name": "bg_color",
+      "type": "color",
+      "default": "#fff4e6"
+    },
+    {
+      "name": "fg_color",
+      "type": "color",
+      "default": "#3b2f2f"
+    },
+    {
+      "name": "panel_color",
+      "type": "color",
+      "default": "#ffd9a0"
+    },
+    {
+      "name": "accent_color",
+      "type": "color",
+      "default": "#ff6b9d"
+    },
+    {
+      "name": "win_color",
+      "type": "color",
+      "default": "#2ec27e"
+    },
+    {
+      "name": "lose_color",
+      "type": "color",
+      "default": "#d64545"
+    }
+  ],
+  "requires": [
+    "ui:hud"
+  ],
+  "provides": [
+    "style:theme"
+  ],
+  "conflicts": [
+    "style_dark_arcade"
+  ],
+  "assertions": [
+    {
+      "id": "body_background_applied",
+      "expr": "getComputedStyle(document.body).backgroundColor !== 'rgba(0, 0, 0, 0)'",
+      "description": "the theme colours the page"
+    }
+  ],
+  "docs": "Alternative theme; mutually exclusive with style_dark_arcade via the style:theme slot.",
+  "after": [
+    "ui_overlay"
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "id": "villain",
+  "name": "Villain",
+  "category": "entities",
+  "version": "1.0.0",
+  "description": "Adds the story's antagonists as named, drawn objects, one per entry in `villains` (or one from the scalar params when no cast is given). Each has its own kind, drawing, health, ability cooldown and projectile shape, and is destroyed by the player touching it while it is vulnerable.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "villains",
+      "type": "json",
+      "default": [],
+      "description": "One entry per villain: identity, kind, ability, health, color, final_boss."
+    },
+    {
+      "name": "kind",
+      "type": "string",
+      "default": "robot"
+    },
+    {
+      "name": "ability",
+      "type": "string",
+      "default": "laser"
+    },
+    {
+      "name": "health",
+      "type": "int",
+      "default": 3,
+      "min": 1,
+      "max": 20
+    },
+    {
+      "name": "speed",
+      "type": "float",
+      "default": 55.0,
+      "min": 0.0,
+      "max": 300.0
+    },
+    {
+      "name": "color",
+      "type": "color",
+      "default": "#b06cff"
+    },
+    {
+      "name": "width",
+      "type": "int",
+      "default": 34,
+      "min": 12,
+      "max": 160
+    },
+    {
+      "name": "height",
+      "type": "int",
+      "default": 40,
+      "min": 12,
+      "max": 200
+    },
+    {
+      "name": "label",
+      "type": "string",
+      "default": "the villain"
+    }
+  ],
+  "requires": [
+    "runtime:loop",
+    "system:movement"
+  ],
+  "provides": [
+    "object:villain",
+    "objects:villain",
+    "system:villain_ability"
+  ],
+  "assertions": [
+    {
+      "id": "villain_exists",
+      "expr": "BOXZ.withRole('villain').length >= 1",
+      "description": "at least one villain is in the scene"
+    },
+    {
+      "id": "every_villain_is_distinct",
+      "expr": "var v=BOXZ.withRole('villain');var ids={};for(var i=0;i<v.length;i+=1){ids[v[i].identity]=1;}(Object.keys(ids).length===v.length)",
+      "description": "no two villains share an identity"
+    },
+    {
+      "id": "villains_move",
+      "expr": "var v=BOXZ.withRole('villain')[0];var p=BOXZ.get('player');p.y=v.y+120;p.x=v.x;var y0=v.y;BOXZ.step(45);(v.y!==y0)",
+      "description": "a villain closes on the player rather than standing still"
+    },
+    {
+      "id": "ability_fires_on_its_timer",
+      "expr": "var v=BOXZ.withRole('villain')[0];var n0=(v.shotsFired||0);BOXZ.step(200);(v.shotsFired>n0)",
+      "description": "the villain's special ability fires without the player doing anything"
+    },
+    {
+      "id": "each_villain_fires_independently",
+      "expr": "var v=BOXZ.withRole('villain');if(v.length<2){true}else{BOXZ.step(200);v.every(function(x){return x.shotsFired>0})}",
+      "description": "with two villains, both fire -- one does not stand in for the other"
+    },
+    {
+      "id": "player_can_destroy_one",
+      "expr": "var v=BOXZ.withRole('villain')[0];var p=BOXZ.get('player');var n0=v.health;for(var i=0;i<3;i+=1){v.vulnerable=true;p.x=v.x;p.y=v.y;BOXZ.step(2);}(v.alive===false||v.health<n0)",
+      "description": "touching a villain while it is vulnerable reduces or destroys it"
+    }
+  ],
+  "docs": "The antagonist. Uses object:enemy nowhere -- a villain is a single named object with health and an ability, which is why enemy_patrol cannot stand in for it.",
+  "after": [
+    "create_player"
+  ]
+}

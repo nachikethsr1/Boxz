@@ -1,0 +1,60 @@
+{
+  "id": "animation",
+  "name": "Animation and juice",
+  "category": "visual",
+  "version": "1.0.0",
+  "description": "Adds motion to the scene (goal bob, pulse helpers) without owning any gameplay object; can be layered onto any project.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "enabled",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "name": "bob_amplitude",
+      "type": "float",
+      "default": 4.0,
+      "min": 0.0,
+      "max": 40.0
+    },
+    {
+      "name": "bob_max",
+      "type": "float",
+      "default": 4.0,
+      "min": 0.0,
+      "max": 40.0,
+      "description": "Hard bound on the bob offset, used by the bound assertion."
+    }
+  ],
+  "requires": [
+    "ui:canvas"
+  ],
+  "provides": [
+    "system:animation"
+  ],
+  "assertions": [
+    {
+      "id": "animation_registered",
+      "expr": "!!(BOXZ.anim && BOXZ.anim.enabled!==undefined)",
+      "description": "the animation helpers are installed"
+    },
+    {
+      "id": "bob_is_bounded",
+      "expr": "Math.abs(BOXZ.anim.bob({},0)) <= 4.0",
+      "description": "bob stays within its amplitude"
+    }
+  ],
+  "docs": "Purely additive: requires no gameplay slot, so it can be added to fix 'make it look more polished' without re-planning behaviour.",
+  "tier_note": "presence and bounds are headless-checkable; the visual effect needs a browser",
+  "after": [
+    "sprite_render",
+    "background_design"
+  ]
+}

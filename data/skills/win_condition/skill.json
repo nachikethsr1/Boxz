@@ -1,0 +1,75 @@
+{
+  "id": "win_condition",
+  "name": "Goal and win condition",
+  "category": "rules",
+  "version": "1.0.0",
+  "description": "Places a goal object (flag, queen, door) and ends the game as won when the player reaches it, optionally only after all collectibles.",
+  "files": [
+    {
+      "path": "main.js",
+      "language": "javascript",
+      "role": "source"
+    }
+  ],
+  "params": [
+    {
+      "name": "label",
+      "type": "string",
+      "default": "goal"
+    },
+    {
+      "name": "color",
+      "type": "color",
+      "default": "#ffd166"
+    },
+    {
+      "name": "width",
+      "type": "int",
+      "default": 30,
+      "min": 8,
+      "max": 160
+    },
+    {
+      "name": "height",
+      "type": "int",
+      "default": 46,
+      "min": 8,
+      "max": 200
+    },
+    {
+      "name": "require_collectibles",
+      "type": "bool",
+      "default": false,
+      "description": "Only win once every collectible is taken."
+    }
+  ],
+  "requires": [
+    "object:player"
+  ],
+  "provides": [
+    "object:goal",
+    "system:win"
+  ],
+  "assertions": [
+    {
+      "id": "goal_exists",
+      "expr": "!!BOXZ.get('goal')",
+      "description": "a goal object is in the scene"
+    },
+    {
+      "id": "reaching_goal_wins",
+      "expr": "var g=BOXZ.get('goal');var p=BOXZ.get('player');BOXZ.state.status='playing';p.x=g.x;p.y=g.y;BOXZ.step(2);(BOXZ.state.status==='won')",
+      "description": "touching the goal sets status won"
+    },
+    {
+      "id": "no_win_when_far",
+      "expr": "BOXZ.state.status='playing';var p=BOXZ.get('player');p.x=5;p.y=5;BOXZ.step(2);(BOXZ.state.status==='playing')",
+      "description": "being away from the goal does not win"
+    }
+  ],
+  "docs": "Provides object:goal so the HUD and evaluator can talk about the objective without knowing this skill.",
+  "after": [
+    "create_player",
+    "collectible"
+  ]
+}

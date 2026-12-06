@@ -1,0 +1,28 @@
+{
+  "name": "boxz-live-corpus",
+  "file": "live_corpus.txt",
+  "sha256": "7f761dfdaac9f76f7344f57e25d2546b507f54ac309512980ae3b4dc7710f0c7",
+  "bytes": 5558271,
+  "chars": 5476664,
+  "lines": 174228,
+  "documents": 37185,
+  "unique_documents": 29408,
+  "duplicate_documents": 7777,
+  "sources": {
+    "tinyshakespeare.txt": {"chars": 1115394, "licence": "public domain"},
+    "code_corpus/clean.json": {"chars": 708785, "licence": "MIT (three.js, jQuery) - verified via GitHub API at fetch"},
+    "p2b/corpus.jsonl": {"chars": 3622173, "licence": "permissive only, commit-pinned"},
+    "boxz_instruct_expanded.jsonl": {"chars": 30306, "licence": "CC0, project-authored"}
+  },
+  "tokenizer": {
+    "path": "data/tokenizers/live-2048/tokenizer.json",
+    "sha256": "a75f6d7383c0394da40e4e6e5a478d879bc50ab6be548ee2eebc5c2aee2cb474",
+    "vocab_size": 2048,
+    "tokens_total": 1693877,
+    "tokens_train": 1643060,
+    "tokens_val": 50817,
+    "val_fraction": 0.03
+  },
+  "why_not_in_git": "The corpus is 5.5 MB of derived data and .gitignore excludes data/processed/. For Kaggle it must be attached as a Dataset; tools/prepare_kaggle.py writes the exact folder to upload.",
+  "rebuild": "python tools/build_live_corpus.py --fetch && python tools/build_live_instruct.py (needs network)"
+}
