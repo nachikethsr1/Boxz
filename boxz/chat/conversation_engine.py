@@ -40,7 +40,16 @@ import re
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .conversation import (
+    _ADD_VILLAIN,
+    _ANY_KIND,
+    _CHANGE_KIND,
+    _GIVE_ABILITY,
+    _GIVE_HEALTH,
+    _INSTEAD_OF,
     _INTENT_ONLY,
+    _MAKE_BOSS,
+    _PRONOUN_PROPERTY,
+    _REMOVE_VILLAIN,
     _ASK_ABILITY, _BUILD_NOW, _CASUAL, _CONTENT_TERMS, _COPULA, _DEBUG,
     _DECIDES_A_PART, _HEDGE, _INTERRUPT, _PRONOUN_SLOTS, _PROJECT_QUESTION,
     _REVISION, _ROLE_NOUNS, _SETTING_A, _SLOT_ALIASES, MODES, ConversationState,
@@ -140,6 +149,39 @@ _PROJECT_PARTS: Dict[str, str] = {
     "health": "health", "boss": "a boss", "story": "a story",
 }
 
+#: Ability words, and the canonical name each maps to.  "fire breath" and
+#: "flamethrower" are the same mechanic; storing them as the same name is what
+#: lets the villain skill pick a projectile shape for it.
+_ABILITY_ALIASES: Dict[str, Tuple[str, ...]] = {
+    "laser": ("laser", "beam", "ray", "zap", "blaster"),
+    "fire_breath": ("fire", "flame", "flamethrower", "breath", "fireball",
+                    "burn"),
+    "shockwave": ("shockwave", "slam", "stomp", "quake", "smash"),
+    "magnet": ("magnet", "pull", "gravity", "attract"),
+    "charge": ("charge", "dash", "rush", "ram", "sprint"),
+    "spikes": ("spike", "spikes", "drill", "saw", "quills"),
+    "shield": ("shield", "armor", "armour", "barrier", "block"),
+    "summon": ("summon", "spawn", "call", "minions"),
+    "ice": ("ice", "frost", "freeze", "snow"),
+}
+
+
+def _ability_name(phrase: str) -> str:
+    """The canonical ability a phrase names, or the phrase itself, tidied.
+
+    An unrecognised ability is *kept as written* rather than mapped to a
+    default: the user chose it, and silently substituting "laser" for something
+    the planner cannot draw would be the substitution this project refuses.
+    """
+    text = (phrase or "").strip().lower()
+    text = re.sub(r"^(?:a|an|the)\s+", "", text)
+    text = re.split(r"\b(?:instead|rather|for|to|and)\b", text)[0].strip()
+    for name, words in _ABILITY_ALIASES.items():
+        if any(word in text.split() or text == word for word in words):
+            return name
+    return re.sub(r"[^a-z0-9]+", "_", text).strip("_")
+
+
 #: Words that take "an" rather than "a".  Used only to keep the replies from
 #: reading like machine output -- "a adventure game" is the tell.
 _VOWEL_START = ("a", "e", "i", "o", "u")
@@ -200,6 +242,11 @@ class ConversationEngine:
 
         # 1. remember what this turn said, before deciding what to do with it.
         self._update_topic(message, understanding, turn)
+        # Villains are extracted before the generic decision reader, because a
+        # turn about one villain must be attributed to that villain's slot.  The
+        # generic reader would put "the robot has a laser" under one shared
+        # ``role:villain`` slot, which is exactly the collision this patch fixes.
+        self._extract_villains(message, understanding, turn)
         self._extract_decisions(message, understanding, turn)
         self._extract_ideas(mode, message, understanding, turn)
         self._extract_preferences(message, turn)
@@ -267,7 +314,13 @@ class ConversationEngine:
                 return "explain", "the user interrupted to ask for an explanation"
             return "question", "the user paused the build to ask something"
         if _BUILD_NOW.search(low) and not _REVISION.search(low) \
-                and not _INTENT_ONLY.search(low):
+                and not _INTENT_ONLY.search(low) \
+                and not _PRONOUN_PROPERTY.search(low):
+            # "make it stronger" matches the build pattern's "make it", but it
+            # is a property change on an existing thing, not a request to build
+            # -- the same shape as "make it a robot instead", which the revision
+            # rule already catches.  Checked here so the pronoun handler below
+            # can resolve it (or ask, when the cast is ambiguous).
             return "build", "explicit request to build now"
         if _REVISION.search(low):
             # "actually, make it a robot instead" is a change to the design, not
@@ -279,6 +332,13 @@ class ConversationEngine:
             # that decides whether it may be treated as a commitment.
             return "brainstorm", "hedged: a possibility, not a commitment"
         task_now = getattr(understanding, "task", "chat") if understanding else "chat"
+        # A turn that adds, changes, removes or equips a villain is a change to
+        # the design whatever the LUE's task field says: "Add a robot villain."
+        # is read as ``modify_project`` with no skills, and the generic reader
+        # would otherwise file it as banter while the extractor added a villain.
+        # Classifier and memory must agree about what a turn did.
+        if self._speaks_about_a_villain(text):
+            return "discuss", "a change to the game's cast"
         flat = _flatten(low)
         # A greeting contains no content terms at all.  Checked before the LUE's
         # task, because a stretched-out greeting ("Brooo yoooooo") is read as a
@@ -444,6 +504,282 @@ class ConversationEngine:
                     continue
                 self._record_decision(slot, value, message, turn)
 
+    # ------------------------------------------------------------- villains
+    def _speaks_about_a_villain(self, text: str) -> bool:
+        """True when the turn names or changes an antagonist."""
+        states_villains = bool(self.state.villains)
+        if states_villains and _PRONOUN_PROPERTY.search(text or ""):
+            return True
+        for pattern in (_ADD_VILLAIN, _REMOVE_VILLAIN, _GIVE_ABILITY,
+                        _GIVE_HEALTH, _MAKE_BOSS, _CHANGE_KIND):
+            if pattern.search(text or ""):
+                return True
+        return False
+
+    def _extract_villains(self, message: str, understanding: Any,
+                          turn: ConversationTurn) -> None:
+        """Read a turn for villain identity, properties and revisions.
+
+        Runs before :meth:`_extract_decisions` and claims the turns it
+        understands, so a property of one villain is never written to the shared
+        ``role:villain`` slot.  A turn it does not understand is left for the
+        generic reader, which is what keeps every Patch 1 conversation working:
+        single-villain phrasing is still the generic path until a second villain
+        exists.
+        """
+        from .identity import identity_for, kind_of, make_slot, normalise_identity
+
+        state = self.state
+
+        # ---- a new villain ------------------------------------------------
+        added = _ADD_VILLAIN.search(message)
+        if added and self._is_a_suggestion(message):
+            # A question or a hedge is a possibility, not a commitment.  The
+            # idea path records it; nothing is added to the cast.
+            turn.trace.append("villain mention is a suggestion, not a decision")
+            return
+        if added:
+            kind = kind_of(next((g for g in (added.group("kind"),
+                                             added.group("kind2"),
+                                             added.group("kind3")) if g), ""))
+            villain = self._add_villain(kind or "villain", message, turn)
+            turn.trace.append(f"villain added: {villain.identity} ({villain.kind})")
+            return
+
+        # ---- a villain removed --------------------------------------------
+        removed = _REMOVE_VILLAIN.search(message)
+        if removed and state.villains:
+            kind = kind_of(next((g for g in (removed.group("kind"),) if g), ""))
+            villain, reason = state.resolve_villain(kind)
+            if villain is None:
+                turn.trace.append(f"villain removal not resolved: {reason}")
+                turn.ambiguous = reason
+                return
+            state.remove_villain(villain.identity)
+            for record in state.memory.by_slot(villain.slot):
+                if record.current:
+                    record.kind = "superseded"
+                    record.superseded_by = "removed"
+            if len(state.villains) == 1:
+                # Back to a single villain: the shared slot is meaningful again,
+                # and without it a Patch 1 style follow-up would see no villain.
+                survivor = state.villains[0]
+                self._record_decision("role:villain", survivor.kind, message, turn)
+            turn.trace.append(f"villain removed: {villain.identity}")
+            turn.removed_villains.append(villain.identity)
+            return
+
+        # ---- a property change whose subject is a pronoun ------------------
+        # "Make it stronger." has no kind in it.  It resolves against the
+        # villain the conversation is currently discussing, and when that is
+        # ambiguous the reply asks -- guessing here would modify the wrong
+        # antagonist, and a wrong modification is worse than a question.
+        pronoun = _PRONOUN_PROPERTY.search(message)
+        if pronoun and state.villains:
+            villain = state.villain(state.active_villain) \
+                if state.active_villain else state.sole_villain
+            if villain is None:
+                turn.ambiguous = (f"there are {len(state.villains)} villains "
+                                  f"({', '.join(v.kind for v in state.villains)})")
+                return
+            adj = (pronoun.group("adj") or "").lower()
+            prop = (pronoun.group("prop") or "").lower()
+            if adj in ("stronger", "tougher", "harder"):
+                villain.health = max(villain.health or 3, 1) + 1
+                self._remember_property(villain, "health", str(villain.health),
+                                        message, turn)
+                turn.trace.append(f"villain {villain.identity}: stronger")
+                return
+            if adj in ("weaker",):
+                villain.health = max((villain.health or 3) - 1, 1)
+                self._remember_property(villain, "health", str(villain.health),
+                                        message, turn)
+                return
+            if adj in ("faster", "slower"):
+                base = villain.speed or 55.0
+                villain.speed = base * (1.5 if adj == "faster" else 0.6)
+                self._remember_property(villain, "speed",
+                                        f"{villain.speed:.0f}", message, turn)
+                return
+            unit = (pronoun.group("unit") or "").lower()
+            raw = pronoun.group("value")
+            if raw and unit:
+                villain.health = int(raw)
+                self._remember_property(villain, "health", raw, message, turn)
+                turn.trace.append(f"villain {villain.identity}: health={raw}")
+                return
+            if prop == "health":
+                turn.ambiguous = ("which villain, and how much health? "
+                                  f"({', '.join(v.kind for v in state.villains)})")
+                return
+            if prop == "ability":
+                turn.ambiguous = ("which villain, and which ability? "
+                                  f"({', '.join(v.kind for v in state.villains)})")
+                return
+            turn.trace.append(f"pronoun property change on {villain.identity}")
+
+        # ---- a kind change (identity stays) -------------------------------
+        changed = _CHANGE_KIND.search(message)
+        if changed and state.villains:
+            old = kind_of((changed.group("old") or changed.group("old2") or ""))
+            new = kind_of((changed.group("new") or changed.group("new2") or ""))
+            villain, reason = state.resolve_villain(old)
+            if villain is None:
+                turn.trace.append(f"kind change not resolved: {reason}")
+                turn.ambiguous = reason
+                return
+            state.active_villain = villain.identity
+            previous = villain.kind
+            villain.kind = new
+            # The identity is *not* touched: this is the same antagonist with a
+            # different appearance, and renaming it would orphan its other
+            # decisions and let a later "the ghost" collide with a real one.
+            self._remember_property(villain, "kind", new, message, turn)
+            turn.trace.append(
+                f"villain {villain.identity}: kind {previous} -> {new}")
+            return
+
+        # ---- "the dragon is the final boss" -------------------------------
+        boss = _MAKE_BOSS.search(message)
+        if boss and state.villains:
+            villain, reason = state.resolve_villain(kind_of(boss.group("kind")))
+            if villain is None:
+                turn.ambiguous = reason
+                return
+            for other in state.villains:
+                other.final_boss = False
+            villain.final_boss = True
+            state.active_villain = villain.identity
+            self._remember_property(villain, "role", "final boss", message, turn)
+            turn.trace.append(f"villain {villain.identity}: final boss")
+            return
+
+        # ---- health ------------------------------------------------------
+        health = _GIVE_HEALTH.search(message)
+        if health:
+            villain, reason = state.resolve_villain(kind_of(
+                health.group("kind") or health.group("kind2") or ""))
+            if villain is None:
+                turn.ambiguous = reason
+                return
+            value = int(health.group("value") or health.group("value2"))
+            state.active_villain = villain.identity
+            villain.health = value
+            self._remember_property(villain, "health", str(value), message, turn)
+            turn.trace.append(f"villain {villain.identity}: health={value}")
+            return
+
+        # ---- ability -----------------------------------------------------
+        ability = _GIVE_ABILITY.search(message)
+        if ability:
+            villain, reason = state.resolve_villain(kind_of(
+                ability.group("kind") or ability.group("kind2") or ""))
+            if villain is None:
+                turn.ambiguous = reason
+                return
+            raw = (ability.group("value") or ability.group("value2") or "")
+            value = _ability_name(raw)
+            replaced = _INSTEAD_OF.search(message)
+            if replaced and not (villain.ability or "").startswith(value):
+                turn.trace.append(
+                    f"villain {villain.identity}: ability {villain.ability!r} "
+                    f"replaced by {value!r}")
+            state.active_villain = villain.identity
+            villain.ability = value
+            self._remember_property(villain, "ability", value, message, turn)
+            turn.trace.append(f"villain {villain.identity}: ability={value}")
+            return
+
+        # ---- a bare kind mention, for context -----------------------------
+        # Nothing to change, but remembering "which villain is being talked
+        # about" is what lets the *next* turn's "make it stronger" resolve.
+        mentioned = _ANY_KIND.search(message)
+        if mentioned and state.villains:
+            villain, _ = state.resolve_villain(kind_of(mentioned.group("kind")))
+            if villain is not None:
+                state.active_villain = villain.identity
+
+    @staticmethod
+    def _is_a_suggestion(message: str) -> bool:
+        """True when a villain phrase is being floated rather than decided."""
+        text = (message or "").strip()
+        if text.endswith("?"):
+            return True
+        return bool(_HEDGE.search(text.lower()))
+
+    def _add_villain(self, kind: str, message: str,
+                     turn: ConversationTurn) -> Any:
+        """Create one villain, with an identity that no other villain holds."""
+        from .identity import identity_for, kind_of
+        from .conversation import Villain
+
+        state = self.state
+        identity = identity_for(kind, [v.identity for v in state.villains])
+        villain = Villain(identity=identity, kind=kind_of(kind),
+                          source_text=message, created=turn.turn)
+        state.add_villain(villain)
+        # Deliberately *not* setting ``active_villain``: adding a villain does
+        # not make it the one the conversation is about.  If it did, "add a
+        # robot, add a dragon, make it stronger" would silently strengthen the
+        # dragon, and the user would be right to call that arbitrary.  Focus is
+        # established by a turn that actually discusses one villain.
+
+        # The first villain also occupies the single-villain slot, so every
+        # Patch 1 conversation and every single-villain planner path keeps
+        # working without knowing identities exist.
+        if len(state.villains) == 1:
+            self._record_decision("role:villain", villain.kind, message, turn)
+        else:
+            self._record_decision(villain.slot, villain.kind, message, turn)
+            # Once there are two, the shared slot can no longer speak for "the
+            # villain": it would name whichever was added first and quietly
+            # disagree with the per-identity records.  Retired, not deleted --
+            # an older conversation can still read what it said.
+            self._retire_shared_villain_slots()
+        turn.added_villains.append(identity)
+        return villain
+
+    def _retire_shared_villain_slots(self) -> None:
+        """Stop the single-villain slots from claiming to speak for the cast.
+
+        With one villain they are a convenience.  With two they are a lie: a
+        reader would take "villain is robot" as the project's villain when the
+        project has a robot and a dragon.  The records are superseded rather
+        than removed, so the history stays readable.
+        """
+        for record in self.state.memory.records:
+            if not record.current:
+                continue
+            if record.slot == "role:villain" or \
+                    record.slot.startswith("role:villain."):
+                record.kind = "superseded"
+                record.superseded_by = "identity-specific"
+
+    def _remember_property(self, villain: Any, prop: str, value: str,
+                           message: str, turn: ConversationTurn) -> None:
+        """Store one property of one villain under that villain's own slot."""
+        slot = f"{villain.slot}.{prop}"
+        previous = self.state.memory.current_value(slot)
+        item = self.state.memory.remember(
+            "decision", f"the {villain.kind} villain's {prop} is {value}",
+            source_text=message, slot=slot, value=value, confirmed=True,
+            importance=0.95, turn=turn.turn, project=self.state.project)
+        if previous is not None:
+            self.state.memory.supersede(previous, item)
+        turn.remembered.append(item)
+        # A single-villain conversation keeps the shared slot in step, so the
+        # planner's existing single-villain path still sees the ability.
+        if len(self.state.villains) == 1:
+            shared = f"role:villain.{prop}"
+            old = self.state.memory.current_value(shared)
+            shared_item = self.state.memory.remember(
+                "decision", f"villain {prop} is {value}", source_text=message,
+                slot=shared, value=value, confirmed=True, importance=0.9,
+                turn=turn.turn, project=self.state.project)
+            if old is not None:
+                self.state.memory.supersede(old, shared_item)
+            turn.remembered.append(shared_item)
+
     def _record_decision(self, slot: str, value: str, message: str,
                          turn: ConversationTurn) -> None:
         memory = self.state.memory
@@ -564,6 +900,15 @@ class ConversationEngine:
             turn.trace.append("casual turn: the clarification is not asked")
             return "chat", self._casual_reply(message)
 
+        if turn.ambiguous:
+            # A pronoun this layer cannot resolve is a more specific question
+            # than the LUE's "which part of the project", and it is the one the
+            # user can actually answer.  Asked before the generic clarification
+            # so the reply names the villains, not the whole project.
+            reason = turn.ambiguous
+            reason = reason[0].upper() + reason[1:] if reason else ""
+            return "ask", (f"Which villain do you mean? {reason}. "
+                           f"I have not changed anything.")
         if clarification is not None and not decided_this_turn \
                 and _is_a_question(clarification, mode):
             turn.trace.append("the LUE asked a question; nothing may build")
@@ -610,6 +955,14 @@ class ConversationEngine:
             message = summary
         ctx = dict(context)
         ctx.update(self.state.planner_context())
+        if self.state.villains:
+            # The cast goes to the planner as structured data.  The phrase list
+            # below is still built, because a single villain is expressed that
+            # way throughout Patch 1, but a second villain cannot be: two prose
+            # lines ("villain is robot", "villain is dragon") are ambiguous by
+            # construction and would collapse onto one slot again at the
+            # boundary this patch exists to fix.
+            ctx["villains"] = [v.to_dict() for v in self.state.villains]
         requirements = self._confirmed_requirements()
         if requirements:
             # The build is of *this conversation's* design, not of the bare
@@ -734,6 +1087,13 @@ class ConversationEngine:
         so a revision is visibly acknowledged ("the villain is a robot now").
         """
         state = self.state
+        # A turn about a specific villain is answered in villain terms ("the
+        # robot villain's ability is laser now"), not with the generic "Got it --
+        # villain ability is laser", which is how a two-villain game reads as
+        # if it had one.
+        villain_reply = self._villain_reply(turn)
+        if villain_reply:
+            return villain_reply
         changed = [i for i in turn.remembered if i.kind == "decision"]
         superseded = [i for i in state.memory.records
                       if i.kind == "superseded"
@@ -750,6 +1110,14 @@ class ConversationEngine:
         if mode == "brainstorm" and ideas:
             return (f"Could work. I have not built anything -- want to add "
                     f"detail, or should I start?")
+        if turn.ambiguous:
+            # A reference this layer cannot resolve must not be guessed at.  The
+            # reply names the candidates and asks, which is the only honest
+            # answer when "make it stronger" could mean either villain.
+            reason = turn.ambiguous
+            reason = reason[0].upper() + reason[1:] if reason else ""
+            return (f"Which villain do you mean? {reason}. "
+                    f"I have not changed anything.")
         if mode == "debug":
             return ("Tell me what is going wrong: what you expected and what "
                     "happened.")
@@ -766,6 +1134,51 @@ class ConversationEngine:
             return (f"Adding that to the {project} idea -- say when you want "
                     f"me to build it.")
         return self._design_answer(mode)
+
+    def _villain_reply(self, turn: ConversationTurn) -> str:
+        """Say what changed about *which* villain, or nothing at all.
+
+        Derived from the turn's own record of what it did, so the reply cannot
+        claim a change the state does not hold.
+        """
+        state = self.state
+        if turn.added_villains:
+            villain = state.villain(turn.added_villains[-1])
+            if villain is None:
+                return ""
+            others = [v.kind for v in state.villains if v is not villain]
+            if others:
+                return (f"Added a {villain.kind} villain ({villain.identity}). "
+                        f"That is {len(state.villains)} now: "
+                        f"{', '.join(v.kind for v in state.villains)}.")
+            return (f"Added a {villain.kind} villain. Anything else about it?")
+        if turn.removed_villains:
+            remaining = [v.kind for v in state.villains]
+            if remaining:
+                return (f"Removed the villain from the {state.project}. "
+                        f"Still here: {', '.join(remaining)}.")
+            return "Removed the villain. Do you want another one?"
+        for item in turn.remembered:
+            slot = (item.slot or "")
+            if ".ability" in slot:
+                villain = state.villain(slot.split(".")[0].split(":")[-1])
+                if villain is not None:
+                    return (f"The {villain.kind} villain's ability is "
+                            f"{villain.ability.replace('_', ' ')} now.")
+            if ".health" in slot:
+                villain = state.villain(slot.split(".")[0].split(":")[-1])
+                if villain is not None:
+                    return f"The {villain.kind} villain has {villain.health} health."
+            if ".kind" in slot:
+                villain = state.villain(slot.split(".")[0].split(":")[-1])
+                if villain is not None:
+                    return (f"Changed it to a {villain.kind}. Its identity is "
+                            f"still {villain.identity}.")
+            if ".role" in slot:
+                bosses = [v for v in state.villains if v.final_boss]
+                if bosses:
+                    return f"The {bosses[0].kind} villain is the final boss now."
+        return ""
 
     def _design_answer(self, mode: str) -> str:
         """A reply about the design, built from what the conversation settled on.

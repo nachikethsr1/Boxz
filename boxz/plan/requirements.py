@@ -32,6 +32,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 __all__ = [
     "Requirement", "RequirementSet", "parse_requirements", "CAPABILITY_GAPS",
+    "VillainSpec", "cast_from_context",
     "GENRE_ALIASES", "ROLE_SLOTS", "DEFAULT_ROBOT_ABILITY",
 ]
 
@@ -49,6 +50,39 @@ CAPABILITY_GAPS: Dict[str, str] = {
     "online": "online_leaderboard", "level editor": "level_editor",
     "dialogue": "npc_dialogue", "npc": "npc_dialogue",
 }
+
+@dataclass(frozen=True)
+class VillainSpec:
+    """One antagonist, as the conversation designed it.
+
+    ``identity`` is the stable name (``villain_robot``); ``kind`` is what it
+    looks like now.  They are separate fields because changing the kind must not
+    change the identity -- that is what stops "make the dragon a ghost" from
+    overwriting an unrelated villain.
+    """
+
+    identity: str
+    kind: str = ""
+    ability: str = ""
+    health: int = 0
+    speed: float = 0.0
+    color: str = ""
+    final_boss: bool = False
+
+    def to_dict(self) -> dict:
+        out = {"identity": self.identity, "kind": self.kind}
+        if self.ability:
+            out["ability"] = self.ability
+        if self.health:
+            out["health"] = self.health
+        if self.speed:
+            out["speed"] = self.speed
+        if self.color:
+            out["color"] = self.color
+        if self.final_boss:
+            out["final_boss"] = True
+        return out
+
 
 #: Slot prefixes the conversation uses for "one part of the design".
 #: ``role:villain`` is the villain; ``role:hero`` is the player character.
@@ -198,6 +232,16 @@ def parse_requirements(items: Iterable[Any]) -> "RequirementSet":
     """
     out = RequirementSet()
     for item in items or ():
+        if isinstance(item, Mapping) and item.get("identity"):
+            out.villains.append(VillainSpec(
+                identity=str(item.get("identity") or ""),
+                kind=str(item.get("kind") or ""),
+                ability=str(item.get("ability") or ""),
+                health=int(item.get("health") or 0),
+                speed=float(item.get("speed") or 0.0),
+                color=str(item.get("color") or ""),
+                final_boss=bool(item.get("final_boss"))))
+            continue
         if isinstance(item, Requirement):
             out.add(item)
             continue
@@ -265,6 +309,25 @@ def _ability_of(raw: str) -> str:
     return DEFAULT_ROBOT_ABILITY
 
 
+def cast_from_context(context: Mapping[str, Any]) -> "RequirementSet":
+    """The requirements for a turn: prose phrases plus, if present, the cast.
+
+    One entry point, so the planner never has to know which shape it was given.
+    """
+    parsed = parse_requirements((context or {}).get("confirmed_requirements") or ())
+    for raw in ((context or {}).get("villains") or ()):
+        if isinstance(raw, Mapping) and raw.get("identity"):
+            parsed.villains.append(VillainSpec(
+                identity=str(raw.get("identity") or ""),
+                kind=str(raw.get("kind") or ""),
+                ability=str(raw.get("ability") or ""),
+                health=int(raw.get("health") or 0),
+                speed=float(raw.get("speed") or 0.0),
+                color=str(raw.get("color") or ""),
+                final_boss=bool(raw.get("final_boss"))))
+    return parsed
+
+
 def _genre_of(low: str) -> str:
     """The project genre a confirmed phrase names, if any."""
     low = re.sub(r"\b(?:a|an|the)\b", " ", low)
@@ -280,6 +343,10 @@ class RequirementSet:
     """The confirmed requirements, indexed by the part of the design they own."""
 
     items: List[Requirement] = field(default_factory=list)
+    #: The antagonists, when the conversation supplied them as structure rather
+    #: than as prose.  Empty for a Patch 1 conversation, which is why the
+    #: single-villain path below is unchanged.
+    villains: List[VillainSpec] = field(default_factory=list)
     #: Stated openly in the plan: a decision the build had to invent because the
     #: conversation left it open ("ability not decided -> laser").
     assumptions: List[str] = field(default_factory=list)
@@ -312,7 +379,16 @@ class RequirementSet:
 
     @property
     def villain(self) -> str:
+        """The kind of the single villain, or the first one's, for the old path."""
+        if len(self.villains) == 1:
+            return self.villains[0].kind
+        if self.villains:
+            return self.villains[0].kind
         return self.role("villain")
+
+    @property
+    def has_cast(self) -> bool:
+        return bool(self.villains)
 
     @property
     def ability(self) -> str:
@@ -388,6 +464,15 @@ class RequirementSet:
         out: List[Requirement] = []
         for r in self.items:
             out.append(r)
+        if self.villains:
+            # A cast states its own abilities; only a *single* robot villain with
+            # an undecided ability needs the stated assumption from Patch 1.
+            for villain in self.villains:
+                if villain.ability:
+                    out.append(Requirement(
+                        "ability", f"villain:{villain.identity}", villain.ability,
+                        f"the {villain.kind} villain's ability"))
+            return out
         if self.villain == "robot" and not self.ability:
             self.assumptions.append(
                 f"the robot's ability was never decided, so it got "
@@ -398,6 +483,7 @@ class RequirementSet:
 
     def to_dict(self) -> dict:
         return {"items": [r.to_dict() for r in self.items],
+                "villains": [v.to_dict() for v in self.villains],
                 "assumptions": list(self.assumptions),
                 "genre": self.genre, "villain": self.villain,
                 "ability": self.ability}

@@ -392,6 +392,12 @@ class Composer:
                 return "true" if value else "false"
             if isinstance(value, (int, float)):
                 return repr(value)
+            # A structured param is a JS *literal*, not a string containing
+            # JSON: skills read ``VILLAINS[0].kind`` directly.  Validated as
+            # plain data by ParamSpec.coerce, so this cannot emit anything but
+            # an array or an object.
+            if isinstance(value, (list, dict)):
+                return json.dumps(value)
             return json.dumps(text)
 
         out = PLACEHOLDER_RE.sub(repl, body)

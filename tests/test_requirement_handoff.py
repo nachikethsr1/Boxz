@@ -70,21 +70,34 @@ def test_a_adventure_game_with_a_robot_villain_is_built_with_one(planner):
     assert params["ability"], "a villain with no ability is not the character asked for"
     assert "robot" in params["label"]
 
-    # The artifact, not the manifest: the kind is a literal in the source, and
-    # the robot branch draws robot parts rather than a generic rectangle.
+    # The artifact, not the manifest.  A single-villain project configures the
+    # skill with scalar parameters and the skill builds one villain from them;
+    # a multi-villain one passes a cast.  Both are asserted behaviourally, so
+    # this test does not pin the shape of the generated literal.
     source = _source(planner)
-    assert 'var KIND = "robot";' in source
     assert "ctx.fillRect(v.x + v.w * 0.2" in source, \
         "the robot branch of the drawing code is not in the artifact"
+    page = _probe(planner, [
+        ("is_robot", "BOXZ.withRole('villain')[0].kind === 'robot'"),
+        ("exactly_one", "BOXZ.withRole('villain').length === 1"),
+    ])
+    assert page["is_robot"] == "pass"
+    assert page["exactly_one"] == "pass"
 
 
 def test_a_robot_villain_is_not_drawn_as_a_dragon(planner):
-    """The revision must *replace* the drawing, not add a second one."""
+    """The revision must *replace* the villain, not add a second one."""
     planner.handle("build it", {"confirmed_requirements": ["villain is dragon"]})
     planner.handle("build it", {"confirmed_requirements": ["villain is robot"]})
-    source = _source(planner)
-    assert 'var KIND = "robot";' in source
-    assert 'var KIND = "dragon";' not in source
+    page = _probe(planner, [
+        ("exactly_one", "BOXZ.withRole('villain').length === 1"),
+        ("is_robot", "BOXZ.withRole('villain')[0].kind === 'robot'"),
+        ("no_dragon", "BOXZ.withRole('villain').every(function(v){return v.kind!=='dragon'})"),
+    ])
+    assert page["exactly_one"] == "pass", \
+        "a revision must replace the villain, not spawn a second one"
+    assert page["is_robot"] == "pass"
+    assert page["no_dragon"] == "pass"
 
 
 # --------------------------------------------------------------------- B

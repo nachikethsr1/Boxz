@@ -42,7 +42,7 @@ from ..skills.schema import SkillError
 from .blueprint import (Blueprint, BlueprintError, RESEARCH_MODES, SkillChoice,
                         parse_blueprint, validate_semantic)
 from .requirements import (CAPABILITY_GAPS, DEFAULT_ROBOT_ABILITY, Requirement,
-                           RequirementSet, parse_requirements)
+                           RequirementSet, cast_from_context, parse_requirements)
 from .research import ResearchEngine
 from .understanding import (GENRES, Concept, Understood, _CONCEPT_INDEX,
                             skills_for_concepts, understand)
@@ -233,7 +233,7 @@ class DecisionEngine:
         # context and is applied here, before any skill is chosen, exactly as
         # negations are.  Passing it and then ignoring it was the defect: the
         # planner received the requirements and planned as if it had not.
-        requirements = parse_requirements(ctx.get("confirmed_requirements") or ())
+        requirements = cast_from_context(ctx)
         trace: List[str] = []
         if requirements:
             trace.append("requirements: " + requirements.summary())
@@ -482,6 +482,14 @@ class DecisionEngine:
             u.constraints.append(f"prefers {pref}")
             trace.append(f"R4: preference {pref!r}")
 
+        if requirements.villains:
+            # The whole cast, in order, so the villain skill can build N of them
+            # from one skill.  Kept on the reading because that is what the
+            # parameter builder receives.
+            u.villains = [v.to_dict() for v in requirements.villains]
+            trace.append("R3: cast " + ", ".join(
+                f"{v.identity}({v.kind})" for v in requirements.villains))
+
         # Recompute the skill list, because the concepts just changed.  The
         # understanding function is pure; this is the same call it makes.
         skills = skills_for_concepts(u.concepts, self.registry)
@@ -729,6 +737,38 @@ class DecisionEngine:
         if skill_id == "ui_overlay" and u.preferences.get("input") == "touch":
             # the pad is only shown when the game is meant to be played by touch
             out["show_touch"] = True
+        if skill_id == "villain" and getattr(u, "villains", None):
+            # A cast: one entry per villain, each with its own identity.  The
+            # skill builds every entry, so two villains are two objects with two
+            # behaviours rather than one object configured twice.
+            roster = []
+            for index, villain in enumerate(u.villains):
+                kind = str(villain.get("kind") or "villain")
+                entry = {
+                    "identity": str(villain.get("identity") or f"villain_{kind}"),
+                    "kind": kind,
+                    "label": f"{kind} (the villain)",
+                    "color": _VILLAIN_COLORS.get(kind, "#b06cff"),
+                }
+                width, height = _VILLAIN_SIZES.get(kind, (34, 40))
+                entry["width"], entry["height"] = width, height
+                if villain.get("ability"):
+                    entry["ability"] = villain["ability"]
+                if villain.get("health"):
+                    entry["health"] = int(villain["health"])
+                if villain.get("speed"):
+                    entry["speed"] = float(villain["speed"])
+                if villain.get("color"):
+                    entry["color"] = villain["color"]
+                if villain.get("final_boss"):
+                    entry["final_boss"] = True
+                # Stagger the start positions so two villains are visible as two
+                # things rather than overlapping into one.
+                entry["start_x"] = 0.72 - 0.18 * index
+                entry["start_y"] = 0.30 + 0.22 * index
+                roster.append(entry)
+            out["villains"] = roster
+            return out
         if skill_id == "villain":
             # The kind and the ability are *values*, carried from the turn that
             # decided them.  Without these two lines the skill would build with

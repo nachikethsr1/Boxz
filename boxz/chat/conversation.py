@@ -165,6 +165,80 @@ _ROLE_NOUNS = frozenset({
     "protagonist", "antagonist", "monster", "opponent", "avatar", "guy",
 })
 
+#: ---------------------------------------------------------------- villains
+#: The kinds a villain can be, as a regex alternation.  Built from the identity
+#: module's table so a new kind is added in one place.
+def _kind_pattern() -> str:
+    from .identity import KIND_WORDS
+    words = sorted({w for ws in KIND_WORDS.values() for w in ws},
+                   key=len, reverse=True)
+    return "|".join(re.escape(w) for w in words)
+
+
+_KIND = _kind_pattern()
+
+#: "Add a robot villain." / "another dragon villain" / "a third robot".
+_ADD_VILLAIN = re.compile(
+    r"\b(?:add|create|introduce|spawn|put in|include)\s+"
+    r"(?:another|a second|a third|one more|a new|an?)?\s*"
+    r"(?:(?P<kind>" + _KIND + r")\s+)?"
+    r"(?:villain|antagonist|bad ?guy|boss)\b"
+    r"|\b(?:another|a second|a third|one more)\s+(?P<kind2>" + _KIND + r")\b"
+    r"|\b(?:a|an)\s+(?P<kind3>" + _KIND + r")\s+(?:villain|antagonist|boss)\b",
+    re.I)
+
+#: "Remove the robot." / "delete the dragon villain" / "drop the ghost".
+_REMOVE_VILLAIN = re.compile(
+    r"\b(?:remove|delete|drop|get rid of|take out|cut)\s+"
+    r"(?:the\s+|that\s+|my\s+)?(?P<kind>" + _KIND + r")\b"
+    r"|\b(?:remove|delete|drop|get rid of)\s+(?:the\s+)?villain\b", re.I)
+
+#: "Give the robot a laser." / "The dragon has fire breath."
+_GIVE_ABILITY = re.compile(
+    r"\b(?:give|teach|equip)\s+(?:the\s+|my\s+)?(?P<kind>" + _KIND + r")\b"
+    r"[^.]{0,24}?(?:a|an|the)?\s*(?P<value>[a-z][a-z0-9 _-]{1,24})"
+    r"|\bthe\s+(?P<kind2>" + _KIND + r")\s+has\s+(?:a|an)?\s*"
+    r"(?P<value2>[a-z][a-z0-9 _-]{1,24})", re.I)
+
+#: "The robot should have 3 health." / "give the dragon 5 health".
+_GIVE_HEALTH = re.compile(
+    r"\b(?:the\s+)?(?P<kind>" + _KIND + r")\b[^.]{0,20}?"
+    r"(?P<value>\d{1,2})\s*(?:health|hp|hits|lives)\b"
+    r"|\bgive\s+the\s+(?P<kind2>" + _KIND + r")\s+(?P<value2>\d{1,2})\b", re.I)
+
+#: "Make the dragon the final boss." / "the dragon is the boss".
+_MAKE_BOSS = re.compile(
+    r"\b(?:the\s+)?(?P<kind>" + _KIND + r")\b[^.]{0,16}?"
+    r"(?:final boss|the boss|main villain|end ?boss|last boss)\b", re.I)
+
+#: "Make the dragon a ghost." -- a kind *change*, not a new villain.
+_CHANGE_KIND = re.compile(
+    r"\b(?:make|turn|change)\s+(?:the\s+|my\s+)?(?P<old>" + _KIND + r")\s+"
+    r"(?:(?:in)?to\s+)?(?:a|an)\s+(?P<new>" + _KIND + r")\b"
+    r"|\bthe\s+(?P<old2>" + _KIND + r")\s+(?:is|should be|becomes)\s+"
+    r"(?:a|an)?\s*(?P<new2>" + _KIND + r")\b", re.I)
+
+#: A pronoun standing in for a villain: "make it stronger", "its ability".
+_PRONOUN_VILLAIN = re.compile(r"\b(?:it|its|him|her|them|they)\b", re.I)
+
+#: "Make it stronger." / "change its ability." -- a property change whose
+#: subject is a pronoun, so it resolves against the cast rather than a kind.
+_PRONOUN_PROPERTY = re.compile(
+    r"\b(?:make\s+(?:it|him|her|them)\s+(?P<adj>stronger|weaker|faster|"
+    r"slower|tougher|bigger|smaller|harder))\b"
+    r"|\b(?:change|boost|raise|lower|set)\s+(?:its|his|her|their)\s+"
+    r"(?P<prop>ability|health|speed|size)\b"
+    r"|\bgive\s+(?:it|him|her|them)\s+(?P<value>\d{1,2})\s*"
+    r"(?P<unit>health|hp)\b", re.I)
+
+#: "instead of a laser" -- the ability being replaced, so it is superseded
+#: rather than kept alongside the new one.
+_INSTEAD_OF = re.compile(r"\binstead of\s+(?:a|an|the)?\s*"
+                         r"(?P<value>[a-z][a-z0-9 _-]{1,24})", re.I)
+
+#: A phrase that names *which* villain a property turn is about.
+_ANY_KIND = re.compile(r"\b(?P<kind>" + _KIND + r")\b", re.I)
+
 #: A slot whose value a later turn can replace.  "the villain" is one; "enemies"
 #: (a plural population) is not, because three enemies can legitimately be three.
 _SETTING_A = re.compile(
@@ -193,6 +267,60 @@ _SLOT_ALIASES = {
 
 
 @dataclass
+class Villain:
+    """One antagonist the user designed, as state rather than as prose.
+
+    The identity is stable for the life of the conversation: changing the kind
+    ("make the robot a ghost") keeps ``villain_robot`` and changes ``kind``.
+    Two villains are two objects here, which is what stops the second one from
+    superseding the first.
+
+    ``slot`` is the memory key its own properties live under, derived from the
+    identity so there is one place the naming rule is expressed.
+    """
+
+    identity: str
+    kind: str = ""
+    ability: str = ""
+    health: int = 0
+    speed: float = 0.0
+    color: str = ""
+    final_boss: bool = False
+    #: The user's own words for the turn that created it, kept for a caveat.
+    source_text: str = ""
+    created: int = 0
+
+    @property
+    def slot(self) -> str:
+        from .identity import make_slot
+        return make_slot("villain", self.identity)
+
+    @property
+    def label(self) -> str:
+        return f"{self.kind or self.identity} (the villain)"
+
+    def to_dict(self) -> dict:
+        return {"identity": self.identity, "kind": self.kind,
+                "ability": self.ability, "health": self.health,
+                "speed": self.speed, "color": self.color,
+                "final_boss": self.final_boss,
+                "source_text": self.source_text, "created": self.created}
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "Villain":
+        return cls(
+            identity=str(data.get("identity") or ""),
+            kind=str(data.get("kind") or ""),
+            ability=str(data.get("ability") or ""),
+            health=int(data.get("health") or 0),
+            speed=float(data.get("speed") or 0.0),
+            color=str(data.get("color") or ""),
+            final_boss=bool(data.get("final_boss")),
+            source_text=str(data.get("source_text") or ""),
+            created=int(data.get("created") or 0))
+
+
+@dataclass
 class ConversationTurn:
     """One processed turn, with everything a caller needs to act on it.
 
@@ -215,11 +343,21 @@ class ConversationTurn:
     remembered: List[MemoryItem] = field(default_factory=list)
     reply: Any = None
     trace: List[str] = field(default_factory=list)
+    #: Villain identities this turn created or deleted, so a caller (and a test)
+    #: can see the cast change without diffing the whole state.
+    added_villains: List[str] = field(default_factory=list)
+    removed_villains: List[str] = field(default_factory=list)
+    #: Set when a reference could not be resolved: the reply must ask, and
+    #: nothing may be modified.
+    ambiguous: str = ""
 
     def to_dict(self) -> dict:
         return {"message": self.message, "turn": self.turn, "mode": self.mode,
                 "stage": self.stage, "action": self.action, "text": self.text,
                 "remembered": [m.id for m in self.remembered],
+                "added_villains": list(self.added_villains),
+                "removed_villains": list(self.removed_villains),
+                "ambiguous": self.ambiguous,
                 "understanding": (self.understanding.to_dict()
                                   if self.understanding is not None else None),
                 "reply": (self.reply.to_dict()
@@ -244,6 +382,13 @@ class ConversationState:
     memory: MemoryStore = field(default_factory=MemoryStore)
     #: Ids of the last few turns, so a caller can trace a claim to a turn.
     turns: List[int] = field(default_factory=list)
+    #: The antagonists the user has designed, in the order they were added.
+    #: One entry for a single-villain conversation, which is why the Patch 1
+    #: behaviour is the len==1 case of this list rather than a separate path.
+    villains: List[Villain] = field(default_factory=list)
+    #: The identity the conversation is currently discussing, so "give it more
+    #: health" has a referent.  Empty when nothing has been discussed yet.
+    active_villain: str = ""
 
     # ------------------------------------------------------------------ views
     @property
@@ -257,6 +402,60 @@ class ConversationState:
     def slot_value(self, slot: str) -> str:
         item = self.memory.current_value(slot)
         return item.value if item else ""
+
+    # ------------------------------------------------------------- villains
+    def villain(self, identity: str) -> Optional[Villain]:
+        for villain in self.villains:
+            if villain.identity == identity:
+                return villain
+        return None
+
+    @property
+    def sole_villain(self) -> Optional[Villain]:
+        """The only villain, or ``None`` when there are zero or several."""
+        return self.villains[0] if len(self.villains) == 1 else None
+
+    def villain_by_kind(self, kind: str) -> List[Villain]:
+        kind = (kind or "").strip().lower()
+        return [v for v in self.villains if v.kind == kind]
+
+    def add_villain(self, villain: Villain) -> Villain:
+        if self.villain(villain.identity) is None:
+            self.villains.append(villain)
+        return villain
+
+    def remove_villain(self, identity: str) -> bool:
+        before = len(self.villains)
+        self.villains = [v for v in self.villains if v.identity != identity]
+        return len(self.villains) != before
+
+    def resolve_villain(self, word: str = "") -> Tuple[Optional[Villain], str]:
+        """Which villain a reference means, and why.
+
+        Returns ``(villain, reason)``.  ``villain`` is ``None`` when the
+        reference is ambiguous or matches nothing, and ``reason`` then says
+        which -- the caller must ask rather than guess.  A reference is only
+        resolved when it names a kind, names an identity, or there is exactly
+        one villain for it to mean.
+        """
+        from .identity import kind_of
+        word = (word or "").strip().lower()
+        if word:
+            for villain in self.villains:
+                if villain.identity == word:
+                    return villain, f"named {villain.identity}"
+            matches = self.villain_by_kind(kind_of(word))
+            if len(matches) == 1:
+                return matches[0], f"the only {matches[0].kind}"
+            if len(matches) > 1:
+                return None, f"there are {len(matches)} {kind_of(word)} villains"
+            return None, f"there is no {word} villain"
+        if len(self.villains) == 1:
+            return self.villains[0], "the only villain"
+        if not self.villains:
+            return None, "there is no villain yet"
+        return None, (f"there are {len(self.villains)} villains "
+                      f"({', '.join(v.kind or v.identity for v in self.villains)})")
 
     def preferences(self) -> List[MemoryItem]:
         return [r for r in self.memory.records if r.kind == "preference"]
@@ -351,6 +550,8 @@ class ConversationState:
                 "topic": self.topic, "project": self.project,
                 "goal": self.goal, "next_action": self.next_action,
                 "turns": list(self.turns),
+                "villains": [v.to_dict() for v in self.villains],
+                "active_villain": self.active_villain,
                 "memory": self.memory.to_dict()}
 
     @classmethod
@@ -366,6 +567,9 @@ class ConversationState:
             turns=[int(t) for t in (data.get("turns") or [])],
         )
         state.memory = MemoryStore.from_dict(data.get("memory") or {})
+        state.villains = [Villain.from_dict(v)
+                          for v in (data.get("villains") or [])]
+        state.active_villain = str(data.get("active_villain") or "")
         return state
 
     def reset(self) -> None:

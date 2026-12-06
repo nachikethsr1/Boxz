@@ -42,7 +42,13 @@ __all__ = [
 #: to add objects" (fine).
 SLOT_KINDS = ("runtime", "object", "system", "ui", "style", "input")
 
-PARAM_TYPES = ("int", "float", "bool", "string", "color", "enum")
+#: ``json`` is a structured value -- a list of records, or a mapping -- for a
+#: skill whose configuration is genuinely a *set* of things rather than one
+#: scalar.  The villain skill needs it to describe N villains from one skill,
+#: because the composer refuses to compose the same skill twice (rule 5,
+#: namespacing) and a second skill id would be a second capability rather than
+#: a second instance.  It is validated here and emitted as a JS literal.
+PARAM_TYPES = ("int", "float", "bool", "string", "color", "enum", "json")
 
 
 class SkillError(ValueError):
@@ -68,6 +74,28 @@ class ParamSpec:
         if self.type == "enum" and not self.choices:
             raise SkillError(f"param {self.name!r}: enum needs choices")
 
+    def _coerce_json(self, value: Any) -> Any:
+        """A list or mapping of plain data, with the size a page can carry.
+
+        ``json.dumps`` is the validator: anything that cannot round-trip is not
+        configuration, it is a mistake.  The bound exists because this value is
+        substituted into the generated script, and an unbounded param is a way
+        to make a plan that cannot be composed.
+        """
+        if not isinstance(value, (list, dict)):
+            raise SkillError(
+                f"param {self.name!r}: expected a list or mapping, got "
+                f"{type(value).__name__}")
+        try:
+            text = json.dumps(value)
+        except (TypeError, ValueError) as exc:
+            raise SkillError(
+                f"param {self.name!r}: not serialisable ({exc})") from exc
+        if len(text) > 4000:
+            raise SkillError(
+                f"param {self.name!r}: too large ({len(text)} chars, max 4000)")
+        return value
+
     def coerce(self, value: Any) -> Any:
         """Validate and convert one value, or raise :class:`SkillError`.
 
@@ -91,6 +119,8 @@ class ParamSpec:
                 raise SkillError(
                     f"param {self.name!r}: expected #rgb or #rrggbb, got {value!r}")
             out = value.lower()
+        elif self.type == "json":
+            out = self._coerce_json(value)
         elif self.type == "enum":
             if value not in self.choices:
                 raise SkillError(

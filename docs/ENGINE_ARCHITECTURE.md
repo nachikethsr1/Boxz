@@ -442,6 +442,68 @@ Verified by `tests/test_requirement_handoff.py` (13 tests), which inspects the
 blueprint, the skill parameters and the generated `game.js`, and runs the
 artifact in the headless harness for the behavioural claims.
 
+## 12b. Identity, and why a role is not a character
+
+`boxz/chat/identity.py`, plus `conversation.py`, `requirements.py` and
+`decision.py`.
+
+§12a gave a confirmed requirement a *slot*, and the slot was keyed by role:
+`role:villain`. That is the right key for one antagonist and the wrong key for
+two, because a decision replaces whatever was in its slot and "the villain" is
+not one character once there are two of them. The measured failure was exact:
+
+```
+"Add a robot villain."   -> role:villain = robot
+"Add a dragon villain."  -> role:villain = dragon   (robot marked superseded)
+```
+
+Two characters were designed and one was built. The same collision ran the
+other way too: a second person in the conversation ("add a dragon") could not
+be distinguished from a revision of the first.
+
+The fix is one sentence: **identity is separate from kind.** A villain has a
+stable `identity` (`villain_robot`) and a mutable `kind` (`robot`, later
+`ghost`). The slot is keyed by identity, so:
+
+| slot | means |
+|---|---|
+| `role:villain` | the one antagonist, unnamed (every Patch 1 conversation) |
+| `role:villain:robot` | the antagonist whose identity is `villain_robot` |
+| `role:villain:robot.ability` | one property of that one antagonist |
+
+All three forms round-trip losslessly through `parse_slot`/`make_slot`, and the
+unnamed form keeps its Patch 1 meaning exactly, which is why a conversation
+that never names an identity needs no change. Identity is allocated
+deterministically (`villain_robot`, then `villain_robot_2`) and **changing the
+kind does not change it** -- `"make the dragon a ghost"` yields
+`kind: ghost` under `identity: villain_dragon`. That is the property that stops
+a look-change from becoming an identity change, and it is asserted directly.
+
+The consequences worth naming:
+
+* **A reference must be resolvable, or Boxz asks.** With two villains, "make it
+  stronger" has no answer, so the turn asks which villain and changes nothing.
+  It does not pick one. Naming a villain in an earlier turn establishes focus,
+  and *only* a property or kind turn does -- "add a robot, add a dragon, make it
+  stronger" would otherwise strengthen whichever was added last, arbitrarily.
+* **The cast travels as structure, not as prose.** `RequirementSet.villains` is
+  a list of `VillainSpec`; `cast_from_context()` fills it from the chat context
+  and the planner reads it directly. It is the same requirement set as §12a, not
+  a second system.
+* **One skill, N instances.** `Composer.compose()` refuses a skill selected
+  twice and rule 5 namespaces would collide, so a cast is one `villain` skill
+  with one `json`-typed `villains` parameter. `schema.py` gained the `json`
+  param type and the composer emits list/dict values structurally rather than
+  as a quoted string.
+* **A question is not a decision.** "What about a robot boss instead?" is
+  recorded as an idea and adds nothing.
+
+Verified by `tests/test_multi_villain.py` (18 tests) and by the 13 Patch 1
+tests, which still assert the same intent. Where those tests read a generated
+scalar literal (`var KIND = "robot"`) they now read the runtime cast instead --
+the skill emits a `CAST` array in both the one-villain and many-villain case,
+so the observation point moved and the assertions did not weaken.
+
 ## 13. Deliberate limits
 
 - No 3D, no multiplayer, no audio, no persistence of game state — these are
@@ -480,9 +542,21 @@ artifact in the headless harness for the behavioural claims.
 - A requirement about a *part* of the design maps to a skill through a fixed
   concept table. "The villain has three phases" is recorded and honoured as far
   as `health: 3`; it is not a state machine.
-- The project-attribution rule is per-project, not per-character. Two villains
-  in one project would share a slot, because the conversation layer keys
-  decisions by role ("villain") rather than by identity.
+- The project-attribution rule is per-project *and* per-identity (§12b). Two
+  villains in one project no longer share a slot, but the identity is allocated
+  from what the user said ("a robot") or the kind in force ("a dragon"), so two
+  villains of the same kind are told apart only by a numeric suffix
+  (`villain_dragon`, `villain_dragon_2`). The user cannot rename an identity,
+  and there is no way to refer to "the second dragon" unambiguously except by
+  its kind when the kinds differ.
+- Villain identity is resolved by regex over the message, not by the model. The
+  LUE was measured on nine phrasings and supplies no identity at all, so
+  "change its ability" works only because a *previous* turn established focus.
+  A reference whose antecedent is three turns back and unnamed will not resolve.
+- The `villains` parameter is a list, and a skill's parameters are validated
+  once at compose time. A cast is therefore fixed at build time: nothing in the
+  generated game can gain or lose a villain at runtime. Adding a villain
+  rebuilds.
 - Decision extraction is pattern-driven (copula and "make X a Y" forms) and
   slot-keyed from a small alias table. A decision phrased outside those forms is
   remembered as a turn, not as a decision.

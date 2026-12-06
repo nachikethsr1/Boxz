@@ -40,6 +40,13 @@
       // Integration is simple_movement's job; this only decides direction.
       if (e.x <= e.minX) { e.x = e.minX; e.vx = Math.abs(e.vx); }
       if (e.x >= e.maxX) { e.x = e.maxX; e.vx = -Math.abs(e.vx); }
+      // Keep the object inside the lane it owns, whatever moved it.  Contact
+      // damage from another skill can end the run mid-step, and this system
+      // does not run once the game is over -- but simple_movement does.  A
+      // lane is this skill's contract, so it is enforced here too rather than
+      // assumed to be the integrator's business.
+      if (e.x < e.minX) { e.x = e.minX; e.vx = Math.abs(e.vx); }
+      if (e.x > e.maxX) { e.x = e.maxX; e.vx = -Math.abs(e.vx); }
     }
   }, function (ctx) {
     for (var i = 0; i < enemies.length; i += 1) {
@@ -48,7 +55,7 @@
       ctx.fillStyle = e.color;
       ctx.fillRect(e.x, e.y, e.w, e.h);
     }
-  });
+  }, true);
 
   B.enemies = enemies;
 }(typeof window !== "undefined" ? window : this));

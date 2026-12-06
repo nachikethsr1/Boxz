@@ -104,6 +104,9 @@ class Understood:
     hero_kind: str = ""
     #: Abilities decided for a named object: {"villain": "laser"}.
     abilities: Dict[str, str] = field(default_factory=dict)
+    #: The antagonists, when the conversation supplied them as a cast.  Empty
+    #: for a single-villain request, which keeps the Patch 1 path unchanged.
+    villains: List[Dict[str, Any]] = field(default_factory=list)
     #: Things the user explicitly forbade ("no enemies", "without coins").
     #: Produced by the language engine and honoured by the planner; empty when
     #: nothing negated was recognised.
@@ -127,6 +130,7 @@ class Understood:
             "assumptions": list(self.assumptions),
             "villain": self.villain, "hero_kind": self.hero_kind,
             "abilities": dict(self.abilities),
+            "villains": list(self.villains),
             "negated_requirements": list(self.negated_requirements),
         }
 
