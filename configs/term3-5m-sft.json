@@ -1,0 +1,35 @@
+{
+  "_comment": "Patch 5 termination experiment. Identical to configs/boxz-live-5m.json except end_weight. Kept as a separate file so the historical live-5m run and its checkpoint remain reproducible; nothing here overwrites them. Run with: boxz sft --checkpoint checkpoints/live-5m/best --end-weight 3.0 --out checkpoints/term3-5m",
+  "run_name": "term3-5m",
+  "base_checkpoint": "checkpoints/live-5m/best",
+  "sft": {
+    "dataset": "data/sources/boxz_instruct_v2.jsonl",
+    "steps": 150,
+    "batch_size": 8,
+    "lr": 0.0001,
+    "min_lr": 0.00001,
+    "warmup_steps": 20,
+    "max_length": 192,
+    "weight_decay": 0.01,
+    "grad_clip": 1.0,
+    "eval_interval": 25,
+    "holdout": 16,
+    "patience": 8,
+    "replay_ratio": 0.15,
+    "replay_batches": 8,
+    "end_weight": 3.0,
+    "seed": 3,
+    "out_dir": "checkpoints/term3-5m"
+  },
+  "experiment": {
+    "question": "Does up-weighting the end-of-turn target make the model stop on its own?",
+    "baseline": "checkpoints/live-sft5m/best (end_weight=1.0, same steps/batch/lr)",
+    "measured_defect": "0 of 8 held-out prompts terminate naturally; every reply runs to the token cap",
+    "success_criteria": [
+      "at least 6 of 8 held-out prompts stop before the token cap",
+      "no reply emits an end token before generating at least 3 content tokens",
+      "training loss does not diverge"
+    ],
+    "known_limitation": "A higher end_weight fixes termination only. It cannot fix incoherent content; if outputs remain incoherent the cause is the pretraining corpus, not the end token."
+  }
+}

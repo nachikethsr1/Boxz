@@ -311,7 +311,8 @@ def cmd_info(args: argparse.Namespace) -> int:
 def cmd_sft(args: argparse.Namespace) -> int:
     from boxz.training.sft import InstructionTuner, SFTConfig
     cfg = SFTConfig(dataset=args.dataset, steps=args.steps, batch_size=args.batch_size,
-                    lr=args.lr, max_length=args.max_length, out_dir=args.out)
+                    lr=args.lr, max_length=args.max_length, out_dir=args.out,
+                    end_weight=args.end_weight)
     report = InstructionTuner(args.checkpoint, cfg).fit()
     _print(report)
     return 0
@@ -574,6 +575,10 @@ def build_parser() -> argparse.ArgumentParser:
     st.add_argument("--max-length", type=int, default=None,
                     help="example length in tokens (default: model context length)")
     st.add_argument("--out", default="checkpoints/sft")
+    st.add_argument("--end-weight", type=float, default=1.0,
+                    help="multiplier on the end-of-turn target (>=1.0). Default 1.0; "
+                         "3.0 experiments with stronger termination training, at the "
+                         "cost of a small reduction in gradient on every other token.")
     st.set_defaults(func=cmd_sft)
 
     es = sub.add_parser("eval-suite", help="capability evaluation of a checkpoint")

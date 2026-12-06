@@ -82,6 +82,11 @@ class SFTConfig:
         self.end_weight = end_weight
         self.seed = seed
         self.out_dir = out_dir
+        if float(end_weight) < 1.0:
+            raise ValueError(
+                f"end_weight must be >= 1.0 (got {end_weight}); below 1 it would "
+                "down-weight the only token that teaches termination")
+        self.effective_lr_scale_at_end_weight = 1.0  # filled in on first batch
         # Fail here rather than after loading a 30M checkpoint and tokenising a
         # dataset: a warmup longer than the run is the defect this guards.
         LRSchedule(mode="cosine", lr=lr, min_lr=min_lr,

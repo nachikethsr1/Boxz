@@ -133,9 +133,28 @@ def make_sft_batch(examples: List[InstructionExample], tokenizer: BPETokenizer,
     Prompt labels are masked to ``ignore_index``.  ``end_weight`` > 1 up-weights
     the end-of-turn target, because it occurs once per example while ordinary
     tokens occur ~170 times: without it the model learns the answer style but
-    never learns *to stop*, and every reply runs to the token cap (measured).
+    never learns *to stop*, and every reply runs to the token cap (measured:
+    0 of 8 prompts on the ``live-sft5m`` checkpoint terminated naturally).
+
+    Two consequences of the weighted-mean normalisation are worth stating,
+    because both are easy to get wrong:
+
+    * Weight is applied **only** where ``yy == end_id``.  The prompt is already
+      masked to ``-1`` and its weights are zeroed, so up-weighting cannot train
+      the model to emit an end token at the *start* of a reply -- it can only
+      make an end token more likely where an end token genuinely belongs.
+    * Because the loss divides by ``sum(weights)``, raising ``end_weight``
+      lowers the effective learning rate on every other target by
+      ``n / (n - 1 + end_weight)``.  At ``n = 63`` and ``end_weight = 3`` that
+      is a 5.0% reduction; the end token itself receives 3/1.05 = 2.9x its
+      former gradient.  ``end_share()`` reports this trade-off.
+
     Returns ``(xs, ys, ws)`` with ``ws=None`` when no weighting is requested.
     """
+    if end_weight < 1.0:
+        raise ValueError(
+            f"end_weight must be >= 1.0 (got {end_weight}); a value below 1 would "
+            "down-weight the only token that teaches the model to stop")
     rng = rng or np.random.default_rng()
     pad = tokenizer.pad_id
     end_id = tokenizer.special_id("<|end|>")
@@ -162,3 +181,30 @@ def make_sft_batch(examples: List[InstructionExample], tokenizer: BPETokenizer,
                     ws[i, :n] = seg
                 break
     return xs, ys, ws
+
+
+def end_share(weights: Optional[np.ndarray], targets: np.ndarray,
+              tokenizer: BPETokenizer) -> dict:
+    """Diagnostics for a weighted batch: how much of the loss is the end token.
+
+    Returns ``{"trained_targets", "end_targets", "end_weight_fraction",
+    "effective_lr_scale"}``.  ``effective_lr_scale`` is the factor by which
+    every non-end target's gradient is reduced relative to unweighted training,
+    which is the cost of up-weighting and is not obvious from the config alone.
+    """
+    end_id = tokenizer.special_id("<|end|>")
+    n = int((np.asarray(targets) != -1).sum())
+    n_end = int((np.asarray(targets) == end_id).sum())
+    if weights is None or n == 0 or n_end == 0:
+        return {"trained_targets": n, "end_targets": n_end,
+                "end_weight_fraction": float(n_end / n) if n else 0.0,
+                "effective_lr_scale": 1.0}
+    w = np.asarray(weights, dtype=np.float64)
+    wsum = float(w.sum())
+    return {
+        "trained_targets": n,
+        "end_targets": n_end,
+        "end_weight_fraction": float(w.sum(where=(np.asarray(targets) == end_id)) / wsum)
+        if wsum else 0.0,
+        "effective_lr_scale": float(n / wsum) if wsum else 1.0,
+    }
