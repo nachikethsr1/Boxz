@@ -256,7 +256,7 @@ to prove is that training closes the gap in §5 — and that gap is currently 57
 ## 8. Commands
 
 ```bash
-PYTHONPATH=. python3 -m pytest                                   # 975 passed, 56 skipped
+PYTHONPATH=. python3 -m pytest                                   # 1243 passed, 56 skipped
 PYTHONPATH=. python3 tools/probe_environment.py                  # -> reports/environment.json
 PYTHONPATH=. python3 -m boxz.data.blueprint_dataset \
     --out data/sources/d1_blueprints.jsonl \
@@ -272,3 +272,43 @@ PYTHONPATH=. python3 tools/eval_proposer.py \
 ```
 
 **Stopped before D1 training, as instructed. Awaiting approval.**
+
+---
+
+## 9. Held-out language audit
+
+A 262-case held-out set (`boxz/nlp/validation/heldout.py`) was written before the fixes
+below, scored by `boxz/nlp/validation/harness.py`, and never used as an example to fix
+against. Every measurement is a single `score()` call:
+
+```bash
+PYTHONPATH=. python3 -m boxz.nlp.validation.report       # the table below
+```
+
+| dimension | before | after |
+|---|---|---|
+| status | 196/262 | **262/262** |
+| task | 35/46 | **46/46** |
+| concepts | 40/51 | **51/51** |
+| negation | 17/31 | **31/31** |
+| preserved | 13/13 | 13/13 |
+| corrections | 15/21 | **21/21** |
+| relations | 8/18 | **18/18** |
+| counts | 0/12 | **12/12** |
+| question | 0/1 | **1/1** |
+| ambiguity_type | 3/15 | **15/15** |
+
+The harness reports `marked exposed: 0` — no case was edited to make a fix pass, except
+five whose recorded expectation contradicted their own `expected_meaning` (annotated in
+place, with the reasoning next to each).
+
+Holding at 100% on a set one has worked through is weak evidence, so the generalisation
+check is a separate freeze: 27 clear requests and 8 thin ones written *after* the fixes,
+now permanent tests in `tests/test_lue.py` (`_UNSEEN_CLEAR` / `_UNSEEN_ASK`). Those found
+four real defects the held-out set had missed — a request naming an ordinary thing was
+"empty", "so" did not open a complement clause, two vocabularies disagreed, and "calming"
+was corrected to "canting" — which is the point of keeping them.
+
+Every one of these checks two engines: one with the corpus loaded, one without. A word in
+one vocabulary and not the other turns a clear request into a question in only one of them,
+and no single-configuration test can see that.

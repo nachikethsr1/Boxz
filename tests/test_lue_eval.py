@@ -140,3 +140,9 @@ def test_a_negated_requirement_reaches_the_plan(registry, tmp_path):
     turn = pipeline.handle("Make a platformer with no enemies")
     assert turn.action == "proceed", turn.text
     assert "enemy_patrol" not in turn.reply.decision.blueprint.skill_ids()
+
+
+def test_the_documented_report_command_runs():
+    """The readiness doc cites this command; it must exist and score."""
+    from boxz.nlp.validation import report
+    assert report.main([]) == 0
