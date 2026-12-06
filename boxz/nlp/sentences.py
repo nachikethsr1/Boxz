@@ -527,10 +527,17 @@ def _role_confidence(clause: Clause,
     before = [e for e in entities if e[0] < action_index]
     after = [e for e in entities if e[0] > action_index]
     final_action = clause.action
+    # Every noun follows one preposition and the verb precedes it ("make a game
+    # with three hearts and enemies"): that is a list of things to include, not
+    # a relation between them, so there is no who-does-what to be unsure about.
+    if (not clause.subject and prep_index is not None and before == []
+            and all(e[0] > prep_index for e in after)):
+        return 0.75
     if not clause.subject:
-        # No actor named.  Common and harmless in a rule ("if you hit the wall
-        # you don't die") and in an impersonal request, so this stays a mild
-        # penalty; the detector decides when it matters.
+        # No actor found.  Common and harmless in a rule ("if you hit the wall
+        # you don't die") and in a negated list ("don't add enemies and don't
+        # add a boss"), so this stays a mild penalty; the detector decides when
+        # it matters.
         score -= 0.25
     elif not clause.target and len(before) < 2 \
             and not clause.relationship.endswith(("_over", "_on")):
@@ -544,7 +551,19 @@ def _role_confidence(clause: Clause,
     # undetermined; "a player and some enemies to avoid" is not, because the
     # trailing verb's subject is the player and nothing acts on the enemies.
     if len(before) >= 2 and prep_index is None and _is_transitive(clause.action):
-        score -= 0.45
+        # ...unless the nouns form a relative clause: "the coin the player
+        # collects" has the object first and the actor second, which English
+        # only allows when a relative clause is doing the work.  Both nouns
+        # must carry "the" and nothing may separate them -- a list with a verb
+        # between the nouns ("three hearts and enemies") is not that.
+        relative_clause = (
+            len(before) == 2
+            and all(lower[e[0] - 1] == "the" for e in before if e[0] > 0)
+            and before[1][0] - before[0][0] == 2
+            and clause.subject == before[0][1]
+        )
+        if not relative_clause:
+            score -= 0.45
     # A preposition that opens the clause ("over the enemy the player jumps")
     # is fronted word order, not a relation; the roles may be reversed.
     if prep_index is not None and prep_index < (action_index or 0):

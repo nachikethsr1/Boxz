@@ -773,3 +773,31 @@ def test_a_real_word_or_invented_name_is_not_rewritten(registry, word):
 def test_unambiguous_informal_spellings_are_expanded(informal, formal):
     """"pls" used to be "corrected" to "plus", which changes the sentence."""
     assert formal in normalize(f"make a game {informal}").text
+
+
+@pytest.mark.parametrize("text,status", [
+    # A list of nouns after one preposition has no who-does-what to resolve.
+    ("make a game with three hearts and enemies", "ready"),
+    ("make a game with five lives and ten coins", "ready"),
+    # ...and neither does a negated list, where no actor is named at all.
+    ("don't add enemies and don't add a boss", "ready"),
+    ("never add enemies and never add coins", "ready"),
+    # Object-first relative clause: the roles are fully determined.
+    ("the coin the player collects", "ready"),
+    # Genuinely undetermined word order must still ask.
+    ("player enemy jump", "needs_clarification"),
+])
+def test_word_order_only_asks_when_the_roles_are_really_undetermined(
+        engine, text, status):
+    assert engine.understand(text).status == status
+
+
+@pytest.mark.parametrize("text,status", [
+    ("add a bot named R2D2 and one named C3PO", "ready"),
+    ("add a hero named Bob and a villain named Rob", "ready"),
+    ("add two characters called Zeek and Zeke", "needs_clarification"),
+])
+def test_only_names_that_could_be_one_name_are_asked_about(engine, text,
+                                                           status):
+    """"Did you mean 'R2D2' and 'C3PO' to be the same character?" -- no."""
+    assert engine.understand(text).status == status

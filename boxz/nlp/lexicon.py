@@ -45,6 +45,13 @@ CACHE_PATH = pathlib.Path("data/nlp/lexicon.json")
 #: "the" as domain vocabulary would let it outrank real candidates when ranking
 #: corrections.
 CORE_WORDS: Dict[str, int] = {
+    # Introducing a name ("a bot named R2D2").  "named" itself is not a name,
+    # and without it in the vocabulary the engine asks whether "named" is a
+    # name the user wants kept.
+    "named": 800,
+    "called": 800,
+    "written": 600,
+    "titled": 600,
     "make": 1000,
     "makes": 900,
     "made": 900,

@@ -213,6 +213,14 @@ _HOSTILE_ACTIONS = frozenset((
     "touch", "destroy"))
 
 
+def _share_letters(a: str, b: str) -> bool:
+    """True when two names have enough letters in common to be one name.
+
+    A single shared character is not evidence: "R2D2" and "C3PO" have none.
+    """
+    return len(set(a) & set(b)) >= 2 or len(a) <= 3
+
+
 #: Two-word spellings of one game word.  Only the typos whose joined form is a
 #: word the engine acts on are listed; anything else would be invention.
 _JOINED_TYPOS = (
@@ -491,11 +499,14 @@ class LanguageUnderstandingEngine:
             unique = list(dict.fromkeys(introduced))
             if len(unique) >= 2 and not any(
                     a.type == "entity_identity" for a in result.ambiguities):
+                # Names that share no letters in the same positions are not
+                # one word misspelled: "R2D2" and "C3PO" differ everywhere.
                 pair = next(((a, b) for i, a in enumerate(unique)
                              for b in unique[i + 1:]
                              if a.lower() != b.lower()
                              and not self.detector._distinct_names(
-                                 a.lower(), b.lower())),
+                                 a.lower(), b.lower())
+                             and _share_letters(a.lower(), b.lower())),
                             None)
                 if pair:
                     result.ambiguities.append(Ambiguity(
