@@ -102,6 +102,19 @@ def unmask(text: str, kept: List[str]) -> str:
     return re.sub(rf"{_MASK_OPEN}(\d+){_MASK_CLOSE}", _sub, text)
 
 
+#: Unambiguous informal spellings.  Deliberately short: a word belongs here
+#: only when it has exactly one full form, so expanding it cannot change what
+#: the user meant.
+_INFORMAL = {
+    "pls": "please", "plz": "please", "plox": "please", "ty": "thank you",
+    "thx": "thanks", "u": "you", "ur": "your", "r": "are", "n": "and",
+    "wanna": "want to", "gonna": "going to", "gotta": "got to",
+    "dunno": "do not know", "lil": "little", "alot": "a lot",
+    "kinda": "kind of", "sorta": "sort of", "outta": "out of",
+    "cmon": "come on", "ima": "i am going to",
+}
+
+
 def normalize(text: str) -> NormalizedText:
     """Normalize without changing meaning.
 
@@ -112,6 +125,17 @@ def normalize(text: str) -> NormalizedText:
     changes: List[str] = []
 
     masked, kept = mask_protected(raw)
+
+    # Informal spellings that mean one specific word.  These are not typos to
+    # be *guessed* at -- the mapping is unambiguous -- and leaving them as
+    # unknown words made "pls" correct to "plus" and the whole request
+    # unrecognisable.
+    for informal, formal in _INFORMAL.items():
+        new = re.sub(rf"(?<!\w){informal}(?!\w)", formal, masked,
+                     flags=re.IGNORECASE)
+        if new != masked:
+            changes.append(f"informal: {informal} -> {formal}")
+            masked = new
 
     # Unicode: NFKC folds ligatures and fullwidth forms.  It is applied to the
     # masked text so a paths' characters are never folded.

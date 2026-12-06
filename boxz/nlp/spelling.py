@@ -338,6 +338,87 @@ class SpellingCandidateGenerator:
         return adjacent / differing
 
 
+#: Function words that are common *and* short: a rare rank here is noise in
+#: the corpus, not evidence of a typo.  "the" must never be "corrected".
+_COMMON_FUNCTION_WORDS = frozenset((
+    "the", "a", "an", "and", "or", "but", "if", "of", "to", "in", "on", "at",
+    "by", "for", "from", "with", "as", "is", "are", "was", "were", "be", "been",
+    "it", "its", "this", "that", "these", "those", "i", "you", "we", "they",
+    "he", "she", "him", "her", "them", "my", "your", "our", "their", "me",
+    "do", "does", "did", "can", "will", "would", "should", "not", "no",
+    "so", "than", "then", "there", "here", "when", "where", "what", "which",
+    "who", "how", "why", "all", "any", "some", "one", "two", "up", "down",
+    "out", "off", "over", "under", "into", "onto", "about", "like", "just"))
+
+
+#: Short everyday words whose corpus rank is low for the wrong reason (they
+#: are rare in public-domain prose) but which are never typos.
+_COMMON_CONTENT_WORDS = frozenset(
+    "four five six seven eight nine ten three two one zero hundred thousand "
+    "million first second third last next each every both few many much more "
+    "most less least half whole big small large long short high low fast slow "
+    "new old good bad dark light hard easy red blue green black white gold "
+    "left right top bottom plus minus times".split())
+
+
+def _is_plural_form(word: str) -> bool:
+    """True when the token looks plural as typed, including a mistyped "z"."""
+    return word.endswith(("s", "z"))
+
+
+def _stem(word: str) -> str:
+    """A crude English stem: enough to compare a word with its plural.
+
+    "enemies" -> "enemy", "boxes" -> "box", "collectibles" -> "collectible".
+    """
+    # A final "z" is an "s" typed one key over, which is the commonest plural
+    # typo: "coinz" is "coins".
+    if word.endswith("z") and len(word) > 3:
+        word = word[:-1] + "s"
+    if word.endswith("ies") and len(word) > 4:
+        return word[:-3] + "y"
+    if word.endswith("s") and len(word) > 3:
+        without_s = word[:-1]
+        if (word.endswith("es")
+                and without_s[:-1].endswith(("s", "x", "z", "ch", "sh", "o"))):
+            return word[:-2]
+        return without_s
+    return word
+
+
+def _first_edit_is_insertion_or_deletion(a: str, b: str) -> bool:
+    """True when the first difference between a and b is a missing letter.
+
+    "plformer"/"platformer": the mismatch is an absent "at".  "zorble"/
+    "zombie": the mismatch is "r" where "m" should be, which is a different
+    word rather than a typo of the same one.
+    """
+    a, b = a.lower(), b.lower()
+    if len(b) <= len(a):
+        return False
+    index = _shared_prefix(a, b)
+    # the extra characters in b, rest of the word continuing after them
+    for skipped in range(1, len(b) - len(a) + 1):
+        if b[index + skipped:] == a[index:]:
+            return True
+    return False
+
+
+def _shared_prefix(a: str, b: str) -> int:
+    count = 0
+    for x, y in zip(a.lower(), b.lower()):
+        if x != y:
+            break
+        count += 1
+    return count
+
+
+def _is_subsequence(needle: str, haystack: str) -> bool:
+    """True when every letter of needle appears in haystack, in order."""
+    it = iter(haystack)
+    return all(char in it for char in needle)
+
+
 class ContextualSpellingResolver:
     """Apply a candidate only when the sentence supports it.
 
@@ -377,32 +458,96 @@ class ContextualSpellingResolver:
 
     @staticmethod
     def _same_lemma(a: str, b: str) -> bool:
-        """True when two words differ only by a regular plural ending."""
-        def stem(word: str) -> str:
-            if word.endswith("ies") and len(word) > 4:
-                return word[:-3] + "y"
-            if word.endswith("es") and len(word) > 3:
-                return word[:-2]
-            if word.endswith("s") and len(word) > 3:
-                return word[:-1]
-            return word
-        return stem(a) == stem(b)
+        """True when two words are forms of one word, not two meanings.
 
+        "player"/"play" and "hearts"/"hurts" are not: a suffix that changes the
+        part of speech is a different word.  "coin"/"coins" and
+        "collectible"/"collectibles" are, and a tie between them is a grammar
+        question -- so the closer form is taken instead of asking the user.
+        """
+        sa, sb = _stem(a), _stem(b)
+        if sa == sb:
+            return True
+        for suffix in ("er", "ers", "ing", "ed", "ly", "ness", "ment", "ion"):
+            if sa == sb + suffix or sb == sa + suffix:
+                return False
+        return False
 
-    # ------------------------------------------------------------------
-    #: Parts of speech after which a *verb* cannot be the right reading.  "my
-    #: rom" is not English, so "rom" may be corrected; "the jum" likewise.
-    #: This is the small amount of grammar needed to avoid both failure modes
-    #: at once: never rewrite a real word, and still fix a real word used where
-    #: it cannot be one.
-    _DETERMINERS = frozenset(
-        "a an the my your his her its our their this that these those each "
-        "every some any no another".split())
+    def _inflection_fallback(self, token: str) -> Optional[Resolution]:
+        """Correct a misspelled *form* of a known word.
+
+        "colectable" is not close enough to "collectible" to clear the apply
+        floor, but "collect" is a known word and "-able" is a suffix the user
+        clearly meant.  Matching a known stem plus a real suffix is far less
+        risky than raising the floor, which would make the corrector rewrite
+        things it should leave alone.
+        """
+        lowered = token.lower()
+        for suffix in ("able", "ible", "tion", "sion", "ness", "ment",
+                       "ing", "ily"):
+            if not lowered.endswith(suffix) or len(lowered) <= len(suffix) + 2:
+                continue
+            stem = lowered[:-len(suffix)]
+            # The stem itself may be misspelled ("colect" for "collect"), so
+            # ask the candidate generator about it as well as exact forms --
+            # the suffix is what tells us these letters are a stem at all.
+            near = [c.word for c in self.generator.suggestions(stem)
+                    if self.vocab.known(c.word)]
+            # A game word beats a plain one of the same stem: "colectable"
+            # means the game's collectible, not the adjective "collectable".
+            near.sort(key=lambda w: not self.vocab.is_domain(w))
+            for candidate in near + [stem, stem + "e",
+                                     stem[:-1] if stem.endswith("e") else stem]:
+                if self.vocab.known(candidate) and len(candidate) >= 4:
+                    corrected = candidate + suffix
+                    # The -ible/-able ending is what changes, so compare the
+                    # words up to it rather than as subsequences.
+                    body = corrected.rstrip("ableible")
+                    for word in self.generator.suggestions(corrected):
+                        if (self.vocab.is_domain(word.word)
+                                and word.word.endswith(("ible", "able"))
+                                and word.word.rstrip("ibleable") == body):
+                            corrected = word.word
+                            break
+                    return Resolution(token, corrected, 0.7, True,
+                                      f"corrected to {corrected} (known stem "
+                                      f"'{candidate}' + suffix '{suffix}')")
+        return None
 
     def resolve_token(self, token: str,
                       context_words: Sequence[str]) -> Resolution:
         """Decide one token in the light of its sentence."""
         lower = token.lower()
+
+        # A misspelled form of a game word is corrected even though the typo
+        # itself is "known" to the lexicon: "colectable" is in the corpus, but
+        # no game request means it -- it means "collectible".  Restricted to
+        # domain words so ordinary vocabulary is still never rewritten.
+        if self.vocab.known(lower) and not self._inflection_fallback(lower) is None \
+                and self.vocab.rank(lower) < 400:
+            fallback = self._inflection_fallback(lower)
+            if fallback is not None and self.vocab.is_domain(fallback.corrected):
+                return fallback
+
+        # A *rare* spelling of a very common function word is almost always a
+        # typo for the common one: "were" for "where", "whit" for "with".  Only
+        # applies when the typed word is rare in the corpus and the candidate
+        # is one of the most frequent words in English, so real words are left
+        # alone.
+        if (self.vocab.known(lower) and self.vocab.rank(lower) < 100
+                and lower not in _COMMON_FUNCTION_WORDS
+                # "four" is a rare rank in prose, but it is a perfectly good
+                # word and "for" is not what the user meant.
+                and lower not in _COMMON_CONTENT_WORDS):
+            for suggestion in self.generator.suggestions(lower):
+                if (self.vocab.rank(suggestion.word) >= 2000
+                        and suggestion.distance <= 1
+                        and self.vocab.is_domain(suggestion.word) is False):
+                    return Resolution(
+                        token, suggestion.word, 0.7, True,
+                        f"corrected to {suggestion.word} (rare word "
+                        f"'{lower}' is one edit from the much more common "
+                        f"{suggestion.word})")
 
         # A word we know is left exactly as the user typed it.  Correcting known
         # words is how a corrector "fixes" a legitimate informal spelling -- and
@@ -461,19 +606,112 @@ class ContextualSpellingResolver:
             # and asking the user about it would be the unnecessary
             # clarification this engine is supposed to avoid.
             same_lemma = self._same_lemma(top.word, runner[1].word)
-            if gap < 0.06 and top_domain == runner_domain and not same_lemma:
+            stem = _stem(token.lower())
+            same_stem = [c for c in (top, runner[1])
+                         if _stem(c.word.lower()) == stem]
+            # ...if the two candidates share a stem that survives the typo.
+            # "enemys" stems to "enemy" like "enemies" does; "coinz" stems to
+            # "coinz" while "coins" stems to "coin" -- the z/s slip is common
+            # but not a rule the stemmer can assume.
+            if same_stem and same_stem[0].word.lower().endswith(
+                    "s") == token.lower().endswith(("s", "z")):
+                # A typo is a *form* of one word; the form the user typed tells
+                # which: "enemys" ends in -s, so it is the plural "enemies",
+                # while "coinz" does not and is the singular "coins" is not.
+                typed_plural = _is_plural_form(token.lower())
+                chosen = min(same_stem, key=lambda c: (
+                    c.word.lower().endswith("s") != typed_plural,
+                    c.distance, -len(c.word)))
+                return Resolution(token, chosen.word, round(top_score, 3), True,
+                                  f"corrected to {chosen.word} (score "
+                                  f"{top_score:.2f}, same stem and number as "
+                                  f"typed)",
+                                  alternatives=[c.word for c in same_stem
+                                                if c is not chosen])
+            if same_lemma:
+                # Two forms of one word are a grammar question, not a meaning
+                # question: take the closer one instead of refusing.  "playr"
+                # is "player", not "play"; "coinz" is "coins", not "coin".
+                # Prefer the form whose number the user typed: "enemys" is a
+                # plural, so "enemies" is right and "enemy" is not.
+                typed_plural = _is_plural_form(token.lower())
+
+                def rank(candidate):
+                    is_plural = candidate.word.lower().endswith("s")
+                    return (candidate.distance,
+                            is_plural != typed_plural,
+                            -len(candidate.word))
+
+                closer = min((top, runner[1]), key=rank)
+                return Resolution(token, closer.word, round(top_score, 3), True,
+                                  f"corrected to {closer.word} "
+                                  f"(score {top_score:.2f}, same word as "
+                                  f"{runner[1].word})",
+                                  alternatives=[runner[1].word])
+            if gap < 0.06 and top_domain == runner_domain:
+                # A dropped letter is the commonest typo, so when exactly one
+                # candidate contains the original in order, it is the one the
+                # user meant: "playr" is "player", not "play"; "harts" is
+                # "hearts", not "hurts".
+                # Compare with the suffix position removed, so "enemys" and
+                # "coinz" are about "enem"/"coin" rather than about the letters
+                # an inserted "i" happens to align with.
+                # Same stem plus the same number is the form the user typed:
+                # "enemys" is "enemies" (stem "enemy") and "coinz" is "coins".
+                # A plain subsequence test cannot see this -- "enemy" is not a
+                # subsequence of "enemies", because -y becomes -ies.
+                stem = _stem(token.lower())
+                same_stem = [c for c in (top, runner[1])
+                             if _stem(c.word.lower()) == stem]
+                if len(same_stem) == 1:
+                    chosen = same_stem[0]
+                    return Resolution(token, chosen.word, round(top_score, 3),
+                                      True,
+                                      f"corrected to {chosen.word} (score "
+                                      f"{top_score:.2f}, same stem as typed)",
+                                      alternatives=[runner[1].word])
+                body = token.lower().rstrip("s") if token.lower().endswith("s") \
+                    else token.lower().rstrip("z")
+                contains = [c for c in (top, runner[1])
+                            if _is_subsequence(body, c.word.lower())]
+                if len(contains) == 1:
+                    chosen = contains[0]
+                    return Resolution(token, chosen.word, round(top_score, 3),
+                                      True,
+                                      f"corrected to {chosen.word} (score "
+                                      f"{top_score:.2f}, contains the typed "
+                                      f"letters in order)",
+                                      alternatives=[runner[1].word])
                 return Resolution(
                     token, token, round(top_score, 3), False,
                     f"ambiguous spelling: {top.word} vs {runner[1].word} both fit",
                     alternatives=[top.word, runner[1].word])
 
+        fallback = self._inflection_fallback(token)
+        if fallback is not None:
+            return fallback
         if top_score < self.FLOOR:
             return Resolution(token, token, round(top_score, 3), False,
                               f"no confident correction (best {top.word} "
                               f"{top_score:.2f})",
                               alternatives=[c.word for _, c, _ in re_ranked[:3]])
 
-        apply = top_score >= self.APPLY
+        apply = top_score >= self.APPLY or (
+            # A game word two edits away is still the game word: "plformer" is
+            # "platformer".  The corpus-free vocabulary has a smaller candidate
+            # pool, so these score lower than they should.
+            # The shared prefix is what separates a typo of a game word from an
+            # invented name: "plformer" starts like "platformer", "zorble" does
+            # not start like "zombie".
+            self.vocab.is_domain(top.word) and top_score >= 0.65
+            and top.distance <= 2 and len(token) >= 6
+            and (_shared_prefix(token, top.word) >= 3
+                 # a missed letter right after a shared opening is the same
+                 # case: "plformer" for "platformer".  "zorble" for "zombie"
+                 # is not -- that is substitution, not a dropped letter.
+                 or (_shared_prefix(token, top.word) >= 2
+                     and _first_edit_is_insertion_or_deletion(
+                         token, top.word))))
         reason = (f"{top.word} (score {top_score:.2f}"
                   + (f", {overlap} context word(s)" if overlap else "") + ")")
         return Resolution(token, top.word, round(top_score, 3), apply,
