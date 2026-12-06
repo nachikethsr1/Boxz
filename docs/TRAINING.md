@@ -62,6 +62,37 @@ python -m boxz train --config configs/boxz-1m.json \
   --set resume=checkpoints/base-1m/step_300 --set max_steps=1600
 ```
 
+## 2a. The learning-rate schedule, and the constraint on it
+
+`LRSchedule` (`boxz/engine/optim.py`) is shared by pretraining, the mixture
+trainer, low-memory training and both SFT paths, so a fault in it reaches every
+run. It is linear warmup followed by cosine, linear, or flat.
+
+Two rules decide whether a configuration is coherent, and both are now enforced
+at construction:
+
+* **`warmup_steps` must not exceed `max_steps`.** The loop is
+  `while step < max_steps` and `get(step)` is read *before* the step is taken,
+  so the last step of a run is `max_steps - 1`. If warmup is longer than that,
+  the run ends inside warmup: the peak rate is never reached and decay never
+  begins. This is `UNREACHABLE_PEAK` and it is fatal.
+* **`warmup_steps == max_steps` is allowed but degenerate.** The peak is reached
+  on the final step and there is no decay phase. A two-step smoke test is a
+  legitimate thing to want, so this is reported by `LRSchedule.warnings()`
+  rather than rejected.
+
+The documented end-of-run rate is `min_lr` for a decaying schedule and `lr` for
+a flat one — `LRSchedule.at_end_of_run()`. Note that the final *update* sits one
+decay increment above it, because the step at `max_steps` is never taken; that
+gap is bounded to one increment and is asserted in
+`tests/test_lr_schedule.py::test_the_final_lr_matches_the_documented_schedule`
+rather than glossed over.
+
+`train --config ...` runs `preflight`, which now includes an `lr_schedule`
+check. A resume restores `max_steps` from the checkpoint through
+`LRSchedule.set_max_steps()`, which re-validates — a checkpoint cannot smuggle
+an incoherent horizon back in.
+
 ## 3. Instruction fine-tuning
 
 ```bash

@@ -135,6 +135,9 @@ def test_trainer_resume_rejects_changed_mixture_manifest(tmp_path: Path):
         data=DataConfig(vocab_size=tok.vocab_size),
         batch_size=1,
         max_steps=2,
+        # A 2-step run must warm up faster than TrainConfig's 100-step default,
+        # or warmup outlasts the run (see tests/test_lr_schedule.py).
+        warmup_steps=1,
         checkpoint_dir=str(tmp_path / "out"),
         mixture_manifest=str(man2_path),
         resume=str(ckpt_dir),

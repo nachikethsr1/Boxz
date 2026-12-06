@@ -307,6 +307,42 @@ def check_external_backup(paths: List["str | Path"]) -> Check:
 # ---------------------------------------------------------------------------
 # aggregate
 # ---------------------------------------------------------------------------
+def check_lr_schedule(cfg: dict) -> Check:
+    """Reject a warmup/decay combination that cannot complete during the run.
+
+    The measured defect this exists for: ``warmup_steps=500`` with
+    ``max_steps=400``.  The run stopped at step 399 with the learning rate at
+    ``399/500 = 80%`` of peak and ``min_lr`` never reached -- decay never began,
+    and nothing complained.  A preflight failure is far cheaper than discovering
+    that from a checkpoint's history.
+
+    The rule lives in :class:`~boxz.engine.optim.LRSchedule` so the config, the
+    trainer and this check cannot disagree.
+    """
+    from boxz.engine.optim import LRSchedule
+
+    missing = [k for k in ("max_steps", "warmup_steps", "lr", "min_lr")
+               if k not in cfg]
+    if missing:
+        # The schedule fields have working defaults in TrainConfig, so a config
+        # that omits them is not broken -- it uses them.  Say so instead of
+        # inventing a failure for a partially-written config.
+        return Check("lr_schedule", True,
+                     f"not specified; defaults apply "
+                     f"(missing {', '.join(missing)})")
+    try:
+        schedule = LRSchedule(
+            mode=cfg.get("schedule") or "cosine",
+            lr=cfg["lr"], min_lr=cfg["min_lr"],
+            warmup_steps=cfg["warmup_steps"], max_steps=cfg["max_steps"])
+    except ValueError as exc:
+        return Check("lr_schedule", False, str(exc))
+    detail = (f"{schedule.mode}: warmup {schedule.warmup_steps} of "
+              f"{schedule.max_steps} steps, peak {schedule.at_peak():.3e} -> "
+              f"end {schedule.at_end_of_run():.3e}")
+    return Check("lr_schedule", True, detail)
+
+
 def preflight(
     config_path: "str | Path",
     *,
@@ -336,6 +372,7 @@ def preflight(
         result.checks.append(Check("config", False, f"config unreadable: {exc}"))
         return result
     result.checks.append(Check("config", True, str(cfg_path)))
+    result.checks.append(check_lr_schedule(cfg))
 
     data_cfg = cfg.get("data", {}) or {}
     tok = tokenizer_path or data_cfg.get("tokenizer_path")

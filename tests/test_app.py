@@ -130,11 +130,11 @@ def test_sft_max_length_clamped_to_context(checkpoint):
     """Regression: SFT must never request sequences beyond the model's context."""
     from boxz.training.sft import InstructionTuner, SFTConfig
 
-    tuner = InstructionTuner(str(checkpoint), SFTConfig(steps=1, max_length=4096),
+    tuner = InstructionTuner(str(checkpoint), SFTConfig(steps=1, warmup_steps=0, max_length=4096),
                              verbose=False)
     assert tuner.cfg.max_length == 64  # checkpoint context_length
 
-    tuner2 = InstructionTuner(str(checkpoint), SFTConfig(steps=1, max_length=None),
+    tuner2 = InstructionTuner(str(checkpoint), SFTConfig(steps=1, warmup_steps=0, max_length=None),
                               verbose=False)
     assert tuner2.cfg.max_length == 64
 
@@ -153,8 +153,8 @@ def test_sft_holdout_is_disjoint_and_deterministic(checkpoint):
     """
     from boxz.training.sft import InstructionTuner, SFTConfig
 
-    a = InstructionTuner(str(checkpoint), SFTConfig(steps=1), verbose=False)
-    b = InstructionTuner(str(checkpoint), SFTConfig(steps=1), verbose=False)
+    a = InstructionTuner(str(checkpoint), SFTConfig(steps=1, warmup_steps=0), verbose=False)
+    b = InstructionTuner(str(checkpoint), SFTConfig(steps=1, warmup_steps=0), verbose=False)
 
     total = len(a.examples) + len(a.dev) + len(a.test)
     assert total >= 100
@@ -177,7 +177,7 @@ def test_sft_short_run_writes_best_checkpoint(checkpoint, tmp_path):
 
     out = tmp_path / "sft"
     tuner = InstructionTuner(str(checkpoint),
-                             SFTConfig(steps=2, batch_size=2, eval_interval=1,
+                             SFTConfig(steps=2, warmup_steps=0, batch_size=2, eval_interval=1,
                                        holdout=8, patience=0, out_dir=str(out)),
                              verbose=False)
     report = tuner.fit()

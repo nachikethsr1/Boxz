@@ -17,6 +17,7 @@ from typing import Dict, List, Optional
 import numpy as np
 
 from ..config import ModelConfig, TrainConfig
+from ..engine.optim import LRSchedule
 from ..data.instructions import load_instruction_file, make_sft_batch
 from ..engine.optim import AdamW, LRSchedule
 from ..engine.rng import make_rng, seed_everything
@@ -81,6 +82,10 @@ class SFTConfig:
         self.end_weight = end_weight
         self.seed = seed
         self.out_dir = out_dir
+        # Fail here rather than after loading a 30M checkpoint and tokenising a
+        # dataset: a warmup longer than the run is the defect this guards.
+        LRSchedule(mode="cosine", lr=lr, min_lr=min_lr,
+                   warmup_steps=warmup_steps, max_steps=steps)
 
     def to_dict(self) -> dict:
         return dict(self.__dict__)

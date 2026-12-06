@@ -164,10 +164,58 @@ returning `None` (the model path recorded it again → two user turns per
 message), and `reply_stream` never recorded the user message for a model turn
 (the next prompt was missing it). Both fixed; both asserted.
 
+## 4c. Patch 4 — the learning-rate schedule
+
+**Problem.** `checkpoints/boxz-30m-step400/config.json` trained with
+`warmup_steps=500` and `max_steps=400`. The run ended at step 399, still inside
+warmup, with lr `3.2e-4` — 80% of the intended peak `4e-4`. Cosine decay never
+began and `min_lr` (`4e-5`) was never reached. Nothing raised; the checkpoint's
+own history shows the linear climb stopping at `3.2e-4`.
+
+`configs/boxz-30m.json`, the maintained 30M config, is **not** defective: it has
+`max_steps=20000, warmup_steps=500`. Only the saved run config was broken. It is
+left untouched as historical evidence.
+
+**Fix.** `LRSchedule.__post_init__` now validates, reporting every fault at once:
+
+| rule | severity |
+|---|---|
+| `warmup_steps > max_steps` | fatal — the peak is never reached |
+| `warmup_steps == max_steps` | advisory — no decay phase (short smoke runs) |
+| non-positive / non-finite `lr` | fatal |
+| negative / non-finite `min_lr`, or `min_lr > lr` | fatal |
+| `min_lr == lr` on a decaying mode | fatal — nothing would decay |
+| unknown mode, negative or non-integer steps | fatal |
+
+`LRSchedule.set_max_steps()` re-validates, and `Trainer.resume` uses it, so a
+checkpoint cannot restore an incoherent horizon. `preflight` gained an
+`lr_schedule` check, so `train --config` refuses before loading anything.
+`SFTConfig` validates on construction too.
+
+**Corrected config.** `configs/boxz-30m-step400-corrected.json`:
+`max_steps 1000`, `warmup_steps 50`, `lr 4e-4`, `min_lr 4e-5` — same 10:1 ratio
+as the rest of the 30M family, warmup 5% of the run rather than 100%.
+
+| step | before (400/500) | after (1000/50) |
+|---|---|---|
+| 0 | 8.0e-7 | 8.0e-6 |
+| peak | never reached | 4.0e-4 at step 49 |
+| final update | 3.2e-4 (80% of peak) | 4.04e-5 |
+| documented end | — | 4.0e-5 (`min_lr`) |
+
+**Verified by** `tests/test_lr_schedule.py` (42 tests) and by stepping a real
+`Trainer` for 60 steps and reading the applied lr: peak exact at step 9,
+monotone decay after, ending 4.04e-5.
+
+**Test fixtures changed, not assertions.** Five short-run fixtures inherited
+`warmup_steps=100` (pretrain) or `20` (SFT) while asking for 2–4 steps — the same
+incoherence, in test code. They now set a warmup that fits. No assertion was
+weakened.
+
 ## 5. Current measured state
 
 ```
-suite   1409 passed, 57 skipped   (1382 + 26 new for patch 3; baselines preserved)
+suite   1451 passed, 57 skipped   (1409 + 42 new for patch 4; baselines preserved)
 audit   262/262 dimensions, 0 exposed
 build   2-villain cast -> verified, 11 skills, 33 behaviour checks, 0 failures
 ```

@@ -234,7 +234,9 @@ class Trainer:
             except (KeyError, TypeError, ValueError):  # pragma: no cover
                 pass
         if "schedule_max_steps" in ckpt.train_state:
-            self.schedule.max_steps = int(ckpt.train_state["schedule_max_steps"])
+            # Validated: a resumed run must continue on a schedule that is
+            # still coherent, not merely on whatever the checkpoint recorded.
+            self.schedule.set_max_steps(int(ckpt.train_state["schedule_max_steps"]))
         self._say(f"[train] resumed from {path} at step {self.step}")
 
     # ------------------------------------------------------------------

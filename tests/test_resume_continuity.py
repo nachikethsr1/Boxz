@@ -65,6 +65,7 @@ def test_resume_continuity_bit_identical_with_dropout_and_grad_accum(tmp_path: P
         max_steps=2,
         lr=1e-3,
         min_lr=1e-4,
+        # max_steps is widened to 4 below; warmup must still fit inside it.
         warmup_steps=1,
         eval_interval=100,
         checkpoint_interval=2,
@@ -72,7 +73,7 @@ def test_resume_continuity_bit_identical_with_dropout_and_grad_accum(tmp_path: P
         seed=42,
     )
     trainer_b1 = Trainer(cfg_b1, corpus=corpus, tokenizer=tok, verbose=False)
-    trainer_b1.schedule.max_steps = 4
+    trainer_b1.schedule.set_max_steps(4)
     trainer_b1.fit()
     ckpt_path = trainer_b1._save("step_2")
     trainer_b1.close()
@@ -136,6 +137,7 @@ def test_resume_continuity_mixture_sampler_rng_and_next_batch(tmp_path: Path):
         batch_size=1,
         grad_accum_steps=1,
         max_steps=4,
+        warmup_steps=1,          # must fit inside a 4-step run
         eval_interval=100,
         checkpoint_interval=100,
         checkpoint_dir=str(tmp_path / "mix_a"),
@@ -156,6 +158,7 @@ def test_resume_continuity_mixture_sampler_rng_and_next_batch(tmp_path: Path):
         batch_size=1,
         grad_accum_steps=1,
         max_steps=2,
+        warmup_steps=1,          # the horizon widens to 4 below; warmup must fit
         eval_interval=100,
         checkpoint_interval=2,
         checkpoint_dir=str(tmp_path / "mix_b"),
@@ -163,7 +166,7 @@ def test_resume_continuity_mixture_sampler_rng_and_next_batch(tmp_path: Path):
         seed=7,
     )
     tb1 = Trainer(cfg_b1, corpus=corpus, tokenizer=tok, verbose=False)
-    tb1.schedule.max_steps = 4
+    tb1.schedule.set_max_steps(4)
     tb1.fit()
     ckpt = tb1._save("step_2")
     tb1.close()
@@ -175,6 +178,7 @@ def test_resume_continuity_mixture_sampler_rng_and_next_batch(tmp_path: Path):
         batch_size=1,
         grad_accum_steps=1,
         max_steps=4,
+        warmup_steps=1,          # must fit inside a 4-step run
         eval_interval=100,
         checkpoint_interval=100,
         checkpoint_dir=str(tmp_path / "mix_b"),

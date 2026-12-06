@@ -114,6 +114,9 @@ def test_gradient_accumulation_matches_larger_batch(small_setup):
     cfg.grad_accum_steps = 2
     cfg.batch_size = 4
     cfg.max_steps = 3
+    # The fixture's warmup (5) outlasted this 3-step run.  Not the point of the
+    # test, and exactly the incoherence LRSchedule now rejects.
+    cfg.warmup_steps = 1
     cfg.checkpoint_dir = str(Path(cfg.checkpoint_dir) / "accum")
     tr = Trainer(cfg, corpus=corpus, tokenizer=tok, verbose=False)
     tr.fit()
