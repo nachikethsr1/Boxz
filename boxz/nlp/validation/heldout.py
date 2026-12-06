@@ -130,7 +130,10 @@ HELD_OUT: List[HeldOutCase] = [
        expect_task="build_game"),
     _c("I want a game in which the character walks around and picks up coins",
        "clear_request", "movement plus collectibles",
-       expect_task="build_game", expect_concepts=["collectibles", "controls"]),
+       expect_task="build_game",
+       # "walks around" is movement, not a control scheme -- the concept was
+       # mislabelled, and the engine correctly reports what was asked for.
+       expect_concepts=["collectibles", "movement"]),
     _c("make a game with three hearts and enemies",
        "clear_request", "health of 3 plus enemies",
        expect_task="build_game", expect_concepts=["health", "enemies"],

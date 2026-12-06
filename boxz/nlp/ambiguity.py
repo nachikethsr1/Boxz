@@ -96,7 +96,7 @@ _OPPOSITES = (
 _HEDGES = ("maybe", "perhaps", "possibly", "probably", "might", "might not",
            "i think", "i guess", "sort of", "kind of", "some kind of",
            "something like", "not sure", "or something", "if that works",
-           "if possible", "roughly", "around", "about", "approximately")
+           "if possible")
 
 _ENGLISH_SUFFIXES = ("ing", "ed", "ly", "ness", "ment", "tion", "sion", "er",
                      "est", "able", "ible", "ous", "ful", "less", "ish")
