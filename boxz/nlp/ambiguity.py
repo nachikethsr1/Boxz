@@ -78,6 +78,44 @@ def _within(a: str, b: str, limit: int) -> bool:
     return previous[-1] <= limit
 
 
+#: Suffixes that mark ordinary English morphology rather than a name.  A word
+#: built from a known stem plus one of these is English the corpus lacks, not a
+#: proper noun.
+_ENGLISH_SUFFIXES = ("ing", "ed", "ly", "ness", "ment", "tion", "sion", "er",
+                     "est", "able", "ible", "ous", "ful", "less", "ish")
+
+#: Ordinary English words whose absence from a prose corpus says nothing about
+#: whether the user means them as a name.
+_COMMON_ENGLISH = frozenset(
+    "funny guys guy stuff things thing kind sort maybe perhaps probably "
+    "actually basically literally really very quite pretty rather somewhat "
+    "spawning spawning competing winning losing playing running jumping "
+    "hamlet sonnet poem story novel book movie film song music game games "
+    "once twice again already still yet soon later early late today tomorrow "
+    "yesterday morning evening night day week month year time times".split())
+
+
+def _looks_like_a_name(word: str) -> bool:
+    """Could this unknown word be a name the user wants preserved?
+
+    Evidence *for* a name: it is capitalised mid-sentence, or it has letters no
+    English word has ("qwen", "Xyra", "Zorblax").  Evidence *against*: it is an
+    ordinary English form built from a known stem, or it is on the common-word
+    list above.
+    """
+    lowered = word.lower()
+    if lowered in _COMMON_ENGLISH:
+        return False
+    if word[:1].isupper():
+        return True
+    if _looks_invented(lowered):
+        return True
+    for suffix in _ENGLISH_SUFFIXES:
+        if lowered.endswith(suffix) and len(lowered) > len(suffix) + 3:
+            return False
+    return True
+
+
 def _edit_distance_one(a: str, b: str) -> bool:
     """True when a and b are within one insertion, deletion, substitution or
     transposition -- i.e. the two could be one word misspelled."""
@@ -397,9 +435,15 @@ class AmbiguityDetector:
         #    spelling stage.  Only a word with *no* plausible known target is a
         #    genuine unknown term -- "boss" (a real word, no skill behind it) and
         #    "Zorblax" (a name) qualify; "platfomer" does not.
+        # An unknown word only blocks when it could plausibly be a name the
+        # user wants kept.  "funny", "guys", "spawning" and "competing" are
+        # ordinary English that the corpus simply lacks, and asking "is
+        # 'funny' a name you want me to keep?" for a joke is the kind of
+        # question that makes the engine unusable for a conversation.
         unresolved = [w for w in unknown_words
                       if spelling_scores.get(w.lower(), 1.0) < self.policy.entity_floor
-                      and not self._has_known_target(w)]
+                      and not self._has_known_target(w)
+                      and _looks_like_a_name(w)]
         if unresolved:
             names = ", ".join(sorted(set(unresolved))[:3])
             ambiguities.append(Ambiguity(

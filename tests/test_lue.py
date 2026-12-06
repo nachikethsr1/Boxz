@@ -735,3 +735,41 @@ def test_modification_vocabulary_does_not_need_the_corpus(engine, text):
     question instead of changing the thing."""
     u = engine.understand(text)
     assert not any(a.type == "unknown_term" for a in u.ambiguities)
+
+
+@pytest.mark.parametrize("typo,expected", [
+    ("enemys", "enemies"),
+    ("coinz", "coins"),
+    ("playr", "player"),
+    ("harts", "hearts"),
+    ("coines", "coins"),
+    ("scroe", "score"),
+    ("jumb", "jump"),
+    ("colectable", "collectible"),
+    ("plformer", "platformer"),
+])
+@pytest.mark.parametrize("load_corpus", [False, True])
+def test_a_typo_resolves_to_the_word_meant(registry, typo, expected, load_corpus):
+    """Each of these was left uncorrected by a different rule.  Both vocabulary
+    configurations are checked because production loads the corpus and the
+    tests do not, and the engine must not disagree with itself."""
+    v = Vocabulary(registry=registry, load_corpus=load_corpus)
+    resolver = ContextualSpellingResolver(SpellingCandidateGenerator(v), v)
+    assert resolver.resolve_token(typo, [typo]).corrected == expected
+
+
+@pytest.mark.parametrize("word", ["zorble", "qwen", "Zorblax", "with", "were"])
+def test_a_real_word_or_invented_name_is_not_rewritten(registry, word):
+    """A *candidate* is fine -- it is what the ambiguity question offers.  What
+    must not happen is the engine applying it and changing the meaning."""
+    v = Vocabulary(registry=registry, load_corpus=False)
+    resolver = ContextualSpellingResolver(SpellingCandidateGenerator(v), v)
+    assert not resolver.resolve_token(word, [word]).applied
+
+
+@pytest.mark.parametrize("informal,formal", [
+    ("pls", "please"), ("wanna", "want to"), ("lil", "little"),
+])
+def test_unambiguous_informal_spellings_are_expanded(informal, formal):
+    """"pls" used to be "corrected" to "plus", which changes the sentence."""
+    assert formal in normalize(f"make a game {informal}").text
