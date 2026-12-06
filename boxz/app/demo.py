@@ -239,7 +239,10 @@ def make_handler():
                     eng = _State.sessions.get(sid)
                     if eng is None:
                         from ..chat.engine import ChatEngine
-                        eng = ChatEngine(_State.model, _State.tokenizer, use_tools=True)
+                        # The layer is per-session state: it holds the memory
+                        # that makes "make it a robot instead" mean anything.
+                        eng = ChatEngine(_State.model, _State.tokenizer,
+                                         use_tools=True, use_conversation=True)
                         if len(_State.sessions) >= _State.max_sessions:
                             _State.sessions.pop(next(iter(_State.sessions)))
                         _State.sessions[sid] = eng

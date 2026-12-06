@@ -176,3 +176,24 @@ def test_banter_does_not_erase_memory(engine):
         _reply(engine, text)
     _reply(engine, "haha nice")
     assert engine.dialogue.state.slot_value("role:villain") == "robot"
+
+
+def test_the_demo_server_keeps_one_conversation_per_session():
+    """The served app is where the layer has to be, or none of this counts.
+
+    The demo builds a ``ChatEngine`` per session id, and for a while that
+    per-session engine was constructed without the layer -- so the app answered
+    "Brooo yoooooo" with "I do not know what 'Brooo' refers to" even though the
+    layer, and its tests, were green.  This pins the session engine to the layer.
+    """
+    import inspect
+
+    from boxz.app import demo
+
+    source = inspect.getsource(demo.make_server)
+    assert "use_conversation=True" in source, \
+        "the per-session engine must opt into the conversation layer"
+    # Both construction sites, not just one: the module-level engine and the
+    # per-session one were fixed at different times, and only one was caught.
+    assert source.count("ChatEngine(") == source.count("use_conversation=True"), \
+        "every ChatEngine built by the demo needs the layer"
