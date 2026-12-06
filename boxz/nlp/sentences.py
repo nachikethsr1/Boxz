@@ -286,8 +286,49 @@ def analyze_sentence(sentence: str) -> Clause:
     # An entity separated by "over/on/at" from the action is the *target* even
     # if it appears before the verb in a relative clause ("enemy player jumps
     # over" is word salad; see the ambiguity detector for that case).
-    if before:
-        clause.subject, clause.subject_surface = before[0][1], before[0][2]
+    # A negated entity is not an actor: "add coins add health no enemies" has
+    # no subject at all, and taking "enemies" as one changes the meaning.
+    negated_entities = {i for i, w in enumerate(lower) if _is_negator(w)}
+    # Only a negator *before* the noun negates it ("no enemies").  A negator
+    # after the noun scopes the verb instead ("enemy no attack player"), and
+    # dropping the actor there loses the subject of the clause.
+    actor_pool = [e for e in before
+                  if not any(0 <= e[0] - n <= 2 for n in negated_entities)]
+    # A list of things to add ("add coins add health add enemies") is not a
+    # relation at all, so nothing in it is an actor.  Two of these have to be
+    # present for that reading; one request verb and one noun is a sentence.
+    request_verbs = sum(1 for w in lower if w in _ADD_VERBS)
+    if request_verbs >= 2:
+        actor_pool = []
+    if actor_pool:
+        clause.subject, clause.subject_surface = actor_pool[0][1], actor_pool[0][2]
+    elif request_verbs >= 2:
+        # A list of things to add has no actor; do not invent one from the end
+        # of the clause either.
+        pass
+    elif action_index is not None and entity_positions:
+        # Verb first ("attacks the enemy the player"): English puts the actor
+        # last in this shape, so the *final* entity is the subject.  Reading
+        # the first one made the object the actor -- the word-order defect the
+        # held-out audit reproduced.  With a preposition ("jump the player over
+        # the enemy") the preposition already fixes the target, and the actor is
+        # the entity on the far side of it.
+        if prep_index is None:
+            last = entity_positions[-1]
+            if last[0] > action_index:
+                clause.subject, clause.subject_surface = last[1], last[2]
+                clause.notes.append("verb-initial: subject from clause end")
+        else:
+            pre_prep = [e for e in entity_positions
+                        if action_index < e[0] < prep_index]
+            if pre_prep:
+                clause.subject, clause.subject_surface = pre_prep[0][1], \
+                    pre_prep[0][2]
+                clause.notes.append("verb-initial: subject before preposition")
+    if after and prep_index is None and not before \
+            and clause.subject_surface == after[-1][2]:
+        # the last entity became the subject; it cannot also be the target
+        after = after[:-1]
     if after:
         # prefer an entity after the preposition, else the nearest after
         chosen = after[0]
@@ -325,9 +366,88 @@ def analyze_sentence(sentence: str) -> Clause:
     # ---- how sure are we about the roles? ---------------------------
     clause.confidence = _role_confidence(clause, entity_positions, action_index,
                                          prep_index, lower)
+    # Three or more *distinct* entities around one verb leaves one of them
+    # unassigned ("the player makes the enemy jump over the coin").  Repeats
+    # ("the player ... the player") are not extra things, and "you" is a helper,
+    # so neither triggers this.
+    distinct_entities = {lemma for _, lemma, _ in entity_positions} - {"player_you"}
+    # An enumeration ("add coins add health add enemies") names three things and
+    # no relation between them, so there is no relation to be unsure about.
+    if request_verbs >= 2:
+        distinct_entities = set()
+    if action_index is not None and len(distinct_entities) >= 3:
+        # A clause that also contains a second verb is a sequence of separate
+        # statements ("jump over the enemy then collect the coin", "chases the
+        # player and runs away"); each verb has its own pair.
+        directive_verbs = _directive_verbs(lower, entity_positions, action_index)
+        if len(directive_verbs) < 2:
+            clause.confidence = round(min(clause.confidence, 0.45), 3)
+            clause.notes.append(f"{len(distinct_entities)} entities, one verb")
     if clause.confidence < 0.6:
         clause.unresolved = True
     return clause
+
+
+#: Lemmas produced by request verbs rather than gameplay verbs.  They describe
+#: what the *user* wants, not what happens in the game.
+_META_ACTION_LEMMAS = frozenset((
+    "add", "create", "build", "make", "want", "need", "get", "give", "put",
+    "have", "use", "let", "start"))
+
+
+def _directive_verbs(lower: Sequence[str],
+                     entities: Sequence[Tuple[int, str, str]],
+                     action_index: int) -> List[int]:
+    """Indices of verbs that describe gameplay, optionally preceded by a noun.
+
+    Used only to tell one long relation from several short ones.
+    """
+    positions = {index for index, _, _ in entities}
+    found: List[int] = []
+    for index, word in enumerate(lower):
+        if not _ACTION_LOOKUP.get(word):
+            continue
+        if index == action_index or index in positions:
+            continue
+        if _ACTION_LOOKUP.get(word) in _META_ACTION_LEMMAS:
+            continue
+        # the verb must not be acting as a noun here ("enemies" is handled by
+        # the entity table, so anything left is a verb or a miss)
+        found.append(index)
+    found.insert(0, action_index)
+    return found
+
+
+#: Request verbs that enumerate things ("add coins add health").
+_ADD_VERBS = frozenset(("add", "adds", "include", "includes", "give", "gives",
+                        "put", "puts", "spawn", "spawns"))
+
+
+#: Words that join two actors into one compound subject.
+_COORDINATORS = frozenset(("and", "or", "nor", "plus"))
+
+
+def _coordinated_subjects(lower: Sequence[str],
+                          entities: Sequence[Tuple[int, str, str]],
+                          action_index: Optional[int]) -> List[str]:
+    """Entities joined to the subject by "and" before the verb.
+
+    "the box and the coin collide" has two actors and no way to tell which one
+    the request is about; "make a game with a player and some enemies to avoid"
+    has one actor (the player, avoiding) and one thing acted on.  Only the
+    first is ambiguous, and the difference is whether the verbs follow the
+    conjunction or sit between the entities.
+    """
+    if action_index is None:
+        return []
+    before = [e for e in entities if e[0] < action_index]
+    if len(before) < 2:
+        return []
+    joined = []
+    for (i, lemma_a, _), (j, lemma_b, _) in zip(before, before[1:]):
+        if any(word in _COORDINATORS for word in lower[i + 1:j]):
+            joined.extend([lemma_a, lemma_b])
+    return list(dict.fromkeys(joined))
 
 
 def _scope_negation(lower: Sequence[str],
@@ -362,6 +482,17 @@ def _scope_negation(lower: Sequence[str],
     return False, ""
 
 
+#: Verbs that need an object to mean anything in a game.
+_TRANSITIVE_ACTIONS = frozenset((
+    "attack", "collect", "hit", "touch", "affect", "interact", "chase", "swap",
+    "destroy", "damage", "kill", "shoot", "push", "pull", "carry", "throw",
+    "follow", "collide", "react", "hit", "hurt", "jump"))
+
+
+def _is_transitive(action: str) -> bool:
+    return (action or "") in _TRANSITIVE_ACTIONS
+
+
 def _role_confidence(clause: Clause,
                      entities: Sequence[Tuple[int, str, str]],
                      action_index: Optional[int],
@@ -378,18 +509,34 @@ def _role_confidence(clause: Clause,
         # no verb: an entity list, not a relation.  Fine for "add three coins",
         # but the caller decides whether that matters.
         return 0.75 if entities else 0.5
-    if not clause.subject:
-        score -= 0.25
-    if not clause.target and not clause.relationship.endswith(("_over", "_on")):
-        score -= 0.1
     before = [e for e in entities if e[0] < action_index]
     after = [e for e in entities if e[0] > action_index]
-    # two candidate subjects before one verb, no preposition to disambiguate
-    if len(before) >= 2 and prep_index is None:
+    final_action = clause.action
+    if not clause.subject:
+        # No actor named.  Common and harmless in a rule ("if you hit the wall
+        # you don't die") and in an impersonal request, so this stays a mild
+        # penalty; the detector decides when it matters.
+        score -= 0.25
+    elif not clause.target and len(before) < 2 \
+            and not clause.relationship.endswith(("_over", "_on")):
+        # An intransitive verb with one actor ("the player jumps", "the player
+        # and some enemies to avoid") is complete English.  Penalising the
+        # missing object as an ambiguity made the engine ask "who does what?"
+        # for perfectly clear requests.
+        score -= 0.1
+    # Two candidate subjects before one verb, no preposition to disambiguate,
+    # AND the verb needs an object.  "the box and the coin collide" is
+    # undetermined; "a player and some enemies to avoid" is not, because the
+    # trailing verb's subject is the player and nothing acts on the enemies.
+    if len(before) >= 2 and prep_index is None and _is_transitive(clause.action):
+        score -= 0.45
+    # A preposition that opens the clause ("over the enemy the player jumps")
+    # is fronted word order, not a relation; the roles may be reversed.
+    if prep_index is not None and prep_index < (action_index or 0):
         score -= 0.45
     # entity order does not match the usual subject-first reading
     if len(before) >= 2 and len(after) == 0 and prep_index is not None:
         score -= 0.2
-    if prep_index is not None and not after:
+    if prep_index is not None and not after and prep_index > action_index:
         score -= 0.2
     return round(max(0.0, min(1.0, score)), 3)

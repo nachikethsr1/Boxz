@@ -112,6 +112,7 @@ _NOT_A_NOUN = frozenset(
     "is are was were be been being can could would should will shall may might "
     "must do does did have has had want wants need needs get gets put puts "
     "make makes add adds include includes there here not no never without "
+    "all any at least just only both each every some more most less "
     "but and or so very just also only really please".split())
 
 
@@ -128,7 +129,9 @@ def _content_nouns(text: str) -> List[str]:
             continue
         if _is_negator_word(word):
             continue
-        out.append(word)
+        # Compare concepts, not surfaces: "coins" in one clause and "coin" in
+        # another are the same thing being asserted and denied.
+        out.append(ENTITY_NOUNS.get(word, word))
     return out[:3]
 
 
@@ -206,6 +209,94 @@ _NEGATED_BUILD = re.compile(
     r"\b(?:don'?t|do not|doesn'?t|never|stop)\s+(?:add|make|create|build|"
     r"include|put|spawn)\b", re.I)
 
+#: "X and Y <verb>" -- two actors coordinated, one verb.
+_COORDINATED_ACTORS = re.compile(
+    r"\b\w+\s+(?:and|or|nor)\s+(?:the\s+|a\s+|an\s+)?\w+\s+"
+    r"(?:\w+\s+)?(?:%s)\b" % "|".join(sorted(
+        ("hit", "collide", "touch", "swap", "fight", "interact", "affect"))),
+    re.I)
+
+#: Verbs that describe the *request*, not the game.  They must not be read as
+#: the gameplay action, or "make the platform do something" looks specified.
+_META_VERBS = frozenset((
+    "make", "makes", "made", "create", "creates", "build", "builds", "add",
+    "adds", "give", "gives", "want", "wants", "need", "needs", "let", "lets",
+    "put", "puts", "get", "gets", "have", "has", "use", "uses", "please"))
+
+
+#: Prepositions that create a relation between two nouns.
+_RELATION_PREPOSITIONS = frozenset((
+    "over", "on", "at", "toward", "towards", "into", "onto", "under", "above",
+    "below", "behind", "between", "through", "across", "around", "with",
+    "against", "past", "near", "to", "from", "by"))
+
+
+#: Words allowed between two entities that are still "run together".
+_BETWEEN_NOUNS = frozenset(("the", "a", "an", "that", "this", "those", "these",
+                            "and", "or", "nor", "some", "any"))
+
+
+#: Two or more verbs joined by "and" or "then": a sequence of rules, not one
+#: relation, so there are no roles left undetermined.
+_COUNTABLE_STATEMENTS = re.compile(
+    r"\b\w+(?:s|ed)?\s+(?:and|then)\s+(?:the\s+|a\s+)?\w+(?:s|ed)?\b.*"
+    r"\b(?:and|then)\b", re.I)
+
+#: "do something" as a stand-in for an action, not the auxiliary "do".
+_DO_SOMETHING = re.compile(r"\bdo(?:es)?\s+something\b", re.I)
+
+
+def _nouns_run_together(text: str) -> bool:
+    """True when two entity nouns are adjacent with no verb or preposition
+    between them ("player enemy jump", "the coin the player collects")."""
+    words = [_normalise(w) for w in (text or "").split()]
+    positions = [i for i, w in enumerate(words) if w in ENTITY_NOUNS]
+    if len(positions) < 2:
+        return False
+    first, second = positions[0], positions[1]
+    between = words[first + 1:second]
+    return bool(between) and all(w in _BETWEEN_NOUNS or not w for w in between)
+
+
+def _has_preposition(text: str) -> bool:
+    return any(_normalise(w) in _RELATION_PREPOSITIONS
+               for w in (text or "").split())
+
+
+def _fronted_preposition(text: str) -> bool:
+    """True when the clause opens with a preposition ("over the enemy ...")."""
+    for word in (text or "").split():
+        cleaned = _normalise(word)
+        if not cleaned:
+            continue
+        return cleaned in _RELATION_PREPOSITIONS
+    return False
+
+
+def _has_trailing_object(text: str) -> bool:
+    """True when the clause ends with a noun the verb could act on.
+
+    "a player and some enemies to avoid" ends in a determiner-led noun, which
+    makes the request directional; "the box and the coin collide" stops at the
+    verb.
+    """
+    words = [_normalise(w) for w in (text or "").split()]
+    for word in reversed(words):
+        if word in _NOT_A_NOUN or not word:
+            continue
+        return word in ENTITY_NOUNS or word in ("them", "it", "each", "other")
+    return False
+
+
+def _strip_meta_verbs(text: str) -> str:
+    return " ".join(w for w in (text or "").split()
+                    if _normalise(w) not in _META_VERBS)
+
+
+def _normalise(word: str) -> str:
+    return word.lower().strip(",.;:!?\"'()")
+
+
 #: A clause with a positive request in it plus a negation is only a candidate
 #: contradiction if the negation does not simply scope the build verb.
 _POSITIVE_CONTENT = re.compile(
@@ -259,6 +350,16 @@ class AmbiguityDetector:
             confidence.entity = min(confidence.entity, 0.35)
             notes.append("entity identity unverified")
 
+        # 2b. undetermined relation -- a verb with two possible actors, and
+        #     verbs that name no determinate action at all ("hit", "collide",
+        #     "affect").  Both cases leave the same thing unknown: what
+        #     actually happens between the entities, so they share a question.
+        undetermined = self._undetermined_relation(clauses)
+        if undetermined:
+            ambiguities.append(undetermined)
+            confidence.relationship = min(confidence.relationship, 0.35)
+            notes.append("undetermined relation")
+
         # 3. role ambiguity -- who does what
         #    Only meaningful when there are entities to assign.  A math question
         #    or a greeting has no clause structure to be ambiguous *about*, and
@@ -266,6 +367,11 @@ class AmbiguityDetector:
         #    would make the engine unusable for everything except games.
         for clause in clauses:
             if not clause.unresolved or clause.confidence >= self.policy.role_floor:
+                continue
+            # A clause with several "and"-joined statements ("jump and collect
+            # coins and avoid enemies") is a list of rules, not one relation
+            # whose roles are unknown.  Asking there drowned clear requests.
+            if _COUNTABLE_STATEMENTS.search(clause.text):
                 continue
             entity_count = len([w for w in _words(clause.text)
                                 if w in ENTITY_NOUNS])
@@ -401,6 +507,74 @@ class AmbiguityDetector:
             return self._identity_ambiguity(surfaces[0], surfaces[1], target)
 
         return None
+
+    #: Verbs that describe an effect without saying what it is.  "Make the
+    #: player hit the enemy" does not say whether the enemy dies, loses a life,
+    #: bounces, or makes a sound, and any of those is a different game.
+    _EFFECT_ONLY_VERBS = frozenset((
+        "hit", "hits", "affect", "affects", "interact", "interacts",
+        "collide", "collides", "touch", "touches", "react", "reacts",
+        "swap", "swaps", "do", "does", "fight", "fights"))
+
+    def _undetermined_relation(self, clauses) -> Optional[Ambiguity]:
+        """A relation the sentence does not pin down.
+
+        Three shapes, all reproduced by the held-out audit:
+
+        * two actors joined by "and" with no preposition -- "the box and the
+          coin collide" (which one is hit?) and "player and enemy swap";
+        * a verb that names an effect but not its result -- "make the player
+          hit the enemy", "make enemies affect the player";
+        * an action slot filled by a word with no meaning of its own -- "make
+          the platform do something".
+        """
+        for clause in clauses:
+            reduced = _strip_meta_verbs(clause.text)
+            words = [w for w in _words(clause.text) if w not in _NOT_A_NOUN]
+            effect_verb = next((w for w in _words(reduced)
+                                if w in self._EFFECT_ONLY_VERBS), None)
+            # The effect-verb rule needs a causative request ("make the player
+            # hit the enemy").  A plain statement of a rule -- "bullets hit the
+            # player", "the player shoots the enemies" -- already says who acts
+            # on whom, and questioning those broke 18 held-out cases.
+            causative = _strip_meta_verbs(clause.text) != clause.text.strip()
+            if effect_verb and effect_verb not in ("do", "does") and causative:
+                return self._relation_ambiguity(
+                    clause,
+                    reason=(f"'{effect_verb}' says something happens but not "
+                            f"what it does to the entities, and each outcome "
+                            f"is a different game"))
+            if _DO_SOMETHING.search(clause.text):
+                return self._relation_ambiguity(
+                    clause,
+                    reason=("'do something' names no action, so the game would "
+                            "behave in an arbitrary way"))
+            # A coordinated pair with no preposition and nothing after the verb
+            # ("the box and the coin collide").  With an object after the verb
+            # the sentence is directional and complete ("a player and some
+            # enemies to avoid"), so it must stay ready.
+            if len([w for w in words if w in ENTITY_NOUNS]) >= 2 \
+                    and _COORDINATED_ACTORS.search(clause.text) \
+                    and clause.relationship == "" \
+                    and not _has_trailing_object(clause.text):
+                return self._relation_ambiguity(
+                    clause,
+                    reason=(f"'{clause.text.strip()}' joins two actors with no "
+                            f"preposition, so which one the action happens to "
+                            f"is not stated"))
+        return None
+
+    @staticmethod
+    def _relation_ambiguity(clause, reason: str) -> Ambiguity:
+        return Ambiguity(
+            type="action_relationship",
+            items=[clause.text],
+            possible_interpretations=[
+                f"the first entity acts on the second",
+                f"the second entity acts on the first",
+                f"both affect each other",
+            ],
+            reason=reason, component="relationship", severity="blocking")
 
     def _near_duplicate_names(self, tokens: Sequence[str],
                               unknown: Sequence[str]) -> Optional[Ambiguity]:

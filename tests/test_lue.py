@@ -541,3 +541,125 @@ def test_two_pipelines_do_not_share_a_pending_question(registry):
     first.handle("Make a game with quenn and qween.")
     assert first.store.has_pending()
     assert not second.store.has_pending()
+
+
+# ---------------------------------------------------------------------------
+# Regressions found by the independent held-out audit.  Each of these was a
+# reproduced defect -- a closed loop of the same code agreeing with itself --
+# not a hypothetical edge case.
+# ---------------------------------------------------------------------------
+
+def test_a_definite_reference_that_is_found_is_also_resolved():
+    """'those controls' was detected and then never resolved, so every
+    resolvable follow-up became a question."""
+    ref = resolve_reference("those controls", "x",
+                            {"skills": ["keyboard_controls"]})
+    assert ref is not None and ref.resolved == "keyboard_controls"
+    ref = resolve_reference("that character", "x", {"characters": ["Xyra"]})
+    assert ref is not None and ref.resolved == "Xyra"
+
+
+def test_a_resolved_reference_is_complete_content(engine):
+    """'make it bigger' names no concept but does name a subject: the target
+    of the current project.  It must not ask 'what should the game do?'."""
+    u = engine.understand("make it bigger",
+                          context={"skills": ["collectible"],
+                                   "target": "coins"})
+    assert u.status == "ready"
+
+
+def test_an_unresolvable_reference_still_asks(engine):
+    u = engine.understand("remove it",
+                          context={"skills": ["collectible", "enemy_patrol"]})
+    assert u.status == "needs_clarification"
+    assert any(a.type == "unresolved_reference" for a in u.ambiguities)
+
+
+@pytest.mark.parametrize("text", [
+    "I want enemies but I don't want any enemies",
+    "no coins at all, but add ten coins",
+    "include a timer but there should be no timer",
+    "the player can fly but the player cannot fly",
+])
+def test_asserting_and_denying_the_same_thing_asks(engine, text):
+    u = engine.understand(text)
+    assert u.status == "needs_clarification"
+    assert any(a.type == "contradiction" for a in u.ambiguities)
+
+
+@pytest.mark.parametrize("text", [
+    "Make a platformer with no enemies",
+    "add coins but no enemies",
+])
+def test_a_single_negation_is_not_a_contradiction(engine, text):
+    assert engine.understand(text).status != "needs_clarification"
+
+
+@pytest.mark.parametrize("text", [
+    "make a game with a qwen and a quenn",
+    "make a game with a dragon and a dragn",
+    "add characters named Qween and Queen",
+    "add two characters called Zeek and Zeke",
+])
+def test_two_spellings_of_one_name_ask_which_was_meant(engine, text):
+    u = engine.understand(text)
+    assert u.status == "needs_clarification"
+    assert any(a.type == "entity_identity" for a in u.ambiguities)
+
+
+@pytest.mark.parametrize("text", [
+    "add a hero named Bob and a villain named Rob",
+    "make a game with heroes called Kai and Kaito",
+    "make a platformer with coins and gems",
+    "make a game with a wizard and a lizard",
+])
+def test_two_plainly_different_names_do_not_ask(engine, text):
+    """Bob/Rob differ in their first letter and Kai/Kaito is a stem plus a
+    longer name; asking about those is a false positive, not caution."""
+    u = engine.understand(text)
+    assert not any(a.type == "entity_identity" for a in u.ambiguities)
+
+
+@pytest.mark.parametrize("text", [
+    "make the player hit the enemy",
+    "make enemies affect the player",
+    "the box and the coin collide",
+    "let the player interact with coins",
+    "player and enemy swap",
+    "make the platform do something",
+])
+def test_an_effect_without_an_outcome_asks(engine, text):
+    u = engine.understand(text)
+    assert u.status == "needs_clarification"
+    assert any(a.type == "action_relationship" for a in u.ambiguities)
+
+
+@pytest.mark.parametrize("text", [
+    "the player shoots the enemies",
+    "enemies should chase the player",
+    "bullets hit the player",
+    "the player chases the enemy and the enemy runs away",
+    "make a game with a player and some enemies to avoid",
+    "make the player jump over the enemy",
+])
+def test_a_determined_relation_does_not_ask(engine, text):
+    assert engine.understand(text).status == "ready"
+
+
+def test_counts_are_reported_in_the_schema(engine):
+    u = engine.understand("make a game with five lives and ten coins")
+    assert u.counts.get("health") == 5
+    assert u.counts.get("collectibles") == 10
+
+
+def test_a_negated_entity_is_not_made_the_actor():
+    """'add coins add health no enemies' has no actor; taking 'enemies' as one
+    changes what was asked for."""
+    clause = analyze_sentence("add coins add health no enemies")
+    assert clause.subject != "enemy"
+
+
+def test_a_negator_after_the_noun_scopes_the_verb():
+    clause = analyze_sentence("enemy no attack player")
+    assert clause.subject == "enemy"
+    assert clause.negated

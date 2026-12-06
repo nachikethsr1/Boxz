@@ -155,6 +155,25 @@ CORE_WORDS: Dict[str, int] = {
     "same": 1000,
     "different": 900,
     "another": 900,
+    # Gradable adjectives a modification request is built from ("make it
+    # bigger", "make the screen darker").  Without these, every one of them is
+    # an "unknown term" and the engine asks a question instead of changing the
+    # thing -- the defect the held-out audit reproduced ten times.
+    "big": 900, "bigger": 900, "biggest": 800, "small": 900, "smaller": 900,
+    "tiny": 800, "huge": 800, "large": 800,
+    "fast": 900, "faster": 900, "fastest": 800, "quick": 900, "quicker": 800,
+    "slow": 900, "slower": 900,
+    "dark": 900, "darker": 900, "bright": 800, "brighter": 800, "light": 900,
+    "lighter": 800, "hard": 900, "harder": 900, "easy": 900, "easier": 900,
+    "high": 900, "higher": 900, "low": 900, "lower": 900, "long": 900,
+    "longer": 800, "short": 900, "shorter": 800, "wide": 800, "wider": 800,
+    "strong": 800, "stronger": 800, "weak": 800, "weaker": 800,
+    "far": 900, "further": 800, "near": 900, "closer": 800,
+    # Adverbs that carry the direction of a modification.
+    "away": 1000, "back": 1000, "up": 1000, "down": 1000, "again": 1000,
+    "together": 900, "forward": 900, "backward": 800, "sideways": 700,
+    "instead": 900, "otherwise": 800, "already": 900, "still": 1000,
+    "enough": 900, "too": 1000, "really": 900, "quite": 900, "much": 1000,
 }
 
 #: Vocabulary a corpus of public-domain prose will not teach us.  Curated by
@@ -242,6 +261,86 @@ def tokenize(text: str) -> List[str]:
     return _TOKEN_RE.findall(text or "")
 
 
+#: Verbs the parser uses to build a relation between two entities.  These are
+#: the ones the vocabulary must know; the rest of the action table is ordinary
+#: English the corpus already supplies.
+_RELATION_VERBS = (
+    "hit", "hits", "hit", "collide", "collides", "touch", "touches", "affect",
+    "affects", "interact", "interacts", "react", "reacts", "swap", "swaps",
+    "fight", "fights", "attack", "attacks", "chase", "chases", "follow",
+    "follows", "avoid", "avoids", "dodge", "dodges", "hurt", "hurts", "collect",
+    "collects", "grab", "grabs", "shoot", "shoots", "damage", "damages",
+    "destroy", "destroys", "kill", "kills", "jump", "jumps", "run", "runs",
+    "running", "move", "moves", "fly", "flies", "climb", "climbs", "swim",
+    "swims", "walk", "walks", "fall", "falls", "stand", "stands", "stop",
+    "stops", "start", "starts", "spin", "spins", "bounce", "bounces",
+)
+
+
+def _plural(noun: str) -> str:
+    """The English plural of a noun, or "" when it is already plural.
+
+    "enemy" -> "enemies", not "enemys": inventing the wrong form makes a
+    misspelling look like a known word and silently switches the corrector off.
+    """
+    if not noun or noun.endswith("s"):
+        return ""
+    if noun.endswith("y") and len(noun) > 1 and noun[-2] not in "aeiou":
+        return noun[:-1] + "ies"
+    if noun.endswith(("s", "x", "z", "ch", "sh")):
+        return noun + "es"
+    return noun + "s"
+
+
+def _inflections(word: str) -> Tuple[str, ...]:
+    """Plural and verb forms of one word, spelled the way English spells them.
+
+    "coin" -> "coins", "coin", "coined", "coining"; "collect" -> "collects",
+    "collected", "collecting".  Plain concatenation invents "coinse" and
+    "coines", and inventing them makes *misspellings* look like known words,
+    which silently disables the corrector.
+    """
+    if len(word) < 3 or word.endswith(("s", "ed", "ing", "ly")):
+        return ()
+    out = [word + "s", word + "ed", word + "ing"]
+    out.append(word + "es" if word.endswith(("s", "x", "z", "ch", "sh", "o"))
+               else word + "s")
+    if word.endswith("e"):
+        out.append(word + "d")
+        out.append(word[:-1] + "ing")
+    if len(word) > 2 and word[-1] not in "aeiou" and word[-2] in "aeiou":
+        out.append(word + word[-1] + "ing")
+        out.append(word + word[-1] + "ed")
+    return tuple(dict.fromkeys(o for o in out if o != word))
+
+
+def _words_the_engine_understands() -> Dict[str, int]:
+    """Every word the understanding engine itself gives meaning to.
+
+    Imported lazily: ``sentences`` imports ``lexicon``, so a module-level
+    import here would be circular.
+    """
+    from .sentences import ENTITY_NOUNS, _ACTION_LOOKUP
+    words: Dict[str, int] = {}
+    # Inflections matter: "coins" and "counts" are both one edit from "coines",
+    # and with only the base form known the corrector sees a tie and refuses --
+    # which is how a correct misspelling stops correcting.  Nouns get a plural;
+    # only verbs get a full conjugation, because "coined" is not a form of the
+    # noun "coin" and inventing it makes the typo "coines" resolve to nonsense.
+    for noun in ENTITY_NOUNS:
+        words[noun] = 800
+        plural = _plural(noun)
+        if plural:
+            words.setdefault(plural, 750)
+    # Only the verbs the parser reads as a *relation* ("hit", "collide",
+    # "affect") are added.  Looping over the whole action table also added
+    # "counts" (from "count"), which then tied with "coins" and stopped a real
+    # misspelling from correcting.
+    for verb in _RELATION_VERBS:
+        words[verb] = 800
+    return words
+
+
 class Vocabulary:
     """A frequency-ranked vocabulary with protection for user-defined words.
 
@@ -284,6 +383,15 @@ class Vocabulary:
             skill_words = self._from_registry(registry)
             self._merge(skill_words, "skills")
             self._domain.update(skill_words)
+
+        # The engine's own tables name words it treats as meaningful: relation
+        # verbs ("hit", "collide", "affect"), entity nouns ("box") and actions
+        # ("jump").  A word the parser acts on must never be offered for
+        # spelling correction -- without this, a vocabulary built without the
+        # corpus rewrites "hit" to "git" and "box" to "boxz", and the meaning
+        # changes silently.
+        self._merge(_words_the_engine_understands(), "engine")
+        self._domain.update(_words_the_engine_understands())
 
     # ---------------------------------------------------------------- loading
     @staticmethod
