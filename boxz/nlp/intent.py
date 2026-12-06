@@ -40,6 +40,13 @@ _NAMED_REF = re.compile(r"\bthat\s+(character|enemy|player|object|guy|one)\b",
                         re.I)
 _THOSE_REF = re.compile(r"\bthose\s+(controls|keys|buttons)\b", re.I)
 
+#: Ordinal references ("the second one", "the second enemy").  The ordinal is
+#: positional, so it only means something when the project's parts have an
+#: order -- see ``resolve_reference``.
+_ORDINAL_REF = re.compile(
+    r"\bthe\s+(first|second|third|fourth|fifth|last|other)\s+"
+    r"(one|thing|character|enemy|player|object|item|coin|level)\b", re.I)
+
 _DEFINITE_REFERENCES = (
     (re.compile(r"\bthat (character|enemy|player|object|guy|one)\b", re.I),
      "entity"),
@@ -220,6 +227,13 @@ def resolve_reference(surface: str, text: str,
                               "only one character in the project")
         return None
 
+    # ---- ordinal references --------------------------------------------
+    # "make the second one bigger": which part is "second" depends on the
+    # order the project lists its parts in, and the request does not say.
+    ordinal = _ORDINAL_REF.match(surface.strip())
+    if ordinal:
+        return None
+
     # ---- definite references -------------------------------------------
     # "those controls", "that character", "the second enemy" were *detected*
     # but never resolved here, so every one of them became an unresolved-
@@ -271,6 +285,12 @@ def find_references(text: str) -> List[Tuple[str, str, int, int]]:
     """
     found: List[Tuple[str, str, int, int]] = []
     consumed: List[Tuple[int, int]] = []
+
+    for match in _ORDINAL_REF.finditer(text):
+        if any(a <= match.start() < b for a, b in consumed):
+            continue
+        found.append((match.group(0), "ordinal", match.start(), match.end()))
+        consumed.append((match.start(), match.end()))
 
     for pattern, kind in _DEFINITE_REFERENCES:
         for match in pattern.finditer(text):

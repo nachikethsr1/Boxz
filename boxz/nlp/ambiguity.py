@@ -81,6 +81,14 @@ def _within(a: str, b: str, limit: int) -> bool:
 #: Suffixes that mark ordinary English morphology rather than a name.  A word
 #: built from a known stem plus one of these is English the corpus lacks, not a
 #: proper noun.
+#: Pairs a request cannot satisfy at the same time when both are stated as
+#: requirements.  Only unambiguous opposites, so "dark" and "bright" but not
+#: "big" and "small" (a big player in a small level is perfectly sensible).
+_OPPOSITES = (
+    ("dark", "bright"), ("black", "white"), ("silent", "loud"),
+    ("frozen", "moving"), ("invincible", "mortal"), ("never", "always"),
+)
+
 #: Hedges the user attached to a requirement.  The request is still a request,
 #: but "add some kind of obstacle maybe" asked for an obstacle *provisionally*,
 #: and building it as though it were certain would answer a question the user
@@ -847,6 +855,56 @@ class AmbiguityDetector:
                         reason=(f"'{clause.text}' asks for and against the "
                                 f"same thing"),
                         component="intent", severity="blocking")
+
+        # d. bare nouns and no verb at all ("enemy player enemy"): three things
+        # named with nothing said about them.  An entity *list* ("add coins and
+        # enemies") has a verb; this has none, so there is no relation to read
+        # and no request either.
+        # Only when the clause states no role at all.  "platformer three lives
+        # enemies" has "resource" as its subject and is a terse request; "enemy
+        # player enemy" states nothing about anyone.
+        # A clause whose nouns are *all* repeated ("enemy player enemy") states
+        # nothing; one with any distinct noun names things to include.
+        if len(clauses) == 1 and not clauses[0].action:
+            lower_words = [w for w in re.findall(r"[a-z']+",
+                                                clauses[0].text.lower())
+                           if w in ENTITY_NOUNS]
+            repeated = len(lower_words) >= 3 \
+                and len(set(lower_words)) < len(lower_words)
+            bare = _content_nouns(clauses[0].text) if repeated else []
+            # Two *distinct* things with no verb is undetermined ("enemy player
+            # enemy"); repeating one noun ("platformer three lives enemies") is a
+            # list, and a list needs nothing explained.
+            if len(bare) >= 2 and len(set(bare)) >= 2:
+                return Ambiguity(
+                    type="ambiguous_relationship",
+                    items=bare[:3],
+                    possible_interpretations=[
+                        f"{bare[0]} chases {bare[1]}",
+                        f"{bare[1]} chases {bare[0]}",
+                        "they damage each other",
+                    ],
+                    reason=(f"you named {', '.join(bare[:3])} but no verb, so "
+                            f"there is nothing connecting them"),
+                    component="intent", severity="blocking")
+
+        # c. an antonym pair stated as two requirements: "make it dark and also
+        # make it bright".  Neither noun repeats, so the positive/negative pair
+        # above cannot see it, but the two cannot both hold.
+        for a_word, b_word in _OPPOSITES:
+            if re.search(rf"\b{a_word}\b", text.lower()) \
+                    and re.search(rf"\b{b_word}\b", text.lower()):
+                return Ambiguity(
+                    type="contradiction",
+                    items=[a_word, b_word],
+                    possible_interpretations=[
+                        f"the {a_word} reading only",
+                        f"the {b_word} reading only",
+                        "a mix, e.g. a dark scene with bright UI",
+                    ],
+                    reason=(f"'{a_word}' and '{b_word}' cannot both describe "
+                            f"the same thing"),
+                    component="intent", severity="blocking")
 
         # b. invincible + takes damage
         if _INVINCIBLE.search(text) and _DAMAGE.search(text) \

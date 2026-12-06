@@ -827,3 +827,31 @@ def test_a_hedge_is_surfaced_without_blocking(engine):
 def test_a_firm_request_is_not_reported_as_hedged(engine):
     assert not [a for a in engine.understand("add an obstacle").ambiguities
                 if a.type == "hedged_request"]
+
+
+@pytest.mark.parametrize("text", [
+    "make it dark and also make it bright",
+    "make it silent and loud at the same time",
+])
+def test_two_opposite_requirements_contradict(engine, text):
+    """No noun repeats, so the positive/negative pair rule cannot see it."""
+    assert engine.understand(text).status == "needs_clarification"
+
+
+@pytest.mark.parametrize("text,status", [
+    # Bare nouns and no verb: nothing connects them, so nothing is stated.
+    ("enemy player enemy", "needs_clarification"),
+    # ...but a terse list is still a request.
+    ("platformer three lives enemies", "ready"),
+    ("add coins and enemies", "ready"),
+])
+def test_nouns_without_a_verb_only_ask_when_nothing_is_stated(
+        engine, text, status):
+    assert engine.understand(text).status == status
+
+
+def test_an_ordinal_reference_asks_which_one(engine):
+    """"the second one" depends on an order the request never gives."""
+    context = {"skills": ["create_player", "enemy_patrol"]}
+    assert engine.understand("make the second one bigger",
+                             context=context).status == "needs_clarification"
