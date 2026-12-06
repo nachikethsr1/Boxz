@@ -51,13 +51,18 @@ ACTIONS: Dict[str, Tuple[str, ...]] = {
              "hops", "bounce", "vault"),
     "move": ("move", "moves", "moving", "moved", "walk", "walks", "run",
              "runs", "steer", "drive", "control", "controls", "go"),
-    "collect": ("collect", "collects", "collecting", "pick", "picks", "grab",
-                "grabs", "gather", "gathers"),
-    "attack": ("attack", "attacks", "attacking", "hit", "hits", "shoot",
-               "shoots", "damage", "damages", "kill", "kills", "hurt", "hurts",
-               "strike", "strikes"),
-    "chase": ("chase", "chases", "follow", "follows", "pursue", "track"),
-    "avoid": ("avoid", "avoids", "dodge", "dodges", "escape", "flee"),
+    "collect": ("collect", "collects", "collecting", "collected", "pick",
+                "picks", "picked", "grab", "grabs", "grabbed", "gather",
+                "gathers"),
+    "attack": ("attack", "attacks", "attacking", "attacked", "hit", "hits",
+               "shoot", "shoots", "shot", "damage", "damages", "damaged",
+               "kill", "kills", "killed", "hurt", "hurts", "strike",
+               "strikes", "fire", "fires", "fired", "destroy", "destroys",
+               "destroyed"),
+    "chase": ("chase", "chases", "chased", "follow", "follows", "followed",
+              "pursue", "track"),
+    "avoid": ("avoid", "avoids", "avoided", "dodge", "dodges", "escape",
+              "flee"),
     "add": ("add", "adds", "adding", "include", "includes", "put", "puts",
             "create", "creates", "make", "makes", "spawn", "spawns"),
     "remove": ("remove", "removes", "delete", "deletes", "drop", "drops",
@@ -342,21 +347,31 @@ def analyze_sentence(sentence: str) -> Clause:
         clause.notes.append("preposition with no object after it")
 
     # ---- passive voice ----------------------------------------------
-    # "coins collect by player": the thing before the verb is the *object*, and
-    # the actor follows "by".  Left alone, this reads as subject=collectible
-    # action=collect target=player -- which is the opposite of what was said.
-    if action_index is not None and clause.subject == "collectible":
+    # "coins are collected by the player": the thing before the verb is the
+    # *object*, and the actor follows "by".  Left alone this reads as
+    # subject=collectible action=collect target=player -- the opposite of what
+    # was said.  The earlier rule handled only "collect"; every other verb in
+    # the table had the same problem.
+    if action_index is not None:
         by_index = next((i for i in range(action_index + 1, len(lower))
                          if lower[i] == "by"), None)
         if by_index is not None:
             actor = next(((i, l, s) for i, l, s in entity_positions
-                          if i > by_index and l in ("player", "enemy")), None)
+                          if i > by_index), None)
+            obj = next(((i, l, s) for i, l, s in entity_positions
+                        if i < action_index), None)
             if actor is not None:
                 clause.notes.append("passive voice: subject and object swapped")
                 clause.subject, clause.subject_surface = actor[1], actor[2]
-                clause.target, clause.target_surface = "collectible", \
-                    clause.text.split()[0].strip(",.;:")
+                clause.target, clause.target_surface = obj[1], obj[2]
                 clause.relationship = ""
+        elif (action_index > 0 and lower[action_index - 1] in ("is", "are",
+                                                              "was", "were")
+              and len(entity_positions) >= 2):
+            # "the player is damaged by enemies" -- the actor is after "by";
+            # without an actor the passive is still reversed, but there is
+            # nothing to promote, so leave it to the ambiguity check.
+            pass
 
     # ---- negation, scoped -------------------------------------------
     negated, scope = _scope_negation(lower, action_index)

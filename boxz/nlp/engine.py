@@ -65,6 +65,19 @@ CONCEPT_WORDS: Dict[str, Tuple[str, ...]] = {
     "style": ("style", "theme", "dark", "neon", "retro", "candy", "pastel",
               "bright", "colours", "colors"),
     "wrap": ("wrap", "wraps", "wrap around", "edges"),
+    # Technical vocabulary is a concept in its own right: "build it with
+    # typescript" and "make it run at 60fps" name something to do, and without
+    # an entry here the request had no meaning at all and asked what the game
+    # should do -- 8 of the 12 technical cases in the held-out audit.
+    "platform_tech": (
+        "canvas", "webgl", "shader", "shaders", "opengl", "threejs", "phaser",
+        "matter.js", "matterjs", "typescript", "javascript", "html", "css",
+        "requestanimationframe", "requestanimationframe", "loop", "fps",
+        "60fps", "30fps", "hitbox", "vec2", "vector", "sprite", "atlas",
+        "localstorage", "json", "api", "sdk", "npm", "node", "bundle",
+        "webpack", "vite", "fsm", "state machine", "delta time", "audio context",
+        "framerate", "frame rate", "renderer", "rendering", "resolution",
+    ),
 }
 
 #: What a negation on a concept means for the plan, phrased as the requirement
