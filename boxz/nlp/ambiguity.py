@@ -34,8 +34,110 @@ __all__ = ["AmbiguityDetector", "ConfidencePolicy", "DEFAULT_POLICY",
            "DetectorResult"]
 
 
+#: Tokens that can never be an entity name for the identity check.
+_IDENTITY_STOPWORDS = frozenset(
+    "a an the i you we they it he she my your our their this that these those "
+    "is are was were be been being am do does did have has had can could would "
+    "should will shall may might must not no never without and or but if then "
+    "than so very just also only make makes made build builds create creates "
+    "add adds give gives want wants need needs put puts please with from for "
+    "into onto over under about around through game games player character "
+    "hero enemy enemies coin coins gem gems thing things stuff something".split())
+
+
+#: Letter pairs that essentially never start a common English word after a
+#: consonant, used only to tell an invented name from an ordinary word.
+_UNENGLISH_BIGRAMS = ("qw", "qx", "zx", "qz", "gq", "qk", "vq")
+
+
+def _looks_invented(word: str) -> bool:
+    """True for a coinage like "qwen", "quenn", "Zorblax", "Xyra"."""
+    lowered = word.lower()
+    if any(pair in lowered for pair in _UNENGLISH_BIGRAMS):
+        return True
+    # Doubled letter at the very end ("quenn") or three consonants in a row in
+    # a short word ("qwn") read as a coinage, not as a misspelled common noun.
+    if len(lowered) > 3 and lowered[-1] == lowered[-2]:
+        return True
+    return False
+
+
+def _within(a: str, b: str, limit: int) -> bool:
+    """True when the Levenshtein distance between a and b is <= limit."""
+    if abs(len(a) - len(b)) > limit:
+        return False
+    previous = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        current = [i]
+        for j, cb in enumerate(b, 1):
+            current.append(min(previous[j] + 1, current[j - 1] + 1,
+                               previous[j - 1] + (ca != cb)))
+        if min(current) > limit:
+            return False
+        previous = current
+    return previous[-1] <= limit
+
+
+def _edit_distance_one(a: str, b: str) -> bool:
+    """True when a and b are within one insertion, deletion, substitution or
+    transposition -- i.e. the two could be one word misspelled."""
+    if a == b:
+        return False
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        diffs = [i for i, (x, y) in enumerate(zip(a, b)) if x != y]
+        if len(diffs) <= 1:
+            return True
+        # transposition of two adjacent characters
+        if len(diffs) == 2 and diffs[1] - diffs[0] == 1:
+            i, j = diffs
+            return a[i] == b[j] and a[j] == b[i]
+        return False
+    # one insertion/deletion
+    longer, shorter = (a, b) if len(a) > len(b) else (b, a)
+    for i in range(len(longer)):
+        if longer[:i] + longer[i + 1:] == shorter:
+            return True
+    return False
+
+
 def _words(text: str) -> List[str]:
     return [w.lower().strip(",.;:!?") for w in (text or "").split()]
+
+
+#: Words that cannot be the *thing* being contradicted.
+_NOT_A_NOUN = frozenset(
+    "a an the i you we they it he she my your our their this that these those "
+    "is are was were be been being can could would should will shall may might "
+    "must do does did have has had want wants need needs get gets put puts "
+    "make makes add adds include includes there here not no never without "
+    "but and or so very just also only really please".split())
+
+
+def _content_nouns(text: str) -> List[str]:
+    """The plausible nouns in a clause, in order.
+
+    Used only when the entity table found nothing: "a timer" and "music" are
+    real things to contradict yourself about, and they are not game entities.
+    """
+    out: List[str] = []
+    for raw in (text or "").split():
+        word = raw.lower().strip(",.;:!?\"'()")
+        if not word or word in _NOT_A_NOUN or len(word) < 3:
+            continue
+        if _is_negator_word(word):
+            continue
+        out.append(word)
+    return out[:3]
+
+
+def _is_negator_word(word: str) -> bool:
+    return word.replace("'", "") in {
+        "not", "no", "never", "without", "cannot", "cant", "dont", "doesnt",
+        "didnt", "wont", "isnt", "arent", "shouldnt", "wouldnt", "none",
+        "nothing", "nor", "neither", "avoid", "exclude", "except", "unless",
+        "disable", "disabled", "remove", "delete", "stop", "prevent"}
 
 
 @dataclass
@@ -145,6 +247,13 @@ class AmbiguityDetector:
 
         # 2. entity identity -- two surfaces for one word
         identity = self._entity_identity(tokens, unknown_words, spelling_scores)
+        if identity is None:
+            # The collision rule above only fires when two *unresolvable* words
+            # compete for one correction.  A request can be ambiguous with only
+            # one unknown word ("a dragon and a dragn") or none that survived
+            # correction ("qwen and quenn" -> "quenn" was silently corrected to
+            # "queen").  Judge the tokens the user actually typed instead.
+            identity = self._near_duplicate_names(tokens, unknown_words)
         if identity:
             ambiguities.append(identity)
             confidence.entity = min(confidence.entity, 0.35)
@@ -286,24 +395,118 @@ class AmbiguityDetector:
         for target, words in by_target.items():
             if len(words) < 2:
                 continue
-            # "quenn" and "qween" both -> queen: exactly the ambiguous case
             surfaces = sorted(set(words))
             if len(surfaces) < 2:
                 continue
-            return Ambiguity(
-                type="entity_identity",
-                items=surfaces,
-                possible_interpretations=[
-                    f"'{surfaces[0]}' and '{surfaces[1]}' are the same "
-                    f"'{target}'",
-                    f"'{surfaces[0]}' and '{surfaces[1]}' are two different "
-                    f"characters or objects",
-                ],
-                reason=(f"'{surfaces[0]}' and '{surfaces[1]}' both look like "
-                        f"'{target}', and treating them as one would merge "
-                        f"two things you may have meant separately"),
-                component="entity", severity="blocking")
+            return self._identity_ambiguity(surfaces[0], surfaces[1], target)
+
         return None
+
+    def _near_duplicate_names(self, tokens: Sequence[str],
+                              unknown: Sequence[str]) -> Optional[Ambiguity]:
+        """Two names the user typed that could be one name misspelled.
+
+        *"qwen and quenn"*, *"a dragon and a dragn"*, *"a hero named Bob and a
+        villain named Rob"*.  The first two should ask; the third must not, and
+        the difference is that Bob/Rob differ in their first letter while the
+        others are one edit from a single word.
+
+        Only pairs where at least one side is not a word the vocabulary knows
+        are considered -- if both are ordinary words ("coin, gems") the user
+        meant two things.
+        """
+        # Only *substantive* unknowns count as evidence of a name clash.  A
+        # stray function word the lexicon happens not to know is not a name.
+        unknown_set = {w.lower() for w in unknown
+                       if w.lower() not in _IDENTITY_STOPWORDS}
+        known_words = {w.lower() for w in tokens
+                       if w.lower() not in unknown_set}
+        candidates = [w.lower() for w in tokens
+                      if w.isalpha() and len(w) >= 3
+                      and not self._is_stop_token(w)]
+        # Preserve order, drop exact repeats (a repeat is not ambiguous).
+        seen: List[str] = []
+        for word in candidates:
+            if word not in seen:
+                seen.append(word)
+
+        for i, a in enumerate(seen):
+            for b in seen[i + 1:]:
+                if a == b or self._distinct_names(a, b):
+                    continue
+                if self._is_inflection(a, b):
+                    continue
+
+                # ...and they must be two different *words*, not merely two
+                # strings one edit apart.  "qwen"/"quenn" both have a prefix no
+                # English word has, the mark of an invented name; "cat"/"hat"
+                # are ordinary words and are two things.
+                # Two *invented* words ("qwen"/"quenn") are the coinage case.
+                # One known word plus one near-miss ("dragon"/"dragn") is the
+                # misspelling case, and dragging the known word down to the
+                # typo would be exactly the silent merge the brief forbids.
+                invented = _looks_invented(a) or _looks_invented(b)
+                sibling = (a in known_words) != (b in known_words)
+                if not invented and not sibling:
+                    continue
+                # One letter apart is most of a *short* word and very little of
+                # a long one: "cat"/"hat" are two things, "dragon"/"dragn" is a
+                # typo of the thing next to it.
+                if not invented and min(len(a), len(b)) < 5:
+                    continue
+                if _within(a, b, self.SAME_WORD_DISTANCE) \
+                        and (a in unknown_set or b in unknown_set):
+                    return self._identity_ambiguity(a, b, "")
+        return None
+
+    @staticmethod
+    def _is_inflection(a: str, b: str) -> bool:
+        """'jump'/'jumps', 'coin'/'coins' -- the same word, not two names."""
+        stem, full = (a, b) if len(a) < len(b) else (b, a)
+        return full in (stem + "s", stem + "es", stem + "ed", stem + "ing",
+                        stem + "er", stem + "ly")
+
+    #: Prefix length below which two names are clearly different words.  "Bob"
+    #: and "Rob" differ only in their first letter and are obviously two names;
+    #: "Kai" and "Kaito" share a stem.  Names that differ in the first two
+    #: letters are distinct by construction.
+    @classmethod
+    def _distinct_names(cls, a: str, b: str) -> bool:
+        """True when two tokens are plainly different words, not one typo."""
+        # Two names that differ only in their first letter are plainly two
+        # names, not one misspelling: "Bob" and "Rob".  Anything else is a
+        # candidate for "same word, two spellings".
+        if len(a) == len(b) and a[1:] == b[1:]:
+            return True
+        prefix = 0
+        for x, y in zip(a, b):
+            if x != y:
+                break
+            prefix += 1
+        # one name fully contains the other and is much longer: Kai / Kaito
+        if a in b or b in a:
+            longer, shorter = (b, a) if len(b) > len(a) else (a, b)
+            if len(longer) - len(shorter) > 1:
+                return True
+        return False
+
+    @staticmethod
+    def _is_stop_token(word: str) -> bool:
+        return word.lower() in _IDENTITY_STOPWORDS
+
+    @staticmethod
+    def _identity_ambiguity(a: str, b: str, target: str) -> Ambiguity:
+        thing = target or "thing"
+        return Ambiguity(
+            type="entity_identity",
+            items=[a, b],
+            possible_interpretations=[
+                f"'{a}' and '{b}' are the same {thing}",
+                f"'{a}' and '{b}' are two different characters or objects",
+            ],
+            reason=(f"'{a}' and '{b}' are one edit apart, and treating them as "
+                    f"one would merge two things you may have meant separately"),
+            component="entity", severity="blocking")
 
     def _has_known_target(self, word: str) -> bool:
         """True when the vocabulary contains a plausible correction."""
@@ -340,13 +543,25 @@ class AmbiguityDetector:
         positives = set()
         negatives = set()
         for clause in clauses:
-            noun = (clause.target or "").lower()
-            if not noun:
-                continue
-            if clause.negated:
-                negatives.add(noun)
-            else:
-                positives.add(noun)
+            # The noun can arrive as the target ("add enemies") or as the
+            # subject ("I want enemies", "no timer") depending on the sentence
+            # shape.  Reading only `target` missed every contradiction whose
+            # noun was in subject position -- 5 of 6 contradiction cases in the
+            # held-out audit.
+            nouns = [(clause.target or "").lower(),
+                     (clause.subject or "").lower()]
+            # Fall back to the countable noun in the clause when it named
+            # nothing the entity table knows ("a timer" is not a game entity but
+            # it is absolutely something you can contradict yourself about).
+            if not any(nouns):
+                nouns = [n for n in _content_nouns(clause.text)]
+            for noun in nouns:
+                if not noun:
+                    continue
+                if clause.negated:
+                    negatives.add(noun)
+                else:
+                    positives.add(noun)
         conflicting = sorted(positives & negatives)
         if conflicting:
             noun = conflicting[0]

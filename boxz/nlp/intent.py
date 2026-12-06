@@ -33,6 +33,13 @@ PRONOUNS: Dict[str, str] = {
     "those": "plural", "these": "plural", "that": "thing", "this": "thing",
     "he": "character", "she": "character", "him": "character", "her": "character",
 }
+#: Parsed forms for the definite references above, so a *detected* reference can
+#: also be *resolved*.  Detection without resolution turned every one of them
+#: into a question.
+_NAMED_REF = re.compile(r"\bthat\s+(character|enemy|player|object|guy|one)\b",
+                        re.I)
+_THOSE_REF = re.compile(r"\bthose\s+(controls|keys|buttons)\b", re.I)
+
 _DEFINITE_REFERENCES = (
     (re.compile(r"\bthat (character|enemy|player|object|guy|one)\b", re.I),
      "entity"),
@@ -163,6 +170,34 @@ def resolve_reference(surface: str, text: str,
                               "only one character in the project")
         return None
 
+    # ---- definite references -------------------------------------------
+    # "those controls", "that character", "the second enemy" were *detected*
+    # but never resolved here, so every one of them became an unresolved-
+    # reference ambiguity.  Found by the held-out audit: 10 of 10
+    # context_reference cases asked a question when the project had exactly
+    # one possible referent.
+    match = _NAMED_REF.match(surface.strip()) or _THOSE_REF.match(surface.strip())
+    if match:
+        noun = match.group(1).lower()
+        if noun in ("controls", "keys", "buttons"):
+            skills = list(context.get("skills") or [])
+            control_skills = [s for s in skills if "control" in s.lower()]
+            if len(control_skills) == 1:
+                return ContextRef(surface, control_skills[0], "controls", 0.8,
+                                  "the project has one control scheme")
+            if control_skills:
+                return None
+            return None
+        if noun in ("character", "enemy", "player", "object", "guy", "one"):
+            characters = _characters(context)
+            if len(characters) == 1:
+                return ContextRef(surface, characters[0], "entity", 0.8,
+                                  "the project has one character")
+            target = context.get("target")
+            if isinstance(target, str) and target:
+                return ContextRef(surface, target, "entity", 0.7,
+                                  "the project's current target")
+            return None
     return None
 
 

@@ -225,6 +225,11 @@ class StructuredUnderstanding:
     implied_skills: List[str] = field(default_factory=list)
     #: Requirements stated as negations, so the planner can honour "no enemies".
     negated_requirements: List[str] = field(default_factory=list)
+    #: Explicit numbers the user gave, keyed by the concept they count
+    #: ("health": 3, "enemies": 7).  Found missing by the held-out audit: the
+    #: planner already extracted these, but the understanding result never
+    #: exposed them, so a structured consumer could not see "five lives".
+    counts: Dict[str, int] = field(default_factory=dict)
     #: Names and terms the engine chose to leave alone, and why.
     preserved_terms: List[str] = field(default_factory=list)
     #: Context that was used, quoted, so a context bug is visible.
@@ -273,6 +278,7 @@ class StructuredUnderstanding:
             "confidence": self.confidence.to_dict(),
             "implied_skills": list(self.implied_skills),
             "negated_requirements": list(self.negated_requirements),
+            "counts": dict(self.counts),
             "preserved_terms": list(self.preserved_terms),
             "context_refs": [dict(c) for c in self.context_refs],
             "assumptions": list(self.assumptions),
@@ -308,6 +314,7 @@ class StructuredUnderstanding:
             genre=data.get("genre"),
             intent=data.get("intent", ""),
             implied_skills=list(data.get("implied_skills") or []),
+            counts=dict(data.get("counts") or {}),
             negated_requirements=list(data.get("negated_requirements") or []),
             preserved_terms=list(data.get("preserved_terms") or []),
             assumptions=list(data.get("assumptions") or []),

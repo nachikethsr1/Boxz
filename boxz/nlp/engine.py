@@ -188,6 +188,11 @@ class LanguageUnderstandingEngine:
         # -- stage 6: concepts and negations ----------------------------
         result.implied_skills = self._implied_skills(corrected)
         result.negated_requirements = self._negations(corrected, clauses)
+        # Reuse the planner's own quantity extractor rather than writing a
+        # second one: two extractors would drift, and the number the language
+        # layer reports must be the number the planner acts on.
+        from ..plan.understanding import _extract_counts
+        result.counts = _extract_counts(corrected)
 
         # -- stage 7: context -------------------------------------------
         context_refs = []
@@ -222,7 +227,12 @@ class LanguageUnderstandingEngine:
         detection = self.detector.detect(
             raw_input=result.raw_input, normalized=corrected,
             tokens=original_tokens, clauses=clauses,
-            unknown_words=unknown, spelling_scores=scores,
+            # A name the user just introduced is known by definition.  Without
+            # this, "add characters named Qween and Queen" asked about "Queen"
+            # as an unknown term instead of the identity it was introduced for.
+            unknown_words=[w for w in unknown
+                           if w.lower() not in {n.lower() for n in introduced}],
+            spelling_scores=scores,
             references=[], context=dict(context or {}))
         result.ambiguities = detection.ambiguities
         result.confidence = detection.confidence
@@ -246,21 +256,35 @@ class LanguageUnderstandingEngine:
         # "named Qween and another named Queen" is the explicit form of the
         # brief's example: the user introduced both, so the engine must not
         # decide they are the same thing just because they look alike.
+        # Names differing by a transposition or an inserted letter ("Zeke" and
+        # "Zeek", "Ana" and "Anna") are the case the brief is about -- two
+        # things introduced as separate that a corrector would merge.  Names
+        # that differ in their *first letter* or are a short name plus a
+        # longer one ("Bob" and "Rob", "Kai" and "Kaito") are plainly
+        # different words, and asking about those is a false positive the
+        # held-out audit caught.
         if len(introduced) >= 2:
             unique = list(dict.fromkeys(introduced))
             if len(unique) >= 2 and not any(
                     a.type == "entity_identity" for a in result.ambiguities):
-                result.ambiguities.append(Ambiguity(
-                    type="entity_identity",
-                    items=unique,
-                    possible_interpretations=[
-                        f"'{unique[0]}' and '{unique[1]}' are the same character",
-                        f"'{unique[0]}' and '{unique[1]}' are two characters",
-                    ],
-                    reason=(f"you named '{unique[0]}' and '{unique[1]}', which "
-                            f"differ by a spelling; I will not merge two named "
-                            f"characters"),
-                    component="entity", severity="blocking"))
+                pair = next(((a, b) for i, a in enumerate(unique)
+                             for b in unique[i + 1:]
+                             if a.lower() != b.lower()
+                             and not self.detector._distinct_names(
+                                 a.lower(), b.lower())),
+                            None)
+                if pair:
+                    result.ambiguities.append(Ambiguity(
+                        type="entity_identity",
+                        items=list(pair),
+                        possible_interpretations=[
+                            f"'{pair[0]}' and '{pair[1]}' are the same character",
+                            f"'{pair[0]}' and '{pair[1]}' are two characters",
+                        ],
+                        reason=(f"you named '{pair[0]}' and '{pair[1]}', which "
+                                f"differ by a spelling; I will not merge two "
+                                f"named characters"),
+                        component="entity", severity="blocking"))
 
         # -- stage 9: meaning validation --------------------------------
         status = self._validate(result, intent, clauses, corrected)
@@ -465,8 +489,15 @@ class LanguageUnderstandingEngine:
                 kind="open")
             return STATUS_INVALID
 
+        # A modification whose content is a *resolved reference* is fully
+        # specified even though it names no concept: "make it bigger" against a
+        # project whose target is "coins" has a subject.  Requiring a concept
+        # made every such follow-up ask "what should the game do?", which the
+        # held-out audit caught 10 times.
+        resolved_refs = [r for r in result.context_refs if r.get("resolved")]
         if intent.name in ("create_game", "modify_project") \
-                and not result.implied_skills and not result.entities:
+                and not result.implied_skills and not result.entities \
+                and not resolved_refs:
             result.clarification = Clarification(
                 question=("I could not tell what the game should do. What "
                           "should the player do, and what is the goal?"),

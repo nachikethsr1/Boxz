@@ -191,12 +191,31 @@ def split_sentences(text: str) -> List[str]:
 #: Ways a user introduces a name.  A name is user-defined vocabulary: it must
 #: never be spell-corrected, and two names that look alike must not be merged.
 _NAMING = re.compile(
-    r"\b(?:named|called|name[ds]?|titled)\s+[\"']?([A-Za-z][A-Za-z0-9'_-]*)")
+    r"\b(?:named|called|name[ds]?|titled)\s+[\"']?([A-Za-z][A-Za-z0-9'_-]*)"
+    # "two characters called Zeek and Zeke": the conjunction is part of the
+    # same naming phrase, and stopping at the first name silently dropped the
+    # second -- which is the pair the ambiguity check exists to compare.
+    r"(?:\s*(?:,|\band\b|\bor\b)\s*(?:and\s+)?[\"']?" 
+    r"([A-Za-z][A-Za-z0-9'_-]*))*")
+
+
+#: Tokens that follow a naming verb but are not names ("one named Anna"):
+#: the determiner of the *next* noun phrase, not the name itself.
+_NOT_A_NAME = frozenset(
+    "one another other the a an it them him her his its their this that these "
+    "those and or with which who whom each".split())
 
 
 def named_entities(text: str) -> List[str]:
     """Names the user explicitly introduced."""
-    return [m.group(1) for m in _NAMING.finditer(text or "")]
+    names: List[str] = []
+    for match in _NAMING.finditer(text or ""):
+        for name in match.groups():
+            if not name or name.lower() in _NOT_A_NAME:
+                continue
+            if name.lower() not in names:
+                names.append(name)
+    return names
 
 
 def _normalise_word(word: str) -> str:
