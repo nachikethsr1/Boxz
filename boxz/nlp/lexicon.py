@@ -80,7 +80,8 @@ CORE_WORDS: Dict[str, int] = {
     # corrected to "canting", which changes what the user asked for.
     # Spellings the corpus uses in one form only, or not at all.  Each of these
     # was being treated as a possible name by the no-corpus vocabulary.
-    "cook": 600, "cooking": 600, "fish": 700, "fishing": 600, "dinosaur": 600,
+    "pet": 700, "pets": 700, "2d": 600, "3d": 600, "fighting": 700,
+    "fight": 700, "fights": 700, "cook": 600, "cooking": 600, "fish": 700, "fishing": 600, "dinosaur": 600,
     "dinosaurs": 600, "city": 700, "cities": 700, "build": 800,
     "building": 700, "multiplayer": 600, "people": 700, "person": 700,
     "pretty": 700, "graphics": 600, "sword": 600, "swords": 600,

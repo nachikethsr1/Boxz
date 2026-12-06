@@ -1019,3 +1019,60 @@ def test_ordinary_words_resolve_the_same_with_and_without_the_corpus(text):
             registry, vocabulary=Vocabulary(registry=registry,
                                             load_corpus=load_corpus))
         assert engine.understand(text).status == "ready", (text, load_corpus)
+
+
+#: Phrases written after the held-out set was frozen, to check that the rules
+#: generalise rather than memorise.  Each is a shape that a user would plausibly
+#: type and that no held-out case happens to cover.
+_UNSEEN_CLEAR = [
+    "build a space shooter with lasers and asteroids",
+    "make a runner where the character avoids traffic",
+    "i want a puzzle game with sliding blocks",
+    "add a level where the floor disappears",
+    "make the boss move diagonally",
+    "make a 2d fighting game with two players",
+    "make it so the player can wall jump",
+    "make a tower defence game where you place turrets",
+    "i want a game about a cat that collects fish",
+    "build a quiz game with ten questions",
+    "make a rhythm game",
+    "add a shop where the player buys upgrades",
+    "make the enemies drop coins when they die",
+    "make a game with a grappling hook",
+    "make a game about escaping a prison",
+    "make a game with a friendly ghost",
+    "i want a game like mario but with a dog",
+    "make the camera follow the player",
+    "i want to make a game with my friend",
+    "make a game with a sword",
+    "make a game with weather that changes",
+    "create a game about building a city",
+    "make a multiplayer game for four people",
+    "make a game with pretty graphics",
+    "the dragon the knight fights",
+    "add a pet called Mx7 and one called Mx8",
+    "make the boss fight the player",
+]
+
+_UNSEEN_ASK = [
+    "make a game",
+    "make a game please",
+    "make a game with a plumbus and a dinglehopper",
+    "the player the enemy the coin",
+    "enemy player enemy",
+    "make them fight each other",
+    "add a pet called Fluffy and one called Fluffi",
+    "make a game with a qwen and a quenn",
+]
+
+
+@pytest.mark.parametrize("text", _UNSEEN_CLEAR)
+def test_a_clear_request_written_after_the_heldout_set_is_understood(engine,
+                                                                    text):
+    u = engine.understand(text)
+    assert u.status == "ready", (text, [a.type for a in u.ambiguities])
+
+
+@pytest.mark.parametrize("text", _UNSEEN_ASK)
+def test_a_genuinely_thin_request_still_asks(engine, text):
+    assert engine.understand(text).status == "needs_clarification"
