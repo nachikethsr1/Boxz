@@ -281,6 +281,17 @@ def analyze_sentence(sentence: str) -> Clause:
                 if clause.action:
                     clause.relationship = f"{clause.action}_{prep}"
                 break
+        if prep_index is None and action_index > 1 \
+                and lower[0] in PREPOSITION_RELATIONS:
+            # A preposition in front of the verb is a fronted phrase ("over the
+            # enemy the player jumps"), not a missing object.
+            for index in range(action_index - 1, -1, -1):
+                prep = PREPOSITION_RELATIONS.get(lower[index])
+                if prep:
+                    prep_index = index
+                    if clause.action:
+                        clause.relationship = f"{clause.action}_{prep}"
+                    break
 
     # ---- assign subject and target ----------------------------------
     before = [(i, l, s) for i, l, s in entity_positions
@@ -345,6 +356,41 @@ def analyze_sentence(sentence: str) -> Clause:
     elif prep_index is not None:
         # "player jumps over" -- the target was elided
         clause.notes.append("preposition with no object after it")
+
+    # ---- fronted preposition -----------------------------------------
+    # "over the enemy the player jumps": English moved the prepositional phrase
+    # to the front, so the noun *inside* it is not the actor -- the actor comes
+    # after it.  Reading by position made the enemy jump over the player.
+    if action_index is not None and prep_index is not None \
+            and prep_index < action_index:
+        in_phrase = [e for e in entity_positions if e[0] > prep_index]
+        if len(in_phrase) >= 2:
+            actor = in_phrase[-1]
+            if actor[2] != clause.subject_surface:
+                clause.subject, clause.subject_surface = actor[1], actor[2]
+                first = in_phrase[0]
+                clause.target, clause.target_surface = first[1], first[2]
+                clause.notes.append("fronted phrase: subject follows it")
+
+    # ---- an actor has to be able to act ------------------------------
+    # "coins collect player" and "the coin the player collects" both assigned
+    # the coin as the one doing the collecting, because it is the noun nearest
+    # the front.  Coins and hearts never act; when the entity chosen as subject
+    # cannot perform the action and another one can, the other one is the actor
+    # and the first is what the action is done to.
+    if clause.subject and action_index is not None:
+        others = [e for e in entity_positions if e[2] != clause.subject_surface]
+        able = [e for e in others if e[1] not in _NON_ACTING_LEMMAS]
+        subject_lemma = next((e[1] for e in entity_positions
+                              if e[2] == clause.subject_surface), "")
+        if subject_lemma in _NON_ACTING_LEMMAS and able:
+            actor = able[-1] if len(able) > 1 else able[0]
+            clause.notes.append("non-acting noun cannot be the subject")
+            previous = clause.subject
+            previous_surface = clause.subject_surface
+            clause.subject, clause.subject_surface = actor[1], actor[2]
+            if not clause.target or clause.target_surface == actor[2]:
+                clause.target, clause.target_surface = previous, previous_surface
 
     # ---- passive voice ----------------------------------------------
     # "coins are collected by the player": the thing before the verb is the
@@ -515,6 +561,11 @@ def _is_transitive(action: str) -> bool:
     return (action or "") in _TRANSITIVE_ACTIONS
 
 
+#: Entities that cannot be the one performing an action.  A coin is collected,
+#: never collecting; a heart is lost, never losing.
+_NON_ACTING_LEMMAS = frozenset({"collectible", "resource"})
+
+
 #: Lemmas that stand for a pronoun rather than a named entity.
 #: Words that are pronouns, not named things.  Checked on the surface form,
 #: because the entity table maps "you" to the "player" lemma just like the noun
@@ -592,7 +643,12 @@ def _role_confidence(clause: Clause,
             len(before) == 2
             and all(lower[e[0] - 1] == "the" for e in before if e[0] > 0)
             and before[1][0] - before[0][0] == 2
-            and clause.subject == before[0][1]
+            # The noun in front is the object: either it stayed the subject by
+            # position (and the roles read object-first) or the acting-noun rule
+            # already moved it to the target.  Both mean the roles are settled.
+            and (clause.subject == before[0][1]
+                 or (clause.target_surface or "").lower()
+                 == (before[0][2] or "").lower())
         )
         if not relative_clause:
             score -= 0.45

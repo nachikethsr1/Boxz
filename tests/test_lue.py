@@ -866,3 +866,17 @@ def test_a_relative_clause_fixes_who_does_what(engine, text):
     """"enemies that hurt you" and "a game where the character can jump" state
     the roles; the noun before the relative clause is not competing for them."""
     assert engine.understand(text).status == "ready"
+
+
+@pytest.mark.parametrize("text,subject,target", [
+    # Position alone made the coin the one doing the collecting.
+    ("coins collect player", "player", "collectible"),
+    ("the coin the player collects", "player", "collectible"),
+    # A fronted phrase puts the actor after it, not inside it.
+    ("over the enemy the player jumps", "player", "enemy"),
+    ("the player jumps over the enemy", "player", "enemy"),
+    ("the enemy jumps over the player", "enemy", "player"),
+])
+def test_the_actor_is_the_one_that_can_act(engine, text, subject, target):
+    clause = engine.understand(text).clauses[0]
+    assert (clause.subject, clause.target) == (subject, target)

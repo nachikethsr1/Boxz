@@ -115,6 +115,16 @@ _INFORMAL = {
 }
 
 
+#: One word typed with a space inside it.  Keyed by the split as it appears in
+#: the text; the value is the word the engine acts on.
+_SPLIT_WORDS = {
+    "plat former": "platformer",
+    "plat form": "platformer",
+    "platform er": "platformer",
+    "platfrom er": "platformer",
+}
+
+
 def normalize(text: str) -> NormalizedText:
     """Normalize without changing meaning.
 
@@ -135,6 +145,17 @@ def normalize(text: str) -> NormalizedText:
                      flags=re.IGNORECASE)
         if new != masked:
             changes.append(f"informal: {informal} -> {formal}")
+            masked = new
+
+    # A word split around a dropped letter ("plat former" for "platformer")
+    # is one word the user typed with a space in it.  Only the forms whose
+    # joined spelling is a game word are listed, so this cannot fuse two
+    # ordinary words into something invented.
+    for split_form, joined in _SPLIT_WORDS.items():
+        new = re.sub(rf"(?<!\w){split_form}(?!\w)", joined, masked,
+                     flags=re.IGNORECASE)
+        if new != masked:
+            changes.append(f"split word: {split_form} -> {joined}")
             masked = new
 
     # Unicode: NFKC folds ligatures and fullwidth forms.  It is applied to the
