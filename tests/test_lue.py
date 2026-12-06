@@ -941,3 +941,42 @@ def test_were_where_depends_on_the_sentence_not_the_word(engine):
 def test_a_hedge_asks_only_when_the_thing_itself_is_undecided(
         engine, text, status):
     assert engine.understand(text).status == status
+
+
+@pytest.mark.parametrize("text", [
+    "make a game with a grappling hook",
+    "i want a game about a cat that collects fish",
+    "make a game about escaping a prison",
+    "i want to make a game with my friend",
+])
+def test_a_concrete_thing_the_vocab_lacks_is_still_a_request(engine, text):
+    """"with a grappling hook" names what the game is about; it is not empty."""
+    assert engine.understand(text).status == "ready"
+    assert engine.understand(text).entities
+
+
+@pytest.mark.parametrize("text", [
+    "make a tower defence game where you place turrets",
+    "build a quiz game with ten questions",
+    "i want a game like mario but with a dog",
+    "make a game with lasers and asteroids",
+])
+def test_ordinary_nouns_are_not_names_to_ask_about(engine, text):
+    """A word the corpus lacks is only asked about when it could be a name."""
+    u = engine.understand(text)
+    assert not any(a.type == "unknown_term" for a in u.ambiguities)
+    assert u.status == "ready"
+
+
+def test_a_multi_word_phrase_is_not_broken_by_the_corrector():
+    """\"calming\" was corrected to \"canting\", which changes the request."""
+    from boxz.nlp import Vocabulary, LanguageUnderstandingEngine
+    from boxz.skills import SkillRegistry
+    registry = SkillRegistry.from_directory(SKILLS)
+    for load_corpus in (False, True):
+        engine = LanguageUnderstandingEngine(
+            registry, vocabulary=Vocabulary(registry=registry,
+                                            load_corpus=load_corpus))
+        u = engine.understand("make a calming game")
+        assert "calming" in u.corrected_text
+        assert u.status == "ready"

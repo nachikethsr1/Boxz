@@ -72,6 +72,11 @@ CONCEPT_WORDS: Dict[str, Tuple[str, ...]] = {
     # Movement is the thing the player does; controls are how they do it.
     # "a character walks around" is a request for movement, and without this
     # the request named only its collectibles.
+    "rhythm": ("rhythm", "beat", "beats", "music", "song", "songs", "melody",
+               "tempo", "notes"),
+    "quiz": ("quiz", "question", "questions", "answer", "answers", "trivia"),
+    "shop": ("shop", "shops", "store", "buy", "buys", "purchase", "upgrade",
+             "upgrades", "currency", "spend"),
     "fighting": ("fight", "fights", "fighting", "combat", "brawl", "brawls",
                  "battle", "battles", "duel", "duels", "punch", "punches",
                  "kick", "kicks", "melee", "damage", "damages", "attack",
@@ -300,6 +305,19 @@ _JOINED_TYPOS = (
 )
 
 
+#: Words that can never be the *thing* a request is about.
+_NOT_A_THING = frozenset(
+    "thing things stuff make makes made build builds create creates give gives want wants need "
+    "needs add adds put please can could would should will shall may might "
+    "must the a an some any and or but not no with without about where which "
+    "that this these those it its they them you your my our their his her "
+    "for from into onto over under between through during before after "
+    "game games player players character characters one two three four five "
+    "six seven eight nine ten life lives level levels sure what how why here "
+    "there then now again each other both all fight fights fighting do does "
+    "acting act acts move moves moving jump jumps play plays".split())
+
+
 #: Words that follow the real "were": a past participle, or a plural subject
 #: in a past-tense clause.  "were you jump" has neither, so "were" there is not
 #: the verb.
@@ -482,6 +500,19 @@ class LanguageUnderstandingEngine:
 
         # -- stage 6: concepts and negations ----------------------------
         result.implied_skills = self._implied_skills(corrected)
+        # A request that names a thing the vocabulary knows but no skill covers
+        # ("with a grappling hook", "a game about a cat") is still a request:
+        # the noun is what the game is about.  Without this it was "I could not
+        # tell what the game should do?" for a perfectly concrete ask.
+        # Only for an ordinary request naming an ordinary thing.  "make the
+        # thing do the thing" and "I am not sure what to make" also contain
+        # words the vocabulary knows, and giving them entities would hide the
+        # question they are.
+        if not result.entities and intent.name not in ("chat", "empty", "math") \
+                and not _names_nothing_but_a_placeholder(corrected):
+            named_things = self._named_things(corrected)
+            if named_things:
+                result.entities = named_things
         # A misspelling split across two words is still one word: "plat former"
         # is "platformer", and the user typed a space where a letter belongs.
         lowered_corrected = corrected.lower()
@@ -829,6 +860,22 @@ class LanguageUnderstandingEngine:
         for match in _SECOND_NEGATED_CONCEPT.finditer(text or ""):
             add(match.group(1))
         return forbidden
+
+    def _named_things(self, text: str) -> List[Entity]:
+        """Content nouns the request names, for a request with no concept.
+
+        "make a game with a grappling hook" names a grappling hook; the noun is
+        what the game is about even though no skill covers it.
+        """
+        found: List[Entity] = []
+        seen = set()
+        for word in re.findall(r"[A-Za-z][A-Za-z'_-]*", text.lower()):
+            if len(word) < 3 or word in _NOT_A_THING or word in seen:
+                continue
+            if self.vocab.known(word):
+                seen.add(word)
+                found.append(Entity(name=word, type="thing", surface=word))
+        return found
 
     # ---------------------------------------------------------- validation
     def _validate(self, result: StructuredUnderstanding, intent: Intent,

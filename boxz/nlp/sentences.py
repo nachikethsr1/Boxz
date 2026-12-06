@@ -455,6 +455,11 @@ def analyze_sentence(sentence: str) -> Clause:
     if (action_index is not None and len(distinct_entities) >= 3
             and len(surfaces) >= 3
             and not _PRONOUN_SURFACES.intersection(surfaces)):
+        # A relation-shaped clause defeats this: the user wrote a subject, a
+        # verb and an object ("the boss fight the player"), which is not a
+        # request to add things but a thing that happens.
+        if clause.subject and clause.target:
+            distinct_entities = set()
         # A clause that also contains a second verb is a sequence of separate
         # statements ("jump over the enemy then collect the coin", "chases the
         # player and runs away"); each verb has its own pair.

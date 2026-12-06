@@ -60,6 +60,34 @@ CORE_WORDS: Dict[str, int] = {
     # happens not to contain.
     # Everyday words whose absence made the no-corpus vocabulary rewrite them:
     # "some kind of" became "some king of", which changes the sentence.
+    # Ordinary nouns and verbs a game request uses.  The corpus is public-domain
+    # prose, so it lacks most of the vocabulary of games and of ordinary life;
+    # treating each of these as a possible name asked a question nobody could
+    # answer.
+    "turret": 600, "turrets": 600, "tower": 600, "towers": 600,
+    "cat": 700, "cats": 700, "dog": 700, "dogs": 700, "fish": 700,
+    "bird": 600, "birds": 600, "horse": 600, "robot": 600, "robots": 600,
+    "quiz": 600, "question": 600, "questions": 700, "answer": 600,
+    "answers": 600, "rhythm": 600, "music": 700, "song": 600, "songs": 600,
+    "shop": 700, "shops": 700, "buy": 700, "buys": 700, "buying": 700,
+    "bought": 600, "sell": 600, "sells": 600, "upgrade": 600, "upgrades": 600,
+    "grapple": 600, "grappling": 600, "hook": 600, "hooks": 600,
+    "prison": 600, "escape": 600, "escapes": 600, "escaping": 600,
+    "friend": 700, "friends": 700, "ghost": 600, "ghosts": 600,
+    "rock": 600, "rocks": 600, "falling": 600, "trap": 600, "traps": 600,
+    "camera": 600, "shop": 600, "upgrade": 600, "place": 700, "places": 700,
+    # Mood and difficulty words a game request uses.  "calming" was being
+    # corrected to "canting", which changes what the user asked for.
+    # Spellings the corpus uses in one form only, or not at all.  Each of these
+    # was being treated as a possible name by the no-corpus vocabulary.
+    "defence": 600, "defense": 600, "defending": 600, "attack": 700,
+    "attacks": 700, "attackers": 600, "enemies": 700, "enemy": 700,
+    "lives": 700, "points": 700, "score": 800, "scores": 700,
+    "levels": 700, "stages": 600, "rounds": 600, "waves": 600,
+    "calm": 700, "calming": 700, "scary": 600, "relaxing": 600, "soothing": 600,
+    "spooky": 600, "terrifying": 600, "cheerful": 600, "happy": 700,
+    "sad": 700, "cute": 600, "cosy": 600, "cozy": 600, "gentle": 600,
+    "hard": 700, "easy": 700, "difficult": 700, "simple": 800,
     "kind": 800, "kinds": 700, "sort": 800, "sorts": 700,
     "type": 700, "types": 700, "something": 900, "anything": 800,
     "everything": 700, "nothing": 800, "someone": 800, "anyone": 700,

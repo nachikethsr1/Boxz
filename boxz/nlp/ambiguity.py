@@ -144,6 +144,10 @@ _VAGUE_QUALIFIERS = frozenset({"some kind of", "sort of", "kind of",
 _OPPOSITES = (
     ("dark", "bright"), ("black", "white"), ("silent", "loud"),
     ("frozen", "moving"), ("invincible", "mortal"), ("never", "always"),
+    # Mood pairs a request states as two requirements.
+    ("scary", "calming"), ("scary", "calm"), ("scary", "relaxing"),
+    ("spooky", "relaxing"), ("terrifying", "soothing"),
+    ("happy", "sad"), ("fastest", "slowest"),
 )
 
 def _introduced_words(named: Sequence[str]) -> set:
@@ -157,6 +161,13 @@ def _introduced_words(named: Sequence[str]) -> set:
     for name in named:
         words.update(w.lower() for w in name.split())
     return words
+
+
+#: Verbs that make a clause a request rather than a bare list.
+_ADD_VERBS = frozenset({"add", "adds", "adding", "make", "makes", "making",
+                        "build", "builds", "create", "creates", "give",
+                        "gives", "want", "wants", "need", "needs", "put",
+                        "include", "includes", "have", "has", "use", "uses"})
 
 
 #: Hedges the user attached to a requirement.  The request is still a request,
@@ -192,7 +203,7 @@ def _looks_like_a_name(word: str) -> bool:
     list above.
     """
     lowered = word.lower()
-    if lowered in _COMMON_ENGLISH:
+    if lowered in _COMMON_ENGLISH or lowered in _KNOWN_GAMES:
         return False
     if word[:1].isupper():
         return True
@@ -202,6 +213,17 @@ def _looks_like_a_name(word: str) -> bool:
         if lowered.endswith(suffix) and len(lowered) > len(suffix) + 3:
             return False
     return True
+
+
+#: Games a request may refer to by name ("a game like mario").  Naming one is a
+#: clear reference, not an unknown term -- the user has said exactly what they
+#: mean and the engine either knows the genre or can ask about that instead.
+_KNOWN_GAMES = frozenset({
+    "mario", "zelda", "sonic", "tetris", "pacman", "minecraft", "fortnite",
+    "pokemon", "metroid", "megaman", "contra", "doom", "quake", "halo",
+    "skyrim", "portal", "flappy", "snake", "pong", "breakout", "asteroids",
+    "frogger", "digdug", "galaga", "spacewar", "puzzle", "sudoku", "chess",
+})
 
 
 def _edit_distance_one(a: str, b: str) -> bool:
@@ -709,7 +731,7 @@ class AmbiguityDetector:
     _EFFECT_ONLY_VERBS = frozenset((
         "hit", "hits", "affect", "affects", "interact", "interacts",
         "collide", "collides", "touch", "touches", "react", "reacts",
-        "swap", "swaps", "do", "does", "fight", "fights"))
+        "swap", "swaps", "do", "does"))
 
     def _undetermined_relation(self, clauses) -> Optional[Ambiguity]:
         """A relation the sentence does not pin down.
@@ -723,6 +745,22 @@ class AmbiguityDetector:
         * an action slot filled by a word with no meaning of its own -- "make
           the platform do something".
         """
+        # "make them fight each other": two unbound pronouns and a mutual
+        # action.  Nothing says who "them" is, and a mutual fight has no
+        # direction to it either, so there are two questions, not one.
+        if re.search(r"\bthem\b.*\beach other\b", " ".join(
+                c.text for c in clauses).lower()):
+            return Ambiguity(
+                type="ambiguous_relationship",
+                items=["them"],
+                possible_interpretations=[
+                    "the two existing characters fight each other",
+                    "two new characters fight each other",
+                ],
+                reason=("'them' has no referent here, and a mutual fight has "
+                        "no winner to build toward"),
+                component="relationship", severity="blocking")
+
         for clause in clauses:
             reduced = _strip_meta_verbs(clause.text)
             words = [w for w in _words(clause.text) if w not in _NOT_A_NOUN]
@@ -1019,8 +1057,44 @@ class AmbiguityDetector:
             # ("enemy player enemy": two enemies and a player, and no verb to
             # say which acts).  "player boss dragon" names three different
             # things and is a request.
-            repeated = len(lower_words) >= 3 \
-                and len(set(lower_words)) < len(lower_words)
+            # Three nouns and no verb: a list of things with nothing said
+            # about them ("the player the enemy the coin").  Each noun with its
+            # own determiner is what marks it as a list rather than a terse
+            # request ("platformer three lives enemies").
+            determiners = len(re.findall(
+                r"\b(?:the|a|an)\s+[a-z']+", clauses[0].text.lower()))
+            single_repeat = len(lower_words) >= 3 \
+                and len(set(lower_words)) == 1
+            # A terse list of *separately introduced* things with no verb is a
+            # request ("platformer three lives enemies" names a platformer and
+            # enemies to have).  "the player the enemy the coin" introduces each
+            # with its own determiner and says nothing about any of them.
+            listed = len(lower_words) >= 3 \
+                and len(set(lower_words)) >= 2 \
+                and determiners >= 3 \
+                and len(clauses[0].text.split()) <= 6
+            # Two *distinct* things and no verb at all is undetermined
+            # ("enemy player enemy"); repeating one noun ("platformer three
+            # lives enemies") is a terse request.
+            # A terse list naming three or more things ("platformer three
+            # lives enemies", "player boss dragon") is a request.  Two nouns
+            # with nothing else in the sentence is not.
+            words = re.findall(r"[a-z']+", clauses[0].text.lower())
+            # The clause *is* the nouns: "enemy player enemy" is three words
+            # and three nouns.  "platformer three lives enemies" carries an
+            # extra word that names the kind of game, so it is a request.
+            two_distinct = 2 <= len(lower_words) < 3 \
+                and len(set(lower_words)) >= 2 \
+                and len(words) <= len(lower_words) + 1 \
+                and not any(w in _ADD_VERBS for w in words)
+            # A noun repeated in a clause with no verb is the same defect
+            # however many nouns surround it: "enemy player enemy" says nothing
+            # about anyone, while "player boss dragon" is a list.
+            noun_repeat = len(lower_words) >= 3 \
+                and len(set(lower_words)) < len(lower_words) \
+                and not any(w in _ADD_VERBS for w in words)
+            repeated = (single_repeat or listed or two_distinct
+                        or noun_repeat)
             bare = _content_nouns(clauses[0].text) if repeated else []
             # Two *distinct* things with no verb is undetermined ("enemy player
             # enemy"); repeating one noun ("platformer three lives enemies") is a
