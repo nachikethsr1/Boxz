@@ -124,6 +124,13 @@ def _within(a: str, b: str, limit: int) -> bool:
     return previous[-1] <= limit
 
 
+#: Hedges that say the *thing itself* is undecided, not just whether to have
+#: it.  These need an answer; "maybe" alone does not.
+#: "something like snake" names its reference and is clear; "some kind of
+#: obstacle" does not, so only the unspecified ones are listed.
+_VAGUE_QUALIFIERS = frozenset({"some kind of", "sort of", "kind of",
+                               "whatever", "some sort of"})
+
 #: Suffixes that mark ordinary English morphology rather than a name.  A word
 #: built from a known stem plus one of these is English the corpus lacks, not a
 #: proper noun.
@@ -155,7 +162,8 @@ def _introduced_words(named: Sequence[str]) -> set:
 _HEDGES = ("maybe", "perhaps", "possibly", "probably", "might", "might not",
            "i think", "i guess", "sort of", "kind of", "some kind of",
            "something like", "not sure", "or something", "if that works",
-           "if possible")
+           "if possible", "some kind of", "some sort of", "sort of",
+           "kind of", "whatever", "or something")
 
 _ENGLISH_SUFFIXES = ("ing", "ed", "ly", "ness", "ment", "tion", "sion", "er",
                      "est", "able", "ible", "ous", "ful", "less", "ish")
@@ -871,6 +879,24 @@ class AmbiguityDetector:
         found = [h for h in _HEDGES if re.search(rf"\b{re.escape(h)}\b", lowered)]
         if not found:
             return None
+        # A hedge on a thing the user *named* ("maybe add a boss") is a note:
+        # they know what they want and are unsure whether to have it.  A hedge
+        # on a vague description ("some kind of obstacle maybe") is a question,
+        # because nobody has said which obstacle yet -- and "which obstacle"
+        # is not a question they already answered.
+        vague = any(h in _VAGUE_QUALIFIERS for h in found)
+        if vague:
+            return Ambiguity(
+                type="hedged_request",
+                items=found,
+                possible_interpretations=[
+                    "leave it out until you decide",
+                    "pick one and tell me what you got",
+                ],
+                reason=(f"You said '{found[0]}', and 'some kind of' means you "
+                        f"have not chosen which one"),
+                component="ambiguity",
+                severity="blocking")
         return Ambiguity(
             type="hedged_request",
             items=found,

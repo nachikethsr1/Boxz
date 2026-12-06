@@ -924,3 +924,17 @@ def test_were_where_depends_on_the_sentence_not_the_word(engine):
     assert "were" in preserved
     passive = engine.understand("the coins were collected by the player")
     assert "were" in passive.corrected_text
+
+
+@pytest.mark.parametrize("text,status", [
+    # The thing itself is undecided: ask.
+    ("add some kind of obstacle maybe", "needs_clarification"),
+    ("add something like a coin", "needs_clarification"),
+    # The thing is named and only the decision is unsure: note it, do not block.
+    ("maybe add a boss", "ready"),
+    ("make something like snake but faster", "ready"),
+    ("add an obstacle", "ready"),
+])
+def test_a_hedge_asks_only_when_the_thing_itself_is_undecided(
+        engine, text, status):
+    assert engine.understand(text).status == status
