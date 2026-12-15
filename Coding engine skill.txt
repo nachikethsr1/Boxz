@@ -1,0 +1,4212 @@
+Here is a starter library in your format, grouped by file type. I split the earlier `start_html_page` into two skills, `create_webpage` and `add_canvas`, so a normal webpage doesn't need a canvas.
+
+````
+=== SKILL: create_webpage
+NAME: Create a webpage
+PURPOSE: Start a basic, empty HTML page.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: none
+INPUTS: none
+OUTPUTS: An empty webpage with head and body.
+NOTES: Always the first skill. Other HTML skills insert their code inside body. link_css goes inside head. link_js goes at the end of body.
+
+CODE:
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Page</title>
+</head>
+<body>
+
+</body>
+</html>
+```
+=== END SKILL
+
+=== SKILL: link_css
+NAME: Link CSS to HTML
+PURPOSE: Connect style.css to the webpage.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: create_webpage
+INPUTS: none
+OUTPUTS: Styles from style.css apply to the page.
+NOTES: Place inside head.
+
+CODE:
+```html
+<link rel="stylesheet" href="style.css">
+```
+=== END SKILL
+
+=== SKILL: link_js
+NAME: Link JavaScript to HTML
+PURPOSE: Connect app.js to the webpage.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: create_webpage
+INPUTS: none
+OUTPUTS: app.js runs when the page loads.
+NOTES: Place at the end of body, after all other elements, so they exist when the JS runs.
+
+CODE:
+```html
+<script src="app.js"></script>
+```
+=== END SKILL
+
+=== SKILL: add_heading
+NAME: Add a heading
+PURPOSE: Show a big title on the page.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: create_webpage
+INPUTS: none
+OUTPUTS: An h1 element with id "title".
+NOTES: Change the text between the tags.
+
+CODE:
+```html
+<h1 id="title">Hello World</h1>
+```
+=== END SKILL
+
+=== SKILL: add_paragraph
+NAME: Add a paragraph
+PURPOSE: Show normal text on the page.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: create_webpage
+INPUTS: none
+OUTPUTS: A p element with id "text".
+NOTES: Use one paragraph per block of text.
+
+CODE:
+```html
+<p id="text">This is a paragraph.</p>
+```
+=== END SKILL
+
+=== SKILL: add_button
+NAME: Add a button
+PURPOSE: Show a clickable button.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: create_webpage
+INPUTS: none
+OUTPUTS: A button element with id "myButton".
+NOTES: It does nothing until on_click is used in JS.
+
+CODE:
+```html
+<button id="myButton">Click me</button>
+```
+=== END SKILL
+
+=== SKILL: add_image
+NAME: Add an image
+PURPOSE: Show a picture on the page.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: create_webpage
+INPUTS: none
+OUTPUTS: An img element with id "pic".
+NOTES: Replace image.png with a real file path. Always keep the alt text.
+
+CODE:
+```html
+<img id="pic" src="image.png" alt="Description of the image">
+```
+=== END SKILL
+
+=== SKILL: add_box_div
+NAME: Add a box
+PURPOSE: Add an empty box element that CSS and JS can style and control.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: create_webpage
+INPUTS: none
+OUTPUTS: A div element with id "box".
+NOTES: Invisible until style_box is applied.
+
+CODE:
+```html
+<div id="box"></div>
+```
+=== END SKILL
+
+=== SKILL: add_canvas
+NAME: Add a game canvas
+PURPOSE: Add a canvas for drawing games and graphics with JS.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: create_webpage
+INPUTS: none
+OUTPUTS: A canvas with id "gameCanvas".
+NOTES: The id must match game_canvas in JS.
+
+CODE:
+```html
+<canvas id="gameCanvas" width="800" height="400"></canvas>
+```
+=== END SKILL
+
+=== SKILL: css_reset
+NAME: CSS reset
+PURPOSE: Remove default browser spacing so layouts behave predictably.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: No default margin or padding on any element.
+NOTES: Put at the top of style.css.
+
+CODE:
+```css
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+```
+=== END SKILL
+
+=== SKILL: set_background_color
+NAME: Set background color
+PURPOSE: Give the page a solid background color.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Colored page background.
+NOTES: Change the color value. Do not combine with the gradient or image background skills.
+
+CODE:
+```css
+body {
+  background-color: #1e1e2e;
+}
+```
+=== END SKILL
+
+=== SKILL: set_background_gradient
+NAME: Set background gradient
+PURPOSE: Give the page a smooth two-color background.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Gradient page background.
+NOTES: Replaces set_background_color. Change the two colors as needed.
+
+CODE:
+```css
+body {
+  background: linear-gradient(to bottom, #4facfe, #00f2fe);
+  min-height: 100vh;
+}
+```
+=== END SKILL
+
+=== SKILL: set_background_image
+NAME: Set background image
+PURPOSE: Use a picture as the page background.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Image page background that covers the whole screen.
+NOTES: Replace background.png with a real file path.
+
+CODE:
+```css
+body {
+  background-image: url("background.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+```
+=== END SKILL
+
+=== SKILL: style_box
+NAME: Style a box
+PURPOSE: Make the box element visible with size, color, and rounded corners.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css, add_box_div
+INPUTS: none
+OUTPUTS: A 100x100 colored box.
+NOTES: Change width, height, and color as needed.
+
+CODE:
+```css
+#box {
+  width: 100px;
+  height: 100px;
+  background-color: tomato;
+  border-radius: 8px;
+}
+```
+=== END SKILL
+
+=== SKILL: box_position_absolute
+NAME: Make the box freely positionable
+PURPOSE: Let JS move the box using left and top.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: style_box
+INPUTS: none
+OUTPUTS: Box can be placed anywhere on the page.
+NOTES: Required before move_box_element works. Do not combine with center_with_flexbox on the same box.
+
+CODE:
+```css
+#box {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+```
+=== END SKILL
+
+=== SKILL: center_with_flexbox
+NAME: Center content on the page
+PURPOSE: Put everything in the middle of the screen, horizontally and vertically.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Centered page content.
+NOTES: Works on body. Content stacks side by side unless flex-direction is changed.
+
+CODE:
+```css
+body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+}
+```
+=== END SKILL
+
+=== SKILL: style_text
+NAME: Style text
+PURPOSE: Set font and text color for the whole page.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Consistent readable text.
+NOTES: Make sure the text color contrasts with the background.
+
+CODE:
+```css
+body {
+  font-family: Arial, sans-serif;
+  color: white;
+}
+
+h1 {
+  text-align: center;
+}
+```
+=== END SKILL
+
+=== SKILL: style_button
+NAME: Style a button
+PURPOSE: Make buttons look modern instead of default.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css, add_button
+INPUTS: none
+OUTPUTS: A colored, rounded button.
+NOTES: Change colors and sizes as needed.
+
+CODE:
+```css
+button {
+  padding: 10px 20px;
+  font-size: 16px;
+  color: white;
+  background-color: #4caf50;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+```
+=== END SKILL
+
+=== SKILL: hover_effect
+NAME: Hover effect
+PURPOSE: Make buttons react when the mouse is over them.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: style_button
+INPUTS: none
+OUTPUTS: Button grows slightly and fades on hover.
+NOTES: Put after the button style.
+
+CODE:
+```css
+button:hover {
+  opacity: 0.85;
+  transform: scale(1.05);
+}
+```
+=== END SKILL
+
+=== SKILL: select_element
+NAME: Select an element
+PURPOSE: Get an HTML element into JS so it can be changed.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: An element id.
+OUTPUTS: A JS variable holding the element.
+NOTES: The id must exist in the HTML. Repeat for each element you need, e.g. title, text, myButton, box.
+
+CODE:
+```javascript
+const box = document.getElementById("box");
+```
+=== END SKILL
+
+=== SKILL: change_text
+NAME: Change text
+PURPOSE: Change the text inside an element.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: select_element
+INPUTS: element, text
+OUTPUTS: Updated text on the page.
+NOTES: Works on headings, paragraphs, and buttons.
+
+CODE:
+```javascript
+function setText(element, text) {
+  element.textContent = text;
+}
+```
+=== END SKILL
+
+=== SKILL: change_style
+NAME: Change style
+PURPOSE: Change any CSS property of an element from JS.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: select_element
+INPUTS: element, property, value
+OUTPUTS: Updated look of the element.
+NOTES: Use camelCase property names, e.g. "backgroundColor", not "background-color".
+
+CODE:
+```javascript
+function setStyle(element, property, value) {
+  element.style[property] = value;
+}
+```
+=== END SKILL
+
+=== SKILL: on_click
+NAME: Run code on click
+PURPOSE: Do something when an element is clicked.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: select_element
+INPUTS: element, handler function
+OUTPUTS: The handler runs on every click.
+NOTES: Mostly used with buttons, but works on any element.
+
+CODE:
+```javascript
+function onClick(element, handler) {
+  element.addEventListener("click", handler);
+}
+```
+=== END SKILL
+
+=== SKILL: random_number
+NAME: Random number
+PURPOSE: Get a random whole number between min and max, inclusive.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: min, max
+OUTPUTS: A random integer.
+NOTES: Useful for random positions, colors, and enemies.
+
+CODE:
+```javascript
+function randomInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+```
+=== END SKILL
+
+=== SKILL: repeat_timer
+NAME: Repeat on a timer
+PURPOSE: Run an action again and again every few milliseconds.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: ms, action
+OUTPUTS: A timer id that can be stopped with clearInterval.
+NOTES: 1000 ms = 1 second.
+
+CODE:
+```javascript
+function repeatEvery(ms, action) {
+  return setInterval(action, ms);
+}
+```
+=== END SKILL
+
+=== SKILL: move_box_element
+NAME: Move the box with arrow keys
+PURPOSE: Move the HTML box around the page using the keyboard.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: select_element, keyboard_input, box_position_absolute
+INPUTS: element, keys
+OUTPUTS: Updates the box's left and top position.
+NOTES: Call once per frame, using game_loop or repeat_timer.
+
+CODE:
+```javascript
+const boxPos = { x: 0, y: 0, speed: 5 };
+
+function moveBoxElement(element, keys) {
+  if (keys["ArrowLeft"])  boxPos.x -= boxPos.speed;
+  if (keys["ArrowRight"]) boxPos.x += boxPos.speed;
+  if (keys["ArrowUp"])    boxPos.y -= boxPos.speed;
+  if (keys["ArrowDown"])  boxPos.y += boxPos.speed;
+  element.style.left = boxPos.x + "px";
+  element.style.top = boxPos.y + "px";
+}
+```
+=== END SKILL
+
+=== SKILL: draw_box_canvas
+NAME: Draw a box on canvas
+PURPOSE: Draw a colored rectangle on the game canvas.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: game_canvas
+INPUTS: ctx, x, y, width, height, color
+OUTPUTS: A rectangle drawn on the canvas.
+NOTES: Use this for canvas games. Use style_box for normal webpages.
+
+CODE:
+```javascript
+function drawBox(ctx, x, y, width, height, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, width, height);
+}
+```
+=== END SKILL
+````
+
+## Example plans from these skills
+
+**"A webpage with a blue gradient background and a red box in the middle"**
+`create_webpage` → `link_css` → `add_box_div` → `css_reset` → `set_background_gradient` → `style_box` → `center_with_flexbox`
+
+**"A box I can move with arrow keys"**
+`create_webpage` → `link_css` → `link_js` → `add_box_div` → `style_box` → `box_position_absolute` → `select_element` → `keyboard_input` → `move_box_element` → `repeat_timer`
+
+**"A button that changes the heading text"**
+`create_webpage` → `link_js` → `add_heading` → `add_button` → `select_element` → `change_text` → `on_click`
+
+## Things the planner must handle
+
+- **Conflicts:** `set_background_color`, `set_background_gradient`, and `set_background_image` should not all be used together. I'd add a `CONFLICTS_WITH:` field.
+- **Reused skills:** `select_element` is needed once per element. The assembler should repeat it with a different id each time.
+- **Insert location:** HTML skills go in different places (head, body, end of body), so `NOTES` should become a machine-readable `INSERT_AT:` field.
+
+Next I can add more skills, such as layout, animation, sounds, and score text. Or I can write the parser and planner that reads these blocks and assembles a working page. Which one do you want?
+
+Here are the JavaScript basics in your format, grouped by topic. I didn't repeat skills we already have (`select_element`, `change_text`, `change_style`, `on_click`, `random_number`, `repeat_timer`, `keyboard_input`, `move_player`, `game_loop`, `draw_box_canvas`). The new skills build on them.
+
+## 1. Variables and data
+
+````
+=== SKILL: declare_variable
+NAME: Declare a variable
+PURPOSE: Store a value (number, text, true/false) so it can be used later.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: none
+OUTPUTS: Variables score, playerName, isGameOver.
+NOTES: Use const for values that never change, let for values that change.
+
+CODE:
+```javascript
+let score = 0;
+const playerName = "Hero";
+let isGameOver = false;
+```
+=== END SKILL
+
+=== SKILL: create_object
+NAME: Create an object
+PURPOSE: Group related values into one thing, like a player with position, size, and speed.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: none
+OUTPUTS: A player object.
+NOTES: Matches what draw_player and move_player expect. Add vx and vy if using apply_velocity or smooth_movement.
+
+CODE:
+```javascript
+const player = {
+  x: 100,
+  y: 100,
+  width: 40,
+  height: 40,
+  speed: 5,
+  vx: 0,
+  vy: 0,
+  color: "dodgerblue"
+};
+```
+=== END SKILL
+
+=== SKILL: create_array
+NAME: Create an array (list)
+PURPOSE: Store many items in one list, such as enemies, bullets, or colors.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: none
+OUTPUTS: An empty enemies list and a colors list.
+NOTES: The first item is at index 0. list.length gives the item count.
+
+CODE:
+```javascript
+const enemies = [];
+const colors = ["red", "green", "blue"];
+```
+=== END SKILL
+
+=== SKILL: add_remove_items
+NAME: Add and remove list items
+PURPOSE: Put items into a list and take them out again.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: create_array
+INPUTS: list, item
+OUTPUTS: The list is changed in place.
+NOTES: Do not remove items while looping forward over the same list. Use remove_offscreen's backward loop instead.
+
+CODE:
+```javascript
+function addItem(list, item) {
+  list.push(item);
+}
+
+function removeItem(list, item) {
+  const index = list.indexOf(item);
+  if (index !== -1) list.splice(index, 1);
+}
+```
+=== END SKILL
+
+=== SKILL: loop_over_array
+NAME: Loop over a list
+PURPOSE: Run an action on every item in a list.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: create_array
+INPUTS: list, action function
+OUTPUTS: The action runs once per item.
+NOTES: Good for drawing or updating many enemies, platforms, or coins.
+
+CODE:
+```javascript
+function forEachItem(list, action) {
+  for (const item of list) {
+    action(item);
+  }
+}
+```
+=== END SKILL
+````
+
+## 2. Functions and logic
+
+````
+=== SKILL: define_function
+NAME: Define a function
+PURPOSE: Wrap reusable code in a named block that can be called many times.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: parameters (optional)
+OUTPUTS: A function that can return a value.
+NOTES: Use return to send a value back. Name functions with verbs, like drawPlayer.
+
+CODE:
+```javascript
+function greet(name) {
+  return "Hello, " + name + "!";
+}
+
+console.log(greet("Sam"));
+```
+=== END SKILL
+
+=== SKILL: if_else
+NAME: If / else decision
+PURPOSE: Run different code depending on a condition.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: declare_variable
+INPUTS: A condition.
+OUTPUTS: Only the matching block runs.
+NOTES: Use === to compare, not =. Conditions are checked top to bottom, and the first match wins.
+
+CODE:
+```javascript
+if (score >= 10) {
+  console.log("You win!");
+} else if (score >= 5) {
+  console.log("Almost there");
+} else {
+  console.log("Keep trying");
+}
+```
+=== END SKILL
+
+=== SKILL: combine_conditions
+NAME: Combine conditions
+PURPOSE: Check several things at once with AND, OR, and NOT.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: declare_variable
+INPUTS: Two or more true/false values.
+OUTPUTS: One true/false result.
+NOTES: && means both must be true, || means at least one, ! flips true and false.
+
+CODE:
+```javascript
+const onGround = true;
+const canJump = onGround && !isGameOver;
+const outOfBounds = player.x < 0 || player.x > 800;
+```
+=== END SKILL
+
+=== SKILL: for_loop
+NAME: Repeat with a for loop
+PURPOSE: Run the same code a fixed number of times.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: A count.
+OUTPUTS: The code runs 5 times, with i = 0 to 4.
+NOTES: Useful for creating many platforms, coins, or enemies at once.
+
+CODE:
+```javascript
+for (let i = 0; i < 5; i++) {
+  console.log("Step " + i);
+}
+```
+=== END SKILL
+````
+
+## 3. Math helpers
+
+````
+=== SKILL: clamp_value
+NAME: Clamp a value
+PURPOSE: Keep a number between a minimum and a maximum.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: value, min, max
+OUTPUTS: The value, limited to the range.
+NOTES: Used by keep_inside_canvas and smooth_movement.
+
+CODE:
+```javascript
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+```
+=== END SKILL
+
+=== SKILL: random_choice
+NAME: Pick a random item
+PURPOSE: Choose one random item from a list.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: create_array
+INPUTS: list
+OUTPUTS: One item from the list.
+NOTES: The list must not be empty.
+
+CODE:
+```javascript
+function randomChoice(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+```
+=== END SKILL
+
+=== SKILL: distance_between
+NAME: Distance between two points
+PURPOSE: Find how far apart two objects are.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: a, b (each with x and y)
+OUTPUTS: A number (distance in pixels).
+NOTES: Useful for "is the enemy close?" and pickup ranges.
+
+CODE:
+```javascript
+function distanceBetween(a, b) {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+```
+=== END SKILL
+````
+
+## 4. Page elements
+
+````
+=== SKILL: select_all_elements
+NAME: Select many elements
+PURPOSE: Get every element that matches a CSS selector.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: A CSS selector.
+OUTPUTS: A list of elements.
+NOTES: Loop over the result with loop_over_array. Example selectors: "button", ".enemy".
+
+CODE:
+```javascript
+const allButtons = document.querySelectorAll("button");
+```
+=== END SKILL
+
+=== SKILL: create_remove_element
+NAME: Create and remove elements
+PURPOSE: Add new elements to the page from JS, or delete them.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: select_element
+INPUTS: tag, text, parent element
+OUTPUTS: A new element inside the parent.
+NOTES: The parent is often document.body.
+
+CODE:
+```javascript
+function createElement(tag, text, parent) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  parent.appendChild(el);
+  return el;
+}
+
+function removeElement(element) {
+  element.remove();
+}
+```
+=== END SKILL
+
+=== SKILL: toggle_class
+NAME: Add, remove, or toggle a CSS class
+PURPOSE: Change an element's look by switching CSS classes on and off.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: select_element
+INPUTS: element, className
+OUTPUTS: The class is added, removed, or flipped.
+NOTES: Cleaner than many change_style calls. Define the class in style.css.
+
+CODE:
+```javascript
+function addClass(element, className) {
+  element.classList.add(className);
+}
+
+function removeClass(element, className) {
+  element.classList.remove(className);
+}
+
+function toggleClass(element, className) {
+  element.classList.toggle(className);
+}
+```
+=== END SKILL
+
+=== SKILL: show_hide_element
+NAME: Show and hide an element
+PURPOSE: Make an element appear or disappear.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: select_element
+INPUTS: element
+OUTPUTS: The element is shown or hidden.
+NOTES: Good for menus, game over screens, and popups.
+
+CODE:
+```javascript
+function hideElement(element) {
+  element.style.display = "none";
+}
+
+function showElement(element) {
+  element.style.display = "block";
+}
+```
+=== END SKILL
+
+=== SKILL: add_text_input
+NAME: Add a text input
+PURPOSE: Add a box where the user can type.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: create_webpage
+INPUTS: none
+OUTPUTS: An input element with id "nameInput".
+NOTES: Read its value with read_input_value.
+
+CODE:
+```html
+<input id="nameInput" type="text" placeholder="Type here">
+```
+=== END SKILL
+
+=== SKILL: read_input_value
+NAME: Read an input value
+PURPOSE: Get what the user typed.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: select_element, add_text_input
+INPUTS: input element
+OUTPUTS: The typed text as a string.
+NOTES: Always a string. Use Number(value) if you need a number. Usually called inside a button click.
+
+CODE:
+```javascript
+function readInput(inputElement) {
+  return inputElement.value.trim();
+}
+```
+=== END SKILL
+````
+
+## 5. Buttons and mouse
+
+````
+=== SKILL: button_click_counter
+NAME: Click counter button
+PURPOSE: Count how many times a button was clicked and show the number.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: on_click, change_text
+INPUTS: button, label element
+OUTPUTS: The label shows "Clicks: N".
+NOTES: Uses onClick and setText from earlier skills.
+
+CODE:
+```javascript
+function makeClickCounter(button, label) {
+  let count = 0;
+  onClick(button, () => {
+    count++;
+    setText(label, "Clicks: " + count);
+  });
+}
+```
+=== END SKILL
+
+=== SKILL: toggle_button
+NAME: On/off toggle button
+PURPOSE: A button that flips between two states and changes its text.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: on_click
+INPUTS: button, onText, offText, onChange (optional function)
+OUTPUTS: The button text flips, and onChange gets true or false.
+NOTES: Good for sound on/off, pause/resume, and dark mode.
+
+CODE:
+```javascript
+function makeToggle(button, onText, offText, onChange) {
+  let isOn = false;
+  button.textContent = offText;
+  onClick(button, () => {
+    isOn = !isOn;
+    button.textContent = isOn ? onText : offText;
+    if (onChange) onChange(isOn);
+  });
+}
+```
+=== END SKILL
+
+=== SKILL: enable_disable_button
+NAME: Enable or disable a button
+PURPOSE: Stop a button from being clicked, or allow it again.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: select_element, add_button
+INPUTS: button, true/false
+OUTPUTS: The button becomes clickable or greyed out.
+NOTES: Useful for stopping double-clicks or locking a "Start" button during a game.
+
+CODE:
+```javascript
+function setButtonEnabled(button, enabled) {
+  button.disabled = !enabled;
+}
+```
+=== END SKILL
+
+=== SKILL: on_hover
+NAME: Run code on hover
+PURPOSE: Do something when the mouse enters or leaves an element.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: select_element
+INPUTS: element, enterHandler, leaveHandler
+OUTPUTS: Handlers run on mouse enter and leave.
+NOTES: For simple visual effects, CSS hover_effect is easier.
+
+CODE:
+```javascript
+function onHover(element, enterHandler, leaveHandler) {
+  element.addEventListener("mouseenter", enterHandler);
+  element.addEventListener("mouseleave", leaveHandler);
+}
+```
+=== END SKILL
+
+=== SKILL: track_mouse
+NAME: Track the mouse on the canvas
+PURPOSE: Know where the mouse is and whether the button is held.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: game_canvas
+INPUTS: canvas
+OUTPUTS: mouse object with x, y, down.
+NOTES: x and y are relative to the canvas, not the page. Call trackMouse(canvas) once.
+
+CODE:
+```javascript
+const mouse = { x: 0, y: 0, down: false };
+
+function trackMouse(canvas) {
+  canvas.addEventListener("mousemove", (e) => {
+    const rect = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - rect.left;
+    mouse.y = e.clientY - rect.top;
+  });
+  canvas.addEventListener("mousedown", () => { mouse.down = true; });
+  canvas.addEventListener("mouseup", () => { mouse.down = false; });
+}
+```
+=== END SKILL
+````
+
+## 6. Keyboard and controls
+
+````
+=== SKILL: key_pressed_once
+NAME: Run code once per key press
+PURPOSE: Trigger an action one time per press, not every frame while held.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: key name, handler function
+OUTPUTS: The handler runs once each time the key goes down.
+NOTES: Use for jump, shoot, pause. Use keyboard_input for held keys like walking.
+
+CODE:
+```javascript
+function onKeyPress(key, handler) {
+  window.addEventListener("keydown", (e) => {
+    if (e.key === key && !e.repeat) handler();
+  });
+}
+```
+=== END SKILL
+
+=== SKILL: read_controls
+NAME: Read controls (arrows + WASD)
+PURPOSE: Turn raw keys into simple left/right/up/down/jump flags.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: keyboard_input
+INPUTS: keys
+OUTPUTS: An object with left, right, up, down, jump (true/false).
+NOTES: Call once per frame. Lets players use arrows or WASD, and keeps movement code independent of specific keys.
+
+CODE:
+```javascript
+function readControls(keys) {
+  return {
+    left:  !!(keys["ArrowLeft"]  || keys["a"] || keys["A"]),
+    right: !!(keys["ArrowRight"] || keys["d"] || keys["D"]),
+    up:    !!(keys["ArrowUp"]    || keys["w"] || keys["W"]),
+    down:  !!(keys["ArrowDown"]  || keys["s"] || keys["S"]),
+    jump:  !!(keys[" "] || keys["ArrowUp"] || keys["w"] || keys["W"])
+  };
+}
+```
+=== END SKILL
+
+=== SKILL: prevent_page_scroll
+NAME: Stop the page scrolling on game keys
+PURPOSE: Arrow keys and space should not scroll the page while playing.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: keyboard_input
+INPUTS: none
+OUTPUTS: Game keys no longer scroll the page.
+NOTES: Skips text inputs so the user can still type spaces.
+
+CODE:
+```javascript
+window.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
+    e.preventDefault();
+  }
+});
+```
+=== END SKILL
+
+=== SKILL: hold_button_control
+NAME: On-screen hold button
+PURPOSE: Make an HTML button act like a held key, for phones and tablets.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: select_element, keyboard_input
+INPUTS: button, key name such as "ArrowLeft"
+OUTPUTS: Sets keys[keyName] true while the button is pressed.
+NOTES: Works with mouse and touch through pointer events. Combine with add_button.
+
+CODE:
+```javascript
+function holdButton(button, keyName) {
+  const press = (e) => { e.preventDefault(); keys[keyName] = true; };
+  const release = (e) => { e.preventDefault(); keys[keyName] = false; };
+  button.addEventListener("pointerdown", press);
+  button.addEventListener("pointerup", release);
+  button.addEventListener("pointerleave", release);
+}
+```
+=== END SKILL
+````
+
+## 7. Moving things
+
+````
+=== SKILL: move_player_4way
+NAME: Move in four directions
+PURPOSE: Move an object left, right, up, and down (top-down style).
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: read_controls, create_object
+INPUTS: player, controls
+OUTPUTS: Updates player.x and player.y.
+NOTES: Do not use together with gravity. Platformers should only move left and right with move_player.
+
+CODE:
+```javascript
+function movePlayer4Way(player, controls) {
+  if (controls.left)  player.x -= player.speed;
+  if (controls.right) player.x += player.speed;
+  if (controls.up)    player.y -= player.speed;
+  if (controls.down)  player.y += player.speed;
+}
+```
+=== END SKILL
+
+=== SKILL: apply_velocity
+NAME: Apply velocity
+PURPOSE: Move an object by its own speed values each frame.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: create_object
+INPUTS: obj with x, y, vx, vy
+OUTPUTS: Updates obj.x and obj.y.
+NOTES: The base for bullets, enemies, balls, and later gravity (gravity changes vy).
+
+CODE:
+```javascript
+function applyVelocity(obj) {
+  obj.x += obj.vx;
+  obj.y += obj.vy;
+}
+```
+=== END SKILL
+
+=== SKILL: smooth_movement
+NAME: Smooth left/right movement
+PURPOSE: Speed up and slow down gradually instead of instantly.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: read_controls, clamp_value, create_object
+INPUTS: obj with x, vx, speed; controls
+OUTPUTS: Updates obj.vx and obj.x.
+NOTES: Do not combine with move_player on the same object. Lower friction gives a more slippery feel.
+
+CODE:
+```javascript
+function smoothMove(obj, controls) {
+  const accel = 0.6;
+  const friction = 0.85;
+  if (controls.left)  obj.vx -= accel;
+  if (controls.right) obj.vx += accel;
+  obj.vx *= friction;
+  obj.vx = clamp(obj.vx, -obj.speed, obj.speed);
+  obj.x += obj.vx;
+}
+```
+=== END SKILL
+
+=== SKILL: keep_inside_canvas
+NAME: Keep inside the canvas
+PURPOSE: Stop an object from leaving the screen.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: clamp_value, game_canvas
+INPUTS: obj, canvas
+OUTPUTS: Position is limited to the canvas area.
+NOTES: Call after movement, every frame.
+
+CODE:
+```javascript
+function keepInside(obj, canvas) {
+  obj.x = clamp(obj.x, 0, canvas.width - obj.width);
+  obj.y = clamp(obj.y, 0, canvas.height - obj.height);
+}
+```
+=== END SKILL
+
+=== SKILL: bounce_off_walls
+NAME: Bounce off walls
+PURPOSE: Reverse direction when an object hits the canvas edge.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: apply_velocity, game_canvas
+INPUTS: obj with vx, vy; canvas
+OUTPUTS: Updates position and velocity.
+NOTES: Call after apply_velocity. Good for balls and Pong-style games.
+
+CODE:
+```javascript
+function bounceOffWalls(obj, canvas) {
+  if (obj.x < 0) { obj.x = 0; obj.vx = Math.abs(obj.vx); }
+  if (obj.x + obj.width > canvas.width) {
+    obj.x = canvas.width - obj.width;
+    obj.vx = -Math.abs(obj.vx);
+  }
+  if (obj.y < 0) { obj.y = 0; obj.vy = Math.abs(obj.vy); }
+  if (obj.y + obj.height > canvas.height) {
+    obj.y = canvas.height - obj.height;
+    obj.vy = -Math.abs(obj.vy);
+  }
+}
+```
+=== END SKILL
+
+=== SKILL: wrap_around_screen
+NAME: Wrap around the screen
+PURPOSE: When an object leaves one side, it appears on the opposite side.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: game_canvas
+INPUTS: obj, canvas
+OUTPUTS: Updates obj position.
+NOTES: Do not combine with keep_inside_canvas or bounce_off_walls.
+
+CODE:
+```javascript
+function wrapAround(obj, canvas) {
+  if (obj.x > canvas.width) obj.x = -obj.width;
+  if (obj.x + obj.width < 0) obj.x = canvas.width;
+  if (obj.y > canvas.height) obj.y = -obj.height;
+  if (obj.y + obj.height < 0) obj.y = canvas.height;
+}
+```
+=== END SKILL
+
+=== SKILL: move_toward_target
+NAME: Move toward a target
+PURPOSE: Make an object chase a point or another object.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: create_object
+INPUTS: obj, target (with x, y), speed
+OUTPUTS: Updates obj.x and obj.y.
+NOTES: Use for chasing enemies, or follow the mouse with track_mouse.
+
+CODE:
+```javascript
+function moveToward(obj, target, speed) {
+  const dx = target.x - obj.x;
+  const dy = target.y - obj.y;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  if (dist > speed) {
+    obj.x += (dx / dist) * speed;
+    obj.y += (dy / dist) * speed;
+  }
+}
+```
+=== END SKILL
+````
+
+## 8. Timing
+
+````
+=== SKILL: delay_once
+NAME: Run code after a delay
+PURPOSE: Do something once, after waiting.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: ms, action
+OUTPUTS: A timer id.
+NOTES: 1000 ms = 1 second. Good for hiding messages and spawning an enemy later.
+
+CODE:
+```javascript
+function after(ms, action) {
+  return setTimeout(action, ms);
+}
+```
+=== END SKILL
+
+=== SKILL: stop_timer
+NAME: Stop a timer
+PURPOSE: Cancel a repeating or delayed action.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: repeat_timer
+INPUTS: timer id
+OUTPUTS: The timer stops.
+NOTES: Works for ids from both repeat_timer and delay_once.
+
+CODE:
+```javascript
+function stopTimer(id) {
+  clearInterval(id);
+  clearTimeout(id);
+}
+```
+=== END SKILL
+
+=== SKILL: countdown_timer
+NAME: Countdown timer
+PURPOSE: Count down in seconds and run code every second and at zero.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: seconds, onTick(remaining), onDone
+OUTPUTS: A timer id.
+NOTES: Pair with change_text to show the time on the page.
+
+CODE:
+```javascript
+function startCountdown(seconds, onTick, onDone) {
+  let remaining = seconds;
+  onTick(remaining);
+  const id = setInterval(() => {
+    remaining--;
+    onTick(remaining);
+    if (remaining <= 0) {
+      clearInterval(id);
+      onDone();
+    }
+  }, 1000);
+  return id;
+}
+```
+=== END SKILL
+````
+
+## 9. Game logic and extras
+
+````
+=== SKILL: rectangles_collide
+NAME: Detect rectangle collision
+PURPOSE: Check whether two boxes overlap.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: create_object
+INPUTS: a, b (each with x, y, width, height)
+OUTPUTS: true if they overlap, otherwise false.
+NOTES: Detects overlap only. Platform landing needs a separate skill that resolves it.
+
+CODE:
+```javascript
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.width &&
+         a.x + a.width > b.x &&
+         a.y < b.y + b.height &&
+         a.y + a.height > b.y;
+}
+```
+=== END SKILL
+
+=== SKILL: game_state
+NAME: Score, lives, and game state
+PURPOSE: Track score, lives, and whether the game is playing or over.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: none
+OUTPUTS: game object and addScore, loseLife functions.
+NOTES: Check game.state in update(). If it is "gameover", skip movement and show a message.
+
+CODE:
+```javascript
+const game = { score: 0, lives: 3, state: "playing" };
+
+function addScore(points) {
+  game.score += points;
+}
+
+function loseLife() {
+  game.lives--;
+  if (game.lives <= 0) game.state = "gameover";
+}
+```
+=== END SKILL
+
+=== SKILL: draw_text_canvas
+NAME: Draw text on canvas
+PURPOSE: Show score, lives, or messages inside the game.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: game_canvas
+INPUTS: ctx, text, x, y, color, size
+OUTPUTS: Text drawn on the canvas.
+NOTES: Draw it last in the draw step so it appears on top. y is the text baseline.
+
+CODE:
+```javascript
+function drawText(ctx, text, x, y, color = "white", size = 20) {
+  ctx.fillStyle = color;
+  ctx.font = size + "px Arial";
+  ctx.fillText(text, x, y);
+}
+```
+=== END SKILL
+
+=== SKILL: remove_offscreen
+NAME: Remove off-screen objects
+PURPOSE: Delete bullets or enemies that left the canvas, so the list does not grow forever.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: create_array, game_canvas
+INPUTS: list, canvas
+OUTPUTS: The list without off-screen objects.
+NOTES: Loops backward, which makes removing items during the loop safe.
+
+CODE:
+```javascript
+function removeOffscreen(list, canvas) {
+  for (let i = list.length - 1; i >= 0; i--) {
+    const o = list[i];
+    const outside = o.x + o.width < 0 || o.x > canvas.width ||
+                    o.y + o.height < 0 || o.y > canvas.height;
+    if (outside) list.splice(i, 1);
+  }
+}
+```
+=== END SKILL
+
+=== SKILL: save_load_data
+NAME: Save and load data
+PURPOSE: Remember things like a high score after the page is closed.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: key, value, fallback
+OUTPUTS: Saved data in the browser, or the fallback if nothing is saved.
+NOTES: Stored in localStorage, per browser and per site. Works with numbers, text, lists, and objects.
+
+CODE:
+```javascript
+function saveData(key, value) {
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
+function loadData(key, fallback) {
+  const raw = localStorage.getItem(key);
+  return raw === null ? fallback : JSON.parse(raw);
+}
+```
+=== END SKILL
+
+=== SKILL: play_sound
+NAME: Play a sound
+PURPOSE: Play a sound effect or music file.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: file path
+OUTPUTS: The sound plays.
+NOTES: Browsers block sound until the user has clicked or pressed a key once. Replace the path with a real file.
+
+CODE:
+```javascript
+function playSound(src) {
+  const sound = new Audio(src);
+  sound.play();
+}
+```
+=== END SKILL
+````
+
+## What this covers
+
+| Area | Skills |
+|---|---|
+| **Data** | variables, objects, arrays, add/remove, loop over list |
+| **Logic** | functions, if/else, AND/OR/NOT, for loop |
+| **Math** | clamp, random choice, distance |
+| **Page** | select many, create/remove, classes, show/hide, input |
+| **Buttons and mouse** | counter, toggle, enable/disable, hover, mouse tracking |
+| **Controls** | press once, arrows + WASD, no page scroll, touch buttons |
+| **Moving** | 4-way, velocity, smooth, bounds, bounce, wrap, chase |
+| **Timing** | delay, stop, countdown |
+| **Game logic** | collision, score/lives, text, cleanup, saving, sound |
+
+## Example plan: a moving box that bounces
+
+`create_webpage` → `add_canvas` → `link_js` → `game_canvas` → `create_object` → `clamp_value` → `apply_velocity` → `bounce_off_walls` → `draw_box_canvas` → `clear_canvas` → `game_loop`
+
+## Problems to fix or watch for
+
+1. **A bug in the last library:** `game_canvas` should `DEPENDS_ON: link_js, add_canvas`. Without `add_canvas`, the planner could build JS that looks for a canvas that doesn't exist.
+2. **Name clashes:** `select_element` creates `const box`. If the planner uses it for several elements, the assembler must give each a unique variable name.
+3. **Shared globals:** `keys`, `mouse`, `player`, and `game` are shared by many skills. The assembler should define each only once.
+4. **Missing for a full platformer:** gravity, jumping, platforms, and landing are still to be written. `rectangles_collide` only detects overlap.
+
+Next I can write the **platformer skills** (gravity, jump, platforms, landing), or the **parser and planner** that reads these blocks and assembles a working project. Which one do you want?
+
+Here are the CSS basics and medium skills in your format. I skipped what we already have (`css_reset`, the three background skills, `style_box`, `box_position_absolute`, `center_with_flexbox`, `style_text`, `style_button`, `hover_effect`). Some medium skills need matching HTML, so I added a few small HTML skills first.
+
+## 1. Basic text and typography
+
+````
+=== SKILL: style_headings
+NAME: Style headings
+PURPOSE: Give h1, h2, and h3 clear, consistent sizes.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Sized headings with spacing below.
+NOTES: rem is relative to the root font size, so everything scales together. Use after css_reset.
+
+CODE:
+```css
+h1 { font-size: 2.5rem; margin-bottom: 0.5em; }
+h2 { font-size: 2rem;   margin-bottom: 0.5em; }
+h3 { font-size: 1.5rem; margin-bottom: 0.4em; }
+```
+=== END SKILL
+
+=== SKILL: style_paragraph
+NAME: Style paragraphs
+PURPOSE: Make body text comfortable to read.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Readable paragraphs with good line spacing.
+NOTES: max-width keeps lines from getting too long. 65ch is about 65 characters.
+
+CODE:
+```css
+p {
+  font-size: 1rem;
+  line-height: 1.6;
+  max-width: 65ch;
+  margin-bottom: 1em;
+}
+```
+=== END SKILL
+
+=== SKILL: use_custom_font
+NAME: Use a Google font
+PURPOSE: Replace the default font with a nicer web font.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: A font name.
+OUTPUTS: The page uses the Poppins font.
+NOTES: The @import line must be the very first line of style.css. Needs internet. Overrides the font-family from style_text. Always keep a fallback like sans-serif.
+
+CODE:
+```css
+@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap");
+
+body {
+  font-family: "Poppins", sans-serif;
+}
+```
+=== END SKILL
+
+=== SKILL: text_align_classes
+NAME: Text alignment classes
+PURPOSE: Align any text left, center, or right by adding a class.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Classes .text-left, .text-center, .text-right.
+NOTES: Use with toggle_class or write class="text-center" in the HTML.
+
+CODE:
+```css
+.text-left   { text-align: left; }
+.text-center { text-align: center; }
+.text-right  { text-align: right; }
+```
+=== END SKILL
+
+=== SKILL: text_shadow
+NAME: Text shadow
+PURPOSE: Add depth to headings so they stand out from the background.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css, add_heading
+INPUTS: none
+OUTPUTS: Headings with a soft shadow.
+NOTES: Values are x-offset, y-offset, blur, color.
+
+CODE:
+```css
+h1 {
+  text-shadow: 2px 2px 6px rgba(0, 0, 0, 0.5);
+}
+```
+=== END SKILL
+
+=== SKILL: style_links
+NAME: Style links
+PURPOSE: Make links look clean, with an underline on hover.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css, add_link
+INPUTS: none
+OUTPUTS: Colored links without default underline.
+NOTES: Always keep a visible hover change so users can tell it is a link.
+
+CODE:
+```css
+a {
+  color: #4facfe;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+```
+=== END SKILL
+
+=== SKILL: style_list
+NAME: Style lists
+PURPOSE: Give bullet and numbered lists proper indent and spacing.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css, add_list
+INPUTS: none
+OUTPUTS: Indented lists with spaced items.
+NOTES: Must come after css_reset, which removes the default indent. For menus, use style_navbar instead.
+
+CODE:
+```css
+ul, ol {
+  padding-left: 1.5em;
+  margin-bottom: 1em;
+}
+
+li {
+  margin-bottom: 0.4em;
+}
+```
+=== END SKILL
+````
+
+## 2. Basic spacing, borders, and effects
+
+````
+=== SKILL: spacing_classes
+NAME: Spacing classes
+PURPOSE: Add margin (outside space) or padding (inside space) by adding a class.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Classes .m-1 to .m-3 and .p-1 to .p-3.
+NOTES: Margin pushes other things away. Padding gives the content breathing room inside.
+
+CODE:
+```css
+.m-1 { margin: 8px; }
+.m-2 { margin: 16px; }
+.m-3 { margin: 32px; }
+
+.p-1 { padding: 8px; }
+.p-2 { padding: 16px; }
+.p-3 { padding: 32px; }
+```
+=== END SKILL
+
+=== SKILL: size_classes
+NAME: Size classes
+PURPOSE: Make an element fill its parent's width or height.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Classes .full-width, .half-width, .full-height.
+NOTES: Percent sizes are relative to the parent, so the parent needs a size too. For .full-height the parent must have a height.
+
+CODE:
+```css
+.full-width  { width: 100%; }
+.half-width  { width: 50%; }
+.full-height { height: 100%; }
+```
+=== END SKILL
+
+=== SKILL: add_border
+NAME: Add a border
+PURPOSE: Draw an outline around an element.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Classes .bordered and .bordered-thick.
+NOTES: Format is width, style, color. With css_reset's box-sizing, the border does not make the element bigger.
+
+CODE:
+```css
+.bordered {
+  border: 2px solid #ffffff55;
+}
+
+.bordered-thick {
+  border: 4px solid #4facfe;
+}
+```
+=== END SKILL
+
+=== SKILL: rounded_corners
+NAME: Rounded corners
+PURPOSE: Round the corners of an element, or make it a circle.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Classes .rounded and .circle.
+NOTES: .circle only gives a perfect circle if the element's width and height are equal.
+
+CODE:
+```css
+.rounded { border-radius: 12px; }
+.circle  { border-radius: 50%; }
+```
+=== END SKILL
+
+=== SKILL: box_shadow
+NAME: Box shadow
+PURPOSE: Make an element look raised off the page.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Classes .shadow and .shadow-big.
+NOTES: Values are x, y, blur, color. rgba lets you control transparency.
+
+CODE:
+```css
+.shadow     { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); }
+.shadow-big { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+```
+=== END SKILL
+
+=== SKILL: style_input
+NAME: Style text input
+PURPOSE: Make text inputs look modern and highlight when selected.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css, add_text_input
+INPUTS: none
+OUTPUTS: A padded, rounded input with a colored focus border.
+NOTES: Keep a visible focus style. It tells users which box they are typing in.
+
+CODE:
+```css
+input {
+  padding: 10px 14px;
+  font-size: 16px;
+  border: 2px solid #cccccc;
+  border-radius: 6px;
+  outline: none;
+}
+
+input:focus {
+  border-color: #4facfe;
+}
+```
+=== END SKILL
+
+=== SKILL: style_image
+NAME: Style images
+PURPOSE: Stop images from overflowing and remove the small gap under them.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css, add_image
+INPUTS: none
+OUTPUTS: Images that shrink to fit their container.
+NOTES: height: auto keeps the picture's proportions.
+
+CODE:
+```css
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+```
+=== END SKILL
+
+=== SKILL: style_canvas
+NAME: Style the game canvas
+PURPOSE: Give the canvas a background, border, and no stray gap below it.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css, add_canvas
+INPUTS: none
+OUTPUTS: A dark canvas with a rounded border.
+NOTES: The CSS background shows through because clear_canvas leaves pixels transparent. Do not use together with add_game_screen's own canvas rules unless you want to override them.
+
+CODE:
+```css
+canvas {
+  display: block;
+  background-color: #000000;
+  border: 3px solid #444444;
+  border-radius: 8px;
+}
+```
+=== END SKILL
+
+=== SKILL: hidden_class
+NAME: Hidden class
+PURPOSE: Hide any element by adding a class, and show it again by removing it.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Class .hidden.
+NOTES: Use with toggle_class from JS. Safer than show_hide_element for elements that use flex or grid, because showElement forces display: block.
+
+CODE:
+```css
+.hidden {
+  display: none !important;
+}
+```
+=== END SKILL
+
+=== SKILL: cursor_and_disabled
+NAME: Cursor and disabled styles
+PURPOSE: Show a pointer on clickable things and grey out disabled buttons.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Class .clickable and a disabled button look.
+NOTES: Pairs with enable_disable_button in JS.
+
+CODE:
+```css
+.clickable {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+```
+=== END SKILL
+
+=== SKILL: fullscreen_game_page
+NAME: Fullscreen game page
+PURPOSE: Make the page exactly the screen size with no scrollbars.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: A page that never scrolls.
+NOTES: Do not use for normal content pages, since overflow is hidden. Works well with center_with_flexbox for a centered game.
+
+CODE:
+```css
+html, body {
+  height: 100%;
+  overflow: hidden;
+}
+```
+=== END SKILL
+````
+
+## 3. HTML helpers for the medium skills
+
+````
+=== SKILL: add_link
+NAME: Add a link
+PURPOSE: Add a clickable link to another page.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: create_webpage
+INPUTS: none
+OUTPUTS: An a element.
+NOTES: Use target="_blank" to open in a new tab.
+
+CODE:
+```html
+<a href="https://example.com">Visit example</a>
+```
+=== END SKILL
+
+=== SKILL: add_list
+NAME: Add a list
+PURPOSE: Add a bullet list.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: create_webpage
+INPUTS: none
+OUTPUTS: A ul element with three items.
+NOTES: Use ol instead of ul for a numbered list.
+
+CODE:
+```html
+<ul>
+  <li>First item</li>
+  <li>Second item</li>
+  <li>Third item</li>
+</ul>
+```
+=== END SKILL
+
+=== SKILL: add_container
+NAME: Add a container
+PURPOSE: Add a div that groups other elements, styled by class.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: create_webpage
+INPUTS: none
+OUTPUTS: A div with class "container".
+NOTES: Put other elements inside it. Use class "row" or "grid" instead for layouts.
+
+CODE:
+```html
+<div class="container">
+
+</div>
+```
+=== END SKILL
+
+=== SKILL: add_card
+NAME: Add a card
+PURPOSE: Add a boxed section with a title and text.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: create_webpage
+INPUTS: none
+OUTPUTS: A div with class "card".
+NOTES: Repeat for multiple cards. Put them inside a row or grid.
+
+CODE:
+```html
+<div class="card">
+  <h3>Card title</h3>
+  <p>Some card text goes here.</p>
+</div>
+```
+=== END SKILL
+
+=== SKILL: add_navbar
+NAME: Add a navigation bar
+PURPOSE: Add a top menu with a logo and links.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: create_webpage
+INPUTS: none
+OUTPUTS: A nav element with id "navbar".
+NOTES: Place at the top of body.
+
+CODE:
+```html
+<nav id="navbar">
+  <span class="logo">MySite</span>
+  <ul>
+    <li><a href="#">Home</a></li>
+    <li><a href="#">About</a></li>
+    <li><a href="#">Contact</a></li>
+  </ul>
+</nav>
+```
+=== END SKILL
+
+=== SKILL: add_game_screen
+NAME: Add a game screen with HUD and game-over overlay
+PURPOSE: Add a canvas wrapped with a score display and a hidden game-over screen.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: create_webpage
+INPUTS: none
+OUTPUTS: Elements with ids gameWrapper, gameCanvas, hud, gameOverScreen, restartButton.
+NOTES: Replaces add_canvas. Do not use both, because the canvas id would be duplicated. Style with game_screen_layout and game_over_overlay.
+
+CODE:
+```html
+<div id="gameWrapper">
+  <canvas id="gameCanvas" width="800" height="400"></canvas>
+  <div id="hud">Score: 0</div>
+  <div id="gameOverScreen" class="hidden">
+    <h2>Game Over</h2>
+    <button id="restartButton">Restart</button>
+  </div>
+</div>
+```
+=== END SKILL
+````
+
+## 4. Medium layout
+
+````
+=== SKILL: flex_row
+NAME: Row layout
+PURPOSE: Place elements side by side with even spacing.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Classes .row and .spread.
+NOTES: flex-wrap lets items drop to the next line on small screens. Add .spread to push items to opposite ends.
+
+CODE:
+```css
+.row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.spread {
+  justify-content: space-between;
+}
+```
+=== END SKILL
+
+=== SKILL: grid_layout
+NAME: Responsive grid
+PURPOSE: Arrange items in columns that adjust to the screen width automatically.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Class .grid.
+NOTES: Each column is at least 200px wide. Change 200px to adjust the item size. Good for cards and image galleries.
+
+CODE:
+```css
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+```
+=== END SKILL
+
+=== SKILL: container_layout
+NAME: Centered content container
+PURPOSE: Keep page content in a centered column that is not too wide.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css, add_container
+INPUTS: none
+OUTPUTS: Class .container.
+NOTES: margin: 0 auto centers it horizontally. Do not combine with center_with_flexbox on the same page unless you want vertical centering of the whole container.
+
+CODE:
+```css
+.container {
+  width: 90%;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px 0;
+}
+```
+=== END SKILL
+
+=== SKILL: position_inside_parent
+NAME: Position inside a parent
+PURPOSE: Place a child in a corner of its parent, such as a badge or close button.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Classes .relative, .corner-top-left, .corner-top-right, .corner-bottom-right.
+NOTES: The parent needs the .relative class, otherwise the child positions itself against the whole page.
+
+CODE:
+```css
+.relative {
+  position: relative;
+}
+
+.corner-top-left     { position: absolute; top: 8px;    left: 8px; }
+.corner-top-right    { position: absolute; top: 8px;    right: 8px; }
+.corner-bottom-right { position: absolute; bottom: 8px; right: 8px; }
+```
+=== END SKILL
+
+=== SKILL: scroll_box
+NAME: Scrollable box
+PURPOSE: Limit an element's height and scroll its content, like a chat or log.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Class .scroll-box.
+NOTES: overflow-y: auto only shows a scrollbar when the content is taller than the box.
+
+CODE:
+```css
+.scroll-box {
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 12px;
+}
+```
+=== END SKILL
+
+=== SKILL: smooth_scroll
+NAME: Smooth scrolling
+PURPOSE: Make jumps to #anchors glide instead of snapping.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Smooth in-page scrolling.
+NOTES: Do not use with fullscreen_game_page, since that page never scrolls.
+
+CODE:
+```css
+html {
+  scroll-behavior: smooth;
+}
+```
+=== END SKILL
+````
+
+## 5. Medium components
+
+````
+=== SKILL: style_navbar
+NAME: Style navigation bar
+PURPOSE: Lay out the logo on the left and links on the right.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css, add_navbar
+INPUTS: none
+OUTPUTS: A horizontal menu bar.
+NOTES: Removes list bullets inside nav only. Do not use center_with_flexbox on the same body, because it will squash the bar to the center.
+
+CODE:
+```css
+nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 24px;
+  background-color: #11111b;
+}
+
+nav ul {
+  display: flex;
+  gap: 20px;
+  list-style: none;
+  padding-left: 0;
+}
+
+.logo {
+  font-weight: bold;
+  font-size: 1.2rem;
+}
+```
+=== END SKILL
+
+=== SKILL: sticky_navbar
+NAME: Sticky navigation bar
+PURPOSE: Keep the menu at the top of the screen while scrolling.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: style_navbar
+INPUTS: none
+OUTPUTS: A menu that stays visible.
+NOTES: z-index keeps the bar above the content it scrolls over.
+
+CODE:
+```css
+nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+```
+=== END SKILL
+
+=== SKILL: style_card
+NAME: Style a card
+PURPOSE: Turn a div into a neat card with padding, rounded corners, and a shadow.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css, add_card
+INPUTS: none
+OUTPUTS: Class .card styled.
+NOTES: Put several cards inside a .grid or .row.
+
+CODE:
+```css
+.card {
+  background-color: #2a2a3c;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+```
+=== END SKILL
+
+=== SKILL: button_variants
+NAME: Button variants
+PURPOSE: Add alternate button colors for secondary and dangerous actions.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: style_button
+INPUTS: none
+OUTPUTS: Classes .btn-secondary and .btn-danger.
+NOTES: Add the class to a button next to the base style, e.g. class="btn-danger". Place after style_button.
+
+CODE:
+```css
+.btn-secondary {
+  background-color: #6c757d;
+}
+
+.btn-danger {
+  background-color: #e53935;
+}
+```
+=== END SKILL
+
+=== SKILL: glass_effect
+NAME: Glass effect
+PURPOSE: Make a translucent, blurred panel.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Class .glass.
+NOTES: Only looks good over a gradient or image background. It needs something behind it to blur.
+
+CODE:
+```css
+.glass {
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  padding: 16px;
+}
+```
+=== END SKILL
+
+=== SKILL: gradient_text
+NAME: Gradient text
+PURPOSE: Fill heading text with a color gradient.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css, add_heading
+INPUTS: none
+OUTPUTS: Class .gradient-text.
+NOTES: Add the class to a heading. Do not combine with text_shadow on the same element, since the shadow shows through the transparent text.
+
+CODE:
+```css
+.gradient-text {
+  background: linear-gradient(90deg, #4facfe, #f093fb);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+```
+=== END SKILL
+
+=== SKILL: tooltip
+NAME: Tooltip
+PURPOSE: Show a small text bubble when hovering over an element.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: A data-tip attribute on the element.
+OUTPUTS: A tooltip bubble on hover.
+NOTES: Use like <button data-tip="Starts the game">Start</button>. Text only, no HTML inside.
+
+CODE:
+```css
+[data-tip] {
+  position: relative;
+}
+
+[data-tip]:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: 120%;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: #000000;
+  color: #ffffff;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+```
+=== END SKILL
+
+=== SKILL: focus_outline
+NAME: Keyboard focus outline
+PURPOSE: Show which element is selected when navigating with the keyboard.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: A visible outline on focused elements.
+NOTES: Important for accessibility. Appears only for keyboard focus, not mouse clicks.
+
+CODE:
+```css
+:focus-visible {
+  outline: 3px solid #4facfe;
+  outline-offset: 2px;
+}
+```
+=== END SKILL
+````
+
+## 6. Medium motion and effects
+
+````
+=== SKILL: transitions
+NAME: Smooth transitions
+PURPOSE: Make hover and class changes animate smoothly instead of snapping.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: 0.25 second smoothing on common elements.
+NOTES: Put before hover styles. Makes hover_effect and hover_lift feel smooth.
+
+CODE:
+```css
+button, a, .card {
+  transition: all 0.25s ease;
+}
+```
+=== END SKILL
+
+=== SKILL: hover_lift
+NAME: Hover lift
+PURPOSE: Raise a card up slightly when the mouse is over it.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: style_card, transitions
+INPUTS: none
+OUTPUTS: Cards move up and gain a bigger shadow on hover.
+NOTES: Put after style_card.
+
+CODE:
+```css
+.card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.4);
+}
+```
+=== END SKILL
+
+=== SKILL: animation_fade_in
+NAME: Fade-in animation
+PURPOSE: Make an element appear gradually when it loads.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Class .fade-in.
+NOTES: Add the class from HTML, or from JS with toggle_class to trigger it later.
+
+CODE:
+```css
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.fade-in {
+  animation: fadeIn 0.6s ease forwards;
+}
+```
+=== END SKILL
+
+=== SKILL: animation_pulse
+NAME: Pulse animation
+PURPOSE: Make an element gently grow and shrink to draw attention.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Class .pulse.
+NOTES: Good for a "Start" button or a pickup item. Runs forever until the class is removed.
+
+CODE:
+```css
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.1); }
+}
+
+.pulse {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+```
+=== END SKILL
+
+=== SKILL: animation_spin
+NAME: Spin animation
+PURPOSE: Rotate an element continuously, like a loading icon or a coin.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Class .spin.
+NOTES: Do not combine with .pulse on the same element, since both use transform.
+
+CODE:
+```css
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+```
+=== END SKILL
+
+=== SKILL: animation_shake
+NAME: Shake animation
+PURPOSE: Shake an element quickly, for a hit or an error.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Class .shake.
+NOTES: Runs once. In JS, use addClass, then removeClass after 500 ms with delay_once so it can trigger again.
+
+CODE:
+```css
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25%      { transform: translateX(-8px); }
+  75%      { transform: translateX(8px); }
+}
+
+.shake {
+  animation: shake 0.4s ease;
+}
+```
+=== END SKILL
+````
+
+## 7. Medium themes, responsive design, and games
+
+````
+=== SKILL: css_variables
+NAME: CSS variables (theme colors)
+PURPOSE: Store colors in one place so the whole theme can change at once.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Variables --bg, --text, --accent, and body using them.
+NOTES: Replaces set_background_color and the color in style_text. Do not use both. Use var(--accent) in other skills for consistent colors.
+
+CODE:
+```css
+:root {
+  --bg: #1e1e2e;
+  --text: #ffffff;
+  --accent: #4facfe;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+}
+```
+=== END SKILL
+
+=== SKILL: light_dark_mode
+NAME: Light mode switch
+PURPOSE: Switch the page colors by toggling one class on body.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: css_variables
+INPUTS: none
+OUTPUTS: Class body.light-mode that swaps the theme.
+NOTES: In JS: toggleClass(document.body, "light-mode"). Pair with toggle_button and save_load_data to remember the choice.
+
+CODE:
+```css
+body.light-mode {
+  --bg: #f5f5f5;
+  --text: #222222;
+}
+```
+=== END SKILL
+
+=== SKILL: media_query_mobile
+NAME: Mobile layout
+PURPOSE: Adjust the layout for small screens like phones.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Stacked menus and rows, smaller headings under 600px.
+NOTES: Must come last in style.css so it overrides earlier rules. Needs the viewport meta tag from create_webpage.
+
+CODE:
+```css
+@media (max-width: 600px) {
+  nav {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  h1 {
+    font-size: 1.8rem;
+  }
+}
+```
+=== END SKILL
+
+=== SKILL: responsive_canvas
+NAME: Responsive canvas
+PURPOSE: Shrink the canvas to fit narrow screens.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: style_canvas
+INPUTS: none
+OUTPUTS: A canvas that never overflows its container.
+NOTES: Warning: when CSS shrinks the canvas, mouse positions from track_mouse no longer match the drawing. Multiply them by canvas.width / rect.width, or skip this skill for mouse games.
+
+CODE:
+```css
+canvas {
+  max-width: 100%;
+  height: auto;
+}
+```
+=== END SKILL
+
+=== SKILL: game_screen_layout
+NAME: Game screen layout
+PURPOSE: Lay the score display over the top-left of the canvas.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css, add_game_screen
+INPUTS: none
+OUTPUTS: A wrapper sized to the canvas with a floating score display.
+NOTES: The wrapper is position: relative, so #hud and the game-over screen are positioned against it. Update the score text from JS with setText.
+
+CODE:
+```css
+#gameWrapper {
+  position: relative;
+  display: inline-block;
+}
+
+#hud {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  font-size: 20px;
+  font-weight: bold;
+  color: white;
+  text-shadow: 1px 1px 4px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+```
+=== END SKILL
+
+=== SKILL: game_over_overlay
+NAME: Game over overlay
+PURPOSE: Cover the canvas with a dark screen, centered message, and restart button.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: game_screen_layout, hidden_class
+INPUTS: none
+OUTPUTS: A full-canvas overlay that is hidden until the .hidden class is removed.
+NOTES: Show it with removeClass(gameOverScreen, "hidden"). Do not use showElement here, since it would break the flex centering.
+
+CODE:
+```css
+#gameOverScreen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  background-color: rgba(0, 0, 0, 0.7);
+  border-radius: 8px;
+}
+```
+=== END SKILL
+
+=== SKILL: style_game_objects
+NAME: Style HTML game objects
+PURPOSE: Make player, platforms, coins, and enemies visible when a game is built from HTML elements instead of canvas.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css
+INPUTS: none
+OUTPUTS: Styles for #player, .platform, .coin, .enemy.
+NOTES: Only for HTML (DOM) games. Canvas games draw these in JS. Move them from JS by setting style.left and style.top, as in move_box_element.
+
+CODE:
+```css
+#player, .platform, .coin, .enemy {
+  position: absolute;
+}
+
+#player   { width: 40px; height: 40px; background-color: dodgerblue; border-radius: 6px; }
+.platform { height: 16px; background-color: #66cc44; border-radius: 4px; }
+.coin     { width: 20px; height: 20px; background-color: gold; border-radius: 50%; }
+.enemy    { width: 36px; height: 36px; background-color: crimson; border-radius: 6px; }
+```
+=== END SKILL
+````
+
+## What this covers
+
+| Level | Area | Skills |
+|---|---|---|
+| **Basic** | Text | headings, paragraph, custom font, alignment, text shadow, links, lists |
+| **Basic** | Boxes | spacing, sizes, border, rounded corners, shadow |
+| **Basic** | Elements | input, image, canvas, hidden class, cursor/disabled, fullscreen page |
+| **Medium** | Layout | row, grid, container, position inside parent, scroll box, smooth scroll |
+| **Medium** | Components | navbar, sticky navbar, card, button variants, glass, gradient text, tooltip, focus outline |
+| **Medium** | Motion | transitions, hover lift, fade, pulse, spin, shake |
+| **Medium** | Themes and responsive | variables, light/dark mode, mobile layout, responsive canvas |
+| **Medium** | Games | game screen, HUD, game-over overlay, DOM game objects |
+
+## Example plans
+
+**"A dark-themed page with a navbar and three cards"**
+`create_webpage` → `link_css` → `add_navbar` → `add_container` → `add_card` ×3 → `css_reset` → `css_variables` → `style_text` → `style_navbar` → `container_layout` → `grid_layout` → `style_card` → `transitions` → `hover_lift` → `media_query_mobile`
+
+**"A canvas game with a score and game-over screen"**
+`create_webpage` → `link_css` → `link_js` → `add_game_screen` → `css_reset` → `center_with_flexbox` → `set_background_gradient` → `style_canvas` → `game_screen_layout` → `hidden_class` → `game_over_overlay`
+
+## Problems to fix or watch for
+
+1. **CSS order matters.** Later rules override earlier ones, so the assembler must sort CSS skills into a fixed order: `@import` first, then reset, variables, base styles, layout, components, transitions and hover, animations, and `media_query_mobile` last. I'd add an `ORDER:` field (for example `ORDER: 10`) so the assembler can sort them.
+2. **Conflicts to declare:** `css_variables` vs `set_background_color`, `add_game_screen` vs `add_canvas`, and `center_with_flexbox` vs `style_navbar`/`container_layout`. This is a good reason to add the `CONFLICTS_WITH:` field.
+3. **Fix an earlier skill:** `center_with_flexbox` says content stacks side by side, but its code sets `flex-direction: column`, which stacks content vertically. Change that note to "Stacks vertically. Change flex-direction to row for side by side."
+4. **`show_hide_element` is risky** for flex or grid elements, so prefer `hidden_class` with `toggle_class`.
+5. **Two skills edit the same selector** (for example `nav` in `style_navbar` and `sticky_navbar`). That is valid CSS, but the assembler may want to merge them into one block.
+
+Next I can write the **platformer skills** (gravity, jump, platforms, landing), or the **parser, planner, and assembler** that reads all these blocks and builds a working project. Which one do you want?
+
+Here are the game skills in your format, built on the HTML, CSS, and JS skills we already have. I added three optional fields, because games need many skills to share one `update()` and one `draw()`:
+
+| New field | What it's for |
+|---|---|
+| `GLOBALS:` | Variables the skill declares. If two skills declare the same one, the assembler keeps only the first. |
+| `UPDATE: 30 \| code` | A line to add to `update()`. The number is the order, and lower runs first. |
+| `DRAW: 20 \| code` | A line to add to `draw()`, with the same ordering idea. |
+
+**Update order:** 5 counters, 10 input and movement, 20 forces and spawning, 30 collisions, 40 world rules, 50 pickups and hits, 60 effects.
+**Draw order:** 10 background, 20 world, 30 items, 40 enemies, 50 player, 60 effects, 70 HUD and messages.
+
+## 1. Game structure
+
+````
+=== SKILL: game_setup_glue
+NAME: Game setup (glue code)
+PURPOSE: Create the update() and draw() functions every game uses, and start the loop.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: game_canvas, game_loop, clear_canvas, game_state, keyboard_input, read_controls
+INPUTS: none
+OUTPUTS: A running game that calls all UPDATE and DRAW lines from the other skills.
+NOTES: Always the LAST code in app.js. The assembler replaces the two marker comments with every skill's UPDATE and DRAW lines, sorted by order number. update() stops when game.state is not "playing". controls is created once here, so skills must not redeclare it.
+
+CODE:
+```javascript
+function update() {
+  if (game.state !== "playing") return;
+  const controls = readControls(keys);
+  // [UPDATE LINES GO HERE]
+}
+
+function draw() {
+  clearCanvas(ctx, canvas);
+  // [DRAW LINES GO HERE]
+}
+
+startGameLoop(update, draw);
+```
+=== END SKILL
+
+=== SKILL: frame_counter
+NAME: Frame counter
+PURPOSE: Count frames so things can happen every N frames (spawning, animation).
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: reset_game
+INPUTS: n
+OUTPUTS: frameCount, and everyNFrames(n) which is true once every n frames.
+GLOBALS: frameCount
+UPDATE: 5 | frameCount++;
+NOTES: At 60 fps, everyNFrames(60) is about once per second. It pauses automatically when the game is paused, unlike setInterval.
+
+CODE:
+```javascript
+let frameCount = 0;
+
+function everyNFrames(n) {
+  return frameCount % n === 0;
+}
+
+onReset(() => { frameCount = 0; });
+```
+=== END SKILL
+
+=== SKILL: reset_game
+NAME: Reset and restart the game
+PURPOSE: Put score, lives, and state back to the start. Other skills register their own reset code.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: game_state, key_pressed_once
+INPUTS: none
+OUTPUTS: resetGame(), onReset(fn), and the R key to restart.
+GLOBALS: resetHandlers
+NOTES: Any skill with state to restore calls onReset(function). R only works on the game-over or win screen.
+
+CODE:
+```javascript
+const resetHandlers = [];
+
+function onReset(fn) {
+  resetHandlers.push(fn);
+}
+
+function resetGame() {
+  game.score = 0;
+  game.lives = 3;
+  game.state = "playing";
+  for (const fn of resetHandlers) fn();
+}
+
+onKeyPress("r", () => {
+  if (game.state === "gameover" || game.state === "won") resetGame();
+});
+```
+=== END SKILL
+
+=== SKILL: draw_centered_text
+NAME: Draw centered text
+PURPOSE: Draw text centered on an x position, for titles and messages.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: draw_text_canvas
+INPUTS: ctx, text, x, y, color, size
+OUTPUTS: Centered text on the canvas.
+NOTES: Pass canvas.width / 2 as x to center on screen. Draw it after endCamera so it stays fixed on screen.
+
+CODE:
+```javascript
+function drawCenteredText(ctx, text, x, y, color = "white", size = 24) {
+  ctx.save();
+  ctx.textAlign = "center";
+  drawText(ctx, text, x, y, color, size);
+  ctx.restore();
+}
+```
+=== END SKILL
+
+=== SKILL: pause_game
+NAME: Pause with P
+PURPOSE: Freeze the game when P is pressed and resume when pressed again.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: game_state, key_pressed_once, draw_centered_text
+INPUTS: none
+OUTPUTS: game.state switches between "playing" and "paused".
+DRAW: 70 | if (game.state === "paused") drawCenteredText(ctx, "Paused", canvas.width / 2, canvas.height / 2, "white", 36);
+NOTES: draw() keeps running, so the frozen frame stays visible.
+
+CODE:
+```javascript
+onKeyPress("p", () => {
+  if (game.state === "playing") game.state = "paused";
+  else if (game.state === "paused") game.state = "playing";
+});
+```
+=== END SKILL
+
+=== SKILL: start_screen
+NAME: Start screen
+PURPOSE: Show "Press Enter to start" and wait before the game begins.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: game_state, key_pressed_once, draw_centered_text
+INPUTS: none
+OUTPUTS: game.state starts as "menu" and becomes "playing" on Enter.
+DRAW: 70 | if (game.state === "menu") drawCenteredText(ctx, "Press Enter to start", canvas.width / 2, canvas.height / 2, "white", 28);
+NOTES: Optional. Without it, the game starts immediately.
+
+CODE:
+```javascript
+game.state = "menu";
+
+onKeyPress("Enter", () => {
+  if (game.state === "menu") game.state = "playing";
+});
+```
+=== END SKILL
+
+=== SKILL: hud_update
+NAME: Update score and lives display
+PURPOSE: Show the score and lives in the HTML HUD.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: game_state, add_game_screen
+INPUTS: none
+OUTPUTS: The #hud element shows "Score: N   Lives: N".
+GLOBALS: hud
+DRAW: 70 | updateHud();
+NOTES: For canvas-only games without add_game_screen, use draw_text_canvas instead.
+
+CODE:
+```javascript
+const hud = document.getElementById("hud");
+
+function updateHud() {
+  hud.textContent = "Score: " + game.score + "   Lives: " + game.lives;
+}
+```
+=== END SKILL
+
+=== SKILL: show_game_over
+NAME: Show game-over screen
+PURPOSE: Show the HTML game-over overlay when lives run out, and restart from its button.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: game_state, add_game_screen, game_over_overlay, on_click, reset_game
+INPUTS: none
+OUTPUTS: The overlay appears on game over and hides again on restart.
+GLOBALS: gameOverScreen, restartButton
+DRAW: 75 | checkGameOver();
+NOTES: Uses the hidden class. Do not use showElement here, it would break the flex centering.
+
+CODE:
+```javascript
+const gameOverScreen = document.getElementById("gameOverScreen");
+const restartButton = document.getElementById("restartButton");
+
+function checkGameOver() {
+  if (game.state === "gameover") gameOverScreen.classList.remove("hidden");
+}
+
+onClick(restartButton, () => resetGame());
+onReset(() => gameOverScreen.classList.add("hidden"));
+```
+=== END SKILL
+
+=== SKILL: win_message
+NAME: Win message
+PURPOSE: Show "You win!" and the final score when game.state is "won".
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: game_state, draw_centered_text, reset_game
+INPUTS: none
+OUTPUTS: A win message drawn on the canvas.
+DRAW: 70 | if (game.state === "won") { drawCenteredText(ctx, "You win!", canvas.width / 2, 170, "gold", 44); drawCenteredText(ctx, "Score: " + game.score + "  (press R to restart)", canvas.width / 2, 215, "white", 22); }
+NOTES: Any skill can win the game by setting game.state = "won".
+
+CODE:
+```javascript
+// No extra functions. The DRAW line does all the work.
+```
+=== END SKILL
+````
+
+## 2. Platformer core
+
+````
+=== SKILL: world_size
+NAME: World size
+PURPOSE: Store how big the game world is. It can be larger than the canvas for scrolling levels.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: game_canvas
+INPUTS: none
+OUTPUTS: world object with width and height.
+GLOBALS: world
+NOTES: level_from_map updates this to match the level. Use world.width and world.height instead of canvas sizes for game rules.
+
+CODE:
+```javascript
+const world = { width: canvas.width, height: canvas.height };
+```
+=== END SKILL
+
+=== SKILL: create_platformer_player
+NAME: Create a platformer player
+PURPOSE: Make a player object with everything platformer physics needs.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+CONFLICTS_WITH: create_object
+INPUTS: none
+OUTPUTS: player with position, velocity, onGround, facing, start position, and invincibleUntil.
+GLOBALS: player
+NOTES: Replaces create_object's player. onGround is set by move_and_collide. startX and startY are where the player respawns.
+
+CODE:
+```javascript
+const player = {
+  x: 50, y: 300,
+  width: 36, height: 48,
+  speed: 4,
+  vx: 0, vy: 0,
+  onGround: false,
+  facing: 1,
+  color: "dodgerblue",
+  startX: 50, startY: 300,
+  invincibleUntil: 0
+};
+```
+=== END SKILL
+
+=== SKILL: respawn_player
+NAME: Respawn the player
+PURPOSE: Put the player back at the start position, and do the same on game restart.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: create_platformer_player, reset_game
+INPUTS: none
+OUTPUTS: respawnPlayer(), which is also registered as a reset handler.
+NOTES: Gives one second of invincibility so the player doesn't respawn into danger.
+
+CODE:
+```javascript
+function respawnPlayer() {
+  player.x = player.startX;
+  player.y = player.startY;
+  player.vx = 0;
+  player.vy = 0;
+  player.invincibleUntil = Date.now() + 1000;
+}
+
+onReset(respawnPlayer);
+```
+=== END SKILL
+
+=== SKILL: platformer_move_x
+NAME: Platformer left/right movement
+PURPOSE: Set horizontal speed from the controls and remember which way the player faces.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: read_controls, create_platformer_player
+INPUTS: player, controls
+OUTPUTS: Sets player.vx and player.facing (-1 or 1).
+UPDATE: 10 | platformerMoveX(player, controls);
+NOTES: Only sets velocity. move_and_collide applies it, so walls can stop the player.
+
+CODE:
+```javascript
+function platformerMoveX(player, controls) {
+  player.vx = 0;
+  if (controls.left)  { player.vx = -player.speed; player.facing = -1; }
+  if (controls.right) { player.vx =  player.speed; player.facing =  1; }
+}
+```
+=== END SKILL
+
+=== SKILL: apply_gravity
+NAME: Gravity
+PURPOSE: Pull objects downward each frame, up to a maximum fall speed.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: create_platformer_player
+INPUTS: obj with vy
+OUTPUTS: Increases obj.vy.
+GLOBALS: GRAVITY, MAX_FALL_SPEED
+UPDATE: 20 | applyGravity(player);
+NOTES: Higher GRAVITY feels heavier. Keep MAX_FALL_SPEED below the thickness of the thinnest platform so the player can't fall through.
+
+CODE:
+```javascript
+const GRAVITY = 0.6;
+const MAX_FALL_SPEED = 12;
+
+function applyGravity(obj) {
+  obj.vy = Math.min(obj.vy + GRAVITY, MAX_FALL_SPEED);
+}
+```
+=== END SKILL
+
+=== SKILL: jump
+NAME: Jump
+PURPOSE: Launch the player upward when jump is pressed while standing on something.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: read_controls, create_platformer_player, apply_gravity
+INPUTS: player, controls
+OUTPUTS: Sets player.vy upward.
+GLOBALS: JUMP_POWER
+UPDATE: 15 | tryJump(player, controls);
+NOTES: With GRAVITY 0.6 and JUMP_POWER 12 the jump is about 120 px high. Keep platform gaps smaller than that. Holding the key makes the player jump again on landing.
+
+CODE:
+```javascript
+const JUMP_POWER = 12;
+
+function tryJump(player, controls) {
+  if (controls.jump && player.onGround) {
+    player.vy = -JUMP_POWER;
+    player.onGround = false;
+  }
+}
+```
+=== END SKILL
+
+=== SKILL: platforms
+NAME: Platforms
+PURPOSE: Make a list of solid rectangles to stand on, and draw them.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: draw_box_canvas
+INPUTS: ctx, list
+OUTPUTS: A platforms array and drawPlatforms().
+GLOBALS: platforms
+DRAW: 20 | drawPlatforms(ctx, platforms);
+NOTES: The ground is also a platform. level_from_map replaces these starter platforms with the ones from the map. Optional color per platform.
+
+CODE:
+```javascript
+const platforms = [
+  { x: 0,   y: 360, width: 800, height: 40 },
+  { x: 200, y: 280, width: 120, height: 16 },
+  { x: 400, y: 210, width: 120, height: 16 },
+  { x: 600, y: 140, width: 120, height: 16 }
+];
+
+function drawPlatforms(ctx, list) {
+  for (const p of list) {
+    drawBox(ctx, p.x, p.y, p.width, p.height, p.color || "#66cc44");
+  }
+}
+```
+=== END SKILL
+
+=== SKILL: move_and_collide
+NAME: Move and land on platforms
+PURPOSE: Move the player and stop it at walls, floors, and ceilings.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: rectangles_collide, platforms, create_platformer_player
+INPUTS: player, list of platforms
+OUTPUTS: Updates player.x, player.y, player.vy, player.onGround.
+UPDATE: 30 | moveAndCollide(player, platforms);
+NOTES: Moves X first, fixes overlaps, then moves Y and fixes overlaps. Doing the axes separately makes landing and wall hits reliable. Must run after gravity and jump.
+
+CODE:
+```javascript
+function moveAndCollide(player, list) {
+  // Horizontal
+  player.x += player.vx;
+  for (const p of list) {
+    if (rectsOverlap(player, p)) {
+      if (player.vx > 0) player.x = p.x - player.width;
+      else if (player.vx < 0) player.x = p.x + p.width;
+    }
+  }
+
+  // Vertical
+  player.y += player.vy;
+  player.onGround = false;
+  for (const p of list) {
+    if (rectsOverlap(player, p)) {
+      if (player.vy > 0) {
+        player.y = p.y - player.height;
+        player.onGround = true;
+      } else if (player.vy < 0) {
+        player.y = p.y + p.height;
+      }
+      player.vy = 0;
+    }
+  }
+}
+```
+=== END SKILL
+
+=== SKILL: keep_inside_world
+NAME: Keep inside the world sideways
+PURPOSE: Stop the player walking off the left or right edge, while still allowing falling.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: clamp_value, world_size
+INPUTS: obj, world
+OUTPUTS: Limits obj.x.
+UPDATE: 40 | keepInsideWorld(player, world);
+NOTES: Don't use keep_inside_canvas in a platformer, because it also clamps y and the player could never fall into a pit.
+
+CODE:
+```javascript
+function keepInsideWorld(obj, world) {
+  obj.x = clamp(obj.x, 0, world.width - obj.width);
+}
+```
+=== END SKILL
+
+=== SKILL: fall_off_world
+NAME: Fall into a pit
+PURPOSE: Lose a life and respawn when the player falls below the world.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: world_size, respawn_player, game_state
+INPUTS: player, world
+OUTPUTS: loseLife() and respawn when player.y is far below the world.
+UPDATE: 40 | checkFall(player, world);
+NOTES: The 100 px margin lets the player fully disappear before respawning.
+
+CODE:
+```javascript
+function checkFall(player, world) {
+  if (player.y > world.height + 100) {
+    loseLife();
+    respawnPlayer();
+  }
+}
+```
+=== END SKILL
+
+=== SKILL: moving_platforms
+NAME: Moving platforms
+PURPOSE: Platforms that slide left and right, carrying the player.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: platforms, create_platformer_player
+INPUTS: list of platforms, player
+OUTPUTS: Moves platforms that have vx, minX, maxX.
+UPDATE: 25 | updateMovingPlatforms(platforms, player);
+NOTES: Make one like { x: 300, y: 200, width: 100, height: 16, vx: 1.5, minX: 250, maxX: 500 }. Platforms without vx stay still. Horizontal movement only.
+
+CODE:
+```javascript
+function updateMovingPlatforms(list, player) {
+  for (const p of list) {
+    if (!p.vx) continue;
+
+    const riding = player.onGround &&
+      Math.abs((player.y + player.height) - p.y) < 1 &&
+      player.x + player.width > p.x &&
+      player.x < p.x + p.width;
+
+    const oldX = p.x;
+    p.x += p.vx;
+    if (p.x < p.minX) { p.x = p.minX; p.vx = Math.abs(p.vx); }
+    if (p.x + p.width > p.maxX) { p.x = p.maxX - p.width; p.vx = -Math.abs(p.vx); }
+
+    if (riding) player.x += p.x - oldX;
+  }
+}
+```
+=== END SKILL
+
+=== SKILL: camera_scroll
+NAME: Scrolling camera
+PURPOSE: Follow the player through a world wider than the screen.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: clamp_value, world_size, game_canvas
+INPUTS: player, canvas, world width
+OUTPUTS: camera.x, and startCamera / endCamera to wrap world drawing.
+GLOBALS: camera
+UPDATE: 45 | updateCamera(player, canvas, world.width);
+DRAW: 15 | startCamera(ctx);
+DRAW: 65 | endCamera(ctx);
+NOTES: Everything drawn between order 15 and 65 scrolls. Background (10) and HUD/messages (70) stay fixed. For mouse games, add camera.x to mouse.x.
+
+CODE:
+```javascript
+const camera = { x: 0 };
+
+function updateCamera(player, canvas, worldWidth) {
+  const target = player.x + player.width / 2 - canvas.width / 2;
+  camera.x = clamp(target, 0, worldWidth - canvas.width);
+}
+
+function startCamera(ctx) {
+  ctx.save();
+  ctx.translate(-camera.x, 0);
+}
+
+function endCamera(ctx) {
+  ctx.restore();
+}
+```
+=== END SKILL
+
+=== SKILL: level_from_map
+NAME: Build a level from a text map
+PURPOSE: Draw a level with characters instead of writing coordinates by hand.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: platforms, coins, patrol_enemies, goal_flag, world_size, respawn_player, reset_game
+INPUTS: levelMap (list of strings)
+OUTPUTS: Fills platforms, coins, enemies, goal, world size, and the player start.
+GLOBALS: TILE, levelMap
+NOTES: Legend: # solid tile, C coin, E patrol enemy, G goal, P player start, . empty. Each tile is 40x40. This level is 30 tiles wide (1200 px) and works with the jump and gravity values above. On restart it rebuilds everything, so coins and enemies come back.
+
+CODE:
+```javascript
+const TILE = 40;
+
+const levelMap = [
+  "..............................",
+  "..............................",
+  "..............................",
+  "..........................G...",
+  "........................####..",
+  "....................##........",
+  "...............###............",
+  ".......###....................",
+  "..P...C...C.....E.....C.....C.",
+  "##########..###########..#####"
+];
+
+function loadLevel(map) {
+  platforms.length = 0;
+  coins.length = 0;
+  enemies.length = 0;
+  goal = null;
+
+  map.forEach((row, r) => {
+    [...row].forEach((ch, c) => {
+      const x = c * TILE;
+      const y = r * TILE;
+      if (ch === "#") platforms.push({ x, y, width: TILE, height: TILE });
+      if (ch === "C") coins.push({ x: x + 10, y: y + 10, width: 20, height: 20 });
+      if (ch === "E") enemies.push(createPatrolEnemy(x, y + TILE - 36, x - 160, x + 160 + 36));
+      if (ch === "G") goal = { x, y, width: TILE, height: TILE };
+      if (ch === "P") {
+        player.startX = x;
+        player.startY = y + TILE - player.height;
+      }
+    });
+  });
+
+  world.width = map[0].length * TILE;
+  world.height = map.length * TILE;
+  respawnPlayer();
+}
+
+onReset(() => loadLevel(levelMap));
+loadLevel(levelMap);
+```
+=== END SKILL
+
+=== SKILL: goal_flag
+NAME: Goal flag
+PURPOSE: Win the level by touching the goal.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: rectangles_collide, game_state, draw_box_canvas
+INPUTS: player, goal (x, y, width, height)
+OUTPUTS: Draws a flag and sets game.state = "won" on touch.
+GLOBALS: goal
+UPDATE: 55 | checkGoal(player, goal);
+DRAW: 35 | drawGoal(ctx, goal);
+NOTES: goal is null until level_from_map or your own code sets it. Both functions skip it when it is null.
+
+CODE:
+```javascript
+let goal = null;
+
+function drawGoal(ctx, goal) {
+  if (!goal) return;
+  drawBox(ctx, goal.x + 18, goal.y, 4, goal.height, "white");
+  drawBox(ctx, goal.x + 22, goal.y + 2, 16, 12, "gold");
+}
+
+function checkGoal(player, goal) {
+  if (goal && rectsOverlap(player, goal)) game.state = "won";
+}
+```
+=== END SKILL
+````
+
+## 3. Items, enemies, and hazards
+
+````
+=== SKILL: draw_list
+NAME: Draw a list of boxes
+PURPOSE: Draw every object in a list as a colored rectangle.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: draw_box_canvas
+INPUTS: ctx, list, default color
+OUTPUTS: Every item drawn. An item's own color overrides the default.
+NOTES: Used for enemies, chasers, and bricks.
+
+CODE:
+```javascript
+function drawList(ctx, list, color = "white") {
+  for (const item of list) {
+    drawBox(ctx, item.x, item.y, item.width, item.height, item.color || color);
+  }
+}
+```
+=== END SKILL
+
+=== SKILL: coins
+NAME: Collectible coins
+PURPOSE: Coins that disappear and give points when touched.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: rectangles_collide, game_state
+INPUTS: list of coins (x, y, width, height)
+OUTPUTS: drawCoins() and collectCoins(), +10 score per coin.
+GLOBALS: coins
+UPDATE: 50 | collectCoins(player, coins);
+DRAW: 30 | drawCoins(ctx, coins);
+NOTES: Fill the list with coins.push({ x: 300, y: 250, width: 20, height: 20 }), or use level_from_map. Add a sound or particles inside collectCoins if you want.
+
+CODE:
+```javascript
+const coins = [];
+
+function drawCoins(ctx, list) {
+  ctx.fillStyle = "gold";
+  for (const c of list) {
+    ctx.beginPath();
+    ctx.arc(c.x + c.width / 2, c.y + c.height / 2, c.width / 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function collectCoins(player, list) {
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (rectsOverlap(player, list[i])) {
+      list.splice(i, 1);
+      addScore(10);
+    }
+  }
+}
+```
+=== END SKILL
+
+=== SKILL: patrol_enemies
+NAME: Patrol enemies
+PURPOSE: Enemies that walk back and forth between two x positions.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: create_array
+INPUTS: x, y, minX, maxX
+OUTPUTS: createPatrolEnemy() and updatePatrolEnemies().
+GLOBALS: enemies
+UPDATE: 25 | updatePatrolEnemies(enemies);
+DRAW: 40 | drawList(ctx, enemies, "crimson");
+NOTES: Enemies turn around at minX and maxX. They don't fall or use gravity, so keep their range on solid ground. create_array also declares enemies, so the assembler keeps just one.
+
+CODE:
+```javascript
+const enemies = [];
+
+function createPatrolEnemy(x, y, minX, maxX) {
+  return { x, y, width: 36, height: 36, vx: 2, vy: 0, minX, maxX, color: "crimson" };
+}
+
+function updatePatrolEnemies(list) {
+  for (const e of list) {
+    e.x += e.vx;
+    if (e.x < e.minX) { e.x = e.minX; e.vx = Math.abs(e.vx); }
+    if (e.x + e.width > e.maxX) { e.x = e.maxX - e.width; e.vx = -Math.abs(e.vx); }
+  }
+}
+```
+=== END SKILL
+
+=== SKILL: invincibility
+NAME: Taking damage with invincibility
+PURPOSE: Lose a life when hurt, then be briefly protected, with a blinking player.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: game_state, draw_player
+INPUTS: player
+OUTPUTS: hurtPlayer() and drawPlayerBlinking().
+DRAW: 50 | drawPlayerBlinking(ctx, player);
+NOTES: Use this DRAW line instead of draw_player's. Without invincibility, one touch drains all lives in a few frames. The 1500 ms timer uses real time, so it keeps counting while paused. Call shakeScreen() inside hurtPlayer if you use screen_shake.
+
+CODE:
+```javascript
+function hurtPlayer(player) {
+  if (Date.now() < player.invincibleUntil) return;
+  loseLife();
+  player.invincibleUntil = Date.now() + 1500;
+  player.vy = -8;
+}
+
+function drawPlayerBlinking(ctx, player) {
+  const hidden = Date.now() < player.invincibleUntil &&
+                 Math.floor(Date.now() / 100) % 2 === 0;
+  if (!hidden) drawPlayer(ctx, player);
+}
+```
+=== END SKILL
+
+=== SKILL: enemy_stomp
+NAME: Stomp or get hurt
+PURPOSE: Jumping on an enemy defeats it. Touching it from the side hurts the player.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: rectangles_collide, invincibility, patrol_enemies
+INPUTS: player, list of enemies
+OUTPUTS: Removes stomped enemies (+50 score) and bounces the player. Otherwise calls hurtPlayer.
+UPDATE: 50 | handleEnemyHits(player, enemies);
+NOTES: A stomp means the player is falling and the player's feet are above the enemy's middle. Run it after move_and_collide.
+
+CODE:
+```javascript
+function handleEnemyHits(player, list) {
+  for (let i = list.length - 1; i >= 0; i--) {
+    const e = list[i];
+    if (!rectsOverlap(player, e)) continue;
+
+    const stomping = player.vy > 0 &&
+                     player.y + player.height < e.y + e.height / 2;
+    if (stomping) {
+      list.splice(i, 1);
+      player.vy = -8;
+      addScore(50);
+    } else {
+      hurtPlayer(player);
+    }
+  }
+}
+```
+=== END SKILL
+
+=== SKILL: hazards
+NAME: Spikes
+PURPOSE: Danger zones that hurt the player on touch.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: invincibility, level_from_map, rectangles_collide
+INPUTS: map character "S"
+OUTPUTS: A hazards list, built from "S" tiles in the level map.
+GLOBALS: hazards
+UPDATE: 50 | checkHazards(player, hazards);
+DRAW: 30 | drawHazards(ctx, hazards);
+NOTES: Each spike tile is a 40x20 zone at the bottom of its tile. Put S on the row above a platform tile. Static hazards don't need a reset handler.
+
+CODE:
+```javascript
+const hazards = [];
+
+function loadHazards(map) {
+  hazards.length = 0;
+  map.forEach((row, r) => {
+    [...row].forEach((ch, c) => {
+      if (ch === "S") {
+        hazards.push({ x: c * TILE, y: r * TILE + 20, width: TILE, height: 20 });
+      }
+    });
+  });
+}
+
+function drawHazards(ctx, list) {
+  ctx.fillStyle = "#cccccc";
+  for (const h of list) {
+    for (let x = h.x; x < h.x + h.width; x += 10) {
+      ctx.beginPath();
+      ctx.moveTo(x, h.y + h.height);
+      ctx.lineTo(x + 5, h.y);
+      ctx.lineTo(x + 10, h.y + h.height);
+      ctx.fill();
+    }
+  }
+}
+
+function checkHazards(player, list) {
+  for (const h of list) {
+    if (rectsOverlap(player, h)) hurtPlayer(player);
+  }
+}
+
+loadHazards(levelMap);
+```
+=== END SKILL
+````
+
+## 4. Shooting and top-down games
+
+````
+=== SKILL: bullets
+NAME: Bullets
+PURPOSE: Create, move, and draw bullets, with a cooldown between shots.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: apply_velocity, remove_offscreen, draw_box_canvas, world_size, reset_game
+INPUTS: shooter, direction (dirX, dirY)
+OUTPUTS: shootBullet(), updateBullets(), drawBullets().
+GLOBALS: bullets, lastShotTime
+UPDATE: 35 | updateBullets(bullets);
+DRAW: 45 | drawBullets(ctx, bullets);
+NOTES: Needs a way to fire: use shoot_forward (side view) or shoot_at_mouse (top-down). Cooldown is 250 ms. Bullets are removed when they leave the world.
+
+CODE:
+```javascript
+const bullets = [];
+let lastShotTime = 0;
+
+function shootBullet(shooter, dirX, dirY) {
+  const now = Date.now();
+  if (now - lastShotTime < 250) return;
+  lastShotTime = now;
+  bullets.push({
+    x: shooter.x + shooter.width / 2 - 4,
+    y: shooter.y + shooter.height / 2 - 4,
+    width: 8, height: 8,
+    vx: dirX * 10, vy: dirY * 10
+  });
+}
+
+function updateBullets(list) {
+  for (const b of list) applyVelocity(b);
+  removeOffscreen(list, world);
+}
+
+function drawBullets(ctx, list) {
+  for (const b of list) drawBox(ctx, b.x, b.y, b.width, b.height, "yellow");
+}
+
+onReset(() => { bullets.length = 0; });
+```
+=== END SKILL
+
+=== SKILL: shoot_forward
+NAME: Shoot in the facing direction
+PURPOSE: Press X to shoot left or right, for side-view games.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: bullets, platformer_move_x
+CONFLICTS_WITH: shoot_at_mouse
+INPUTS: keys, player.facing
+OUTPUTS: A bullet flies the way the player faces.
+UPDATE: 20 | if (keys["x"] || keys["X"]) shootBullet(player, player.facing, 0);
+NOTES: Uses X, not Space, because Space is jump.
+
+CODE:
+```javascript
+// No extra functions. The UPDATE line does the work.
+```
+=== END SKILL
+
+=== SKILL: shoot_at_mouse
+NAME: Shoot toward the mouse
+PURPOSE: Hold the mouse button to fire toward the cursor, for top-down games.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: bullets, track_mouse
+CONFLICTS_WITH: shoot_forward
+INPUTS: shooter, mouse
+OUTPUTS: Bullets aimed at the cursor.
+UPDATE: 20 | if (mouse.down) shootAtMouse(player, mouse);
+NOTES: Don't use with camera_scroll unless you add camera.x to mouse.x. Don't use with responsive_canvas without scaling the mouse position.
+
+CODE:
+```javascript
+trackMouse(canvas);
+
+function shootAtMouse(shooter, mouse) {
+  const dx = mouse.x - (shooter.x + shooter.width / 2);
+  const dy = mouse.y - (shooter.y + shooter.height / 2);
+  const length = Math.sqrt(dx * dx + dy * dy) || 1;
+  shootBullet(shooter, dx / length, dy / length);
+}
+```
+=== END SKILL
+
+=== SKILL: spawn_chasers
+NAME: Spawn chasing enemies
+PURPOSE: Enemies appear at the screen edges and run toward the player.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: frame_counter, move_toward_target, random_number, world_size, draw_list, reset_game
+INPUTS: list, world
+OUTPUTS: A chasers list and spawnChaser().
+GLOBALS: chasers
+UPDATE: 20 | if (everyNFrames(90)) spawnChaser(chasers, world);
+UPDATE: 30 | for (const c of chasers) moveToward(c, player, c.speed);
+DRAW: 40 | drawList(ctx, chasers, "crimson");
+NOTES: One enemy every 1.5 seconds. Do not run remove_offscreen on chasers, because they spawn outside the screen and would be deleted at once.
+
+CODE:
+```javascript
+const chasers = [];
+
+function spawnChaser(list, world) {
+  const side = randomInt(0, 3);
+  let x, y;
+  if (side === 0)      { x = randomInt(0, world.width);  y = -30; }
+  else if (side === 1) { x = world.width + 30;           y = randomInt(0, world.height); }
+  else if (side === 2) { x = randomInt(0, world.width);  y = world.height + 30; }
+  else                 { x = -30;                        y = randomInt(0, world.height); }
+  list.push({ x, y, width: 30, height: 30, speed: 1 + Math.random(), color: "crimson" });
+}
+
+onReset(() => { chasers.length = 0; });
+```
+=== END SKILL
+
+=== SKILL: bullet_hits
+NAME: Bullets destroy enemies
+PURPOSE: Remove a bullet and an enemy when they touch, and run a reward function.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: bullets, rectangles_collide
+INPUTS: bullets, enemy list, onKill function
+OUTPUTS: Removes the touching bullet and enemy and calls onKill.
+UPDATE: 45 | bulletsHitEnemies(bullets, chasers, () => addScore(20));
+NOTES: Replace chasers with enemies or any other list. One bullet kills one enemy.
+
+CODE:
+```javascript
+function bulletsHitEnemies(bulletList, enemyList, onKill) {
+  for (let i = bulletList.length - 1; i >= 0; i--) {
+    for (let j = enemyList.length - 1; j >= 0; j--) {
+      if (rectsOverlap(bulletList[i], enemyList[j])) {
+        bulletList.splice(i, 1);
+        enemyList.splice(j, 1);
+        onKill();
+        break;
+      }
+    }
+  }
+}
+```
+=== END SKILL
+
+=== SKILL: enemies_hurt_on_touch
+NAME: Enemies hurt on touch
+PURPOSE: Touching an enemy removes it and hurts the player. Used when stomping isn't possible (top-down).
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: invincibility, rectangles_collide
+CONFLICTS_WITH: enemy_stomp
+INPUTS: player, list
+OUTPUTS: Calls hurtPlayer and removes the enemy.
+UPDATE: 50 | touchHurts(player, chasers);
+NOTES: Change chasers to whichever list should hurt the player.
+
+CODE:
+```javascript
+function touchHurts(player, list) {
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (rectsOverlap(player, list[i])) {
+      list.splice(i, 1);
+      hurtPlayer(player);
+    }
+  }
+}
+```
+=== END SKILL
+````
+
+## 5. Other game types
+
+````
+=== SKILL: paddle
+NAME: Paddle
+PURPOSE: A paddle at the bottom controlled with left/right keys.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: read_controls, clamp_value, draw_box_canvas, reset_game
+INPUTS: paddle, controls, canvas
+OUTPUTS: A paddle that stays inside the canvas.
+GLOBALS: paddle
+UPDATE: 10 | movePaddle(paddle, controls, canvas);
+DRAW: 50 | drawBox(ctx, paddle.x, paddle.y, paddle.width, paddle.height, paddle.color);
+NOTES: For Pong, move the paddle to the side and use up/down instead.
+
+CODE:
+```javascript
+const paddle = { x: 350, y: 370, width: 100, height: 12, speed: 7, color: "white" };
+
+function movePaddle(paddle, controls, canvas) {
+  if (controls.left)  paddle.x -= paddle.speed;
+  if (controls.right) paddle.x += paddle.speed;
+  paddle.x = clamp(paddle.x, 0, canvas.width - paddle.width);
+}
+
+onReset(() => { paddle.x = 350; });
+```
+=== END SKILL
+
+=== SKILL: bouncing_ball
+NAME: Bouncing ball with paddle and lives
+PURPOSE: A ball that bounces off walls and the paddle, and costs a life if it falls out the bottom.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: paddle, apply_velocity, rectangles_collide, game_state, reset_game
+INPUTS: ball, paddle, canvas
+OUTPUTS: A moving ball. Where it hits the paddle changes its angle.
+GLOBALS: ball
+UPDATE: 30 | applyVelocity(ball); bounceBall(ball, canvas); ballHitsPaddle(ball, paddle); checkBallLost(ball, canvas);
+DRAW: 45 | drawBox(ctx, ball.x, ball.y, ball.width, ball.height, ball.color);
+NOTES: bounce_off_walls also bounces off the bottom, so this skill has its own version without the bottom. Keep speeds under about 10 so the ball can't skip over thin objects.
+
+CODE:
+```javascript
+const ball = { x: 394, y: 300, width: 12, height: 12, vx: 4, vy: -4, color: "white" };
+
+function resetBall() {
+  ball.x = 394;
+  ball.y = 300;
+  ball.vx = Math.random() < 0.5 ? -4 : 4;
+  ball.vy = -4;
+}
+
+function bounceBall(ball, canvas) {
+  if (ball.x < 0) { ball.x = 0; ball.vx = Math.abs(ball.vx); }
+  if (ball.x + ball.width > canvas.width) {
+    ball.x = canvas.width - ball.width;
+    ball.vx = -Math.abs(ball.vx);
+  }
+  if (ball.y < 0) { ball.y = 0; ball.vy = Math.abs(ball.vy); }
+}
+
+function ballHitsPaddle(ball, paddle) {
+  if (rectsOverlap(ball, paddle) && ball.vy > 0) {
+    const hit = (ball.x + ball.width / 2 - (paddle.x + paddle.width / 2)) / (paddle.width / 2);
+    ball.vx = hit * 5;
+    ball.vy = -Math.abs(ball.vy);
+    ball.y = paddle.y - ball.height;
+  }
+}
+
+function checkBallLost(ball, canvas) {
+  if (ball.y > canvas.height) {
+    loseLife();
+    resetBall();
+  }
+}
+
+onReset(resetBall);
+```
+=== END SKILL
+
+=== SKILL: bricks
+NAME: Bricks
+PURPOSE: Rows of bricks the ball breaks. Clearing them all wins the game.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: bouncing_ball, draw_list, game_state, reset_game
+INPUTS: rows, columns
+OUTPUTS: A bricks list. Each hit gives +10 and bounces the ball.
+GLOBALS: bricks
+UPDATE: 35 | ballHitsBricks(ball, bricks); if (bricks.length === 0) game.state = "won";
+DRAW: 30 | drawList(ctx, bricks);
+NOTES: 4 rows by 10 columns fit an 800 px canvas. Brick colors repeat every 4 rows. One brick per frame, to avoid double bounces.
+
+CODE:
+```javascript
+const bricks = [];
+
+function createBricks(rows, cols) {
+  const colors = ["tomato", "orange", "gold", "limegreen"];
+  bricks.length = 0;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      bricks.push({
+        x: 25 + c * 75,
+        y: 40 + r * 25,
+        width: 70,
+        height: 20,
+        color: colors[r % colors.length]
+      });
+    }
+  }
+}
+
+function ballHitsBricks(ball, list) {
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (rectsOverlap(ball, list[i])) {
+      list.splice(i, 1);
+      ball.vy = -ball.vy;
+      addScore(10);
+      break;
+    }
+  }
+}
+
+createBricks(4, 10);
+onReset(() => createBricks(4, 10));
+```
+=== END SKILL
+
+=== SKILL: falling_objects
+NAME: Falling objects (catcher game)
+PURPOSE: Good and bad items fall from the top. Catch the good ones, avoid the bad ones.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: frame_counter, random_number, apply_velocity, rectangles_collide, draw_box_canvas, create_object, move_player, keep_inside_canvas, reset_game
+INPUTS: list, player, canvas
+OUTPUTS: Good items give +10. Bad items cost a life.
+GLOBALS: fallers
+UPDATE: 20 | if (everyNFrames(45)) spawnFaller(fallers, canvas);
+UPDATE: 30 | updateFallers(fallers, player, canvas);
+DRAW: 40 | drawFallers(ctx, fallers);
+NOTES: The player stays at the bottom, so this skill moves it there. Move it with move_player and keepInside. Items fall at a random speed from 2 to 5. About 70% are good.
+
+CODE:
+```javascript
+const fallers = [];
+
+player.y = canvas.height - player.height - 10;
+
+function spawnFaller(list, canvas) {
+  list.push({
+    x: randomInt(0, canvas.width - 30),
+    y: -30,
+    width: 30, height: 30,
+    vx: 0, vy: randomInt(2, 5),
+    good: Math.random() < 0.7
+  });
+}
+
+function updateFallers(list, player, canvas) {
+  for (let i = list.length - 1; i >= 0; i--) {
+    const f = list[i];
+    applyVelocity(f);
+    if (rectsOverlap(player, f)) {
+      if (f.good) addScore(10); else loseLife();
+      list.splice(i, 1);
+    } else if (f.y > canvas.height) {
+      list.splice(i, 1);
+    }
+  }
+}
+
+function drawFallers(ctx, list) {
+  for (const f of list) {
+    drawBox(ctx, f.x, f.y, f.width, f.height, f.good ? "limegreen" : "crimson");
+  }
+}
+
+onReset(() => { fallers.length = 0; });
+```
+=== END SKILL
+````
+
+## 6. Polish: looks, sound, and mobile
+
+````
+=== SKILL: draw_sky_background
+NAME: Draw a sky background
+PURPOSE: Fill the canvas with a sky gradient every frame.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: game_canvas
+INPUTS: ctx, canvas
+OUTPUTS: A blue gradient behind everything.
+DRAW: 10 | drawBackground(ctx, canvas);
+NOTES: Covers the CSS canvas background from style_canvas. Change the colors for night or sunset.
+
+CODE:
+```javascript
+function drawBackground(ctx, canvas) {
+  const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  gradient.addColorStop(0, "#87ceeb");
+  gradient.addColorStop(1, "#e0f6ff");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+```
+=== END SKILL
+
+=== SKILL: load_and_draw_image
+NAME: Load and draw an image sprite
+PURPOSE: Draw a picture instead of a colored box. It falls back to a box if the image is missing.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: draw_box_canvas
+INPUTS: image path, ctx, image, obj, flip
+OUTPUTS: loadImage() and drawSprite().
+NOTES: Use it in place of drawPlayer, for example drawSprite(ctx, playerImg, player, player.facing === -1). The object's width and height set the drawn size. Image files must be in the project folder.
+
+CODE:
+```javascript
+function loadImage(src) {
+  const img = new Image();
+  img.src = src;
+  return img;
+}
+
+function drawSprite(ctx, img, obj, flip = false) {
+  if (!img.complete || img.naturalWidth === 0) {
+    drawBox(ctx, obj.x, obj.y, obj.width, obj.height, obj.color || "magenta");
+    return;
+  }
+  if (flip) {
+    ctx.save();
+    ctx.translate(obj.x + obj.width, obj.y);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, 0, 0, obj.width, obj.height);
+    ctx.restore();
+  } else {
+    ctx.drawImage(img, obj.x, obj.y, obj.width, obj.height);
+  }
+}
+```
+=== END SKILL
+
+=== SKILL: sprite_animation
+NAME: Sprite sheet animation
+PURPOSE: Play a walking or spinning animation from a row of frames in one image.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: load_and_draw_image, frame_counter
+INPUTS: sheet image, frame number, frame size, obj
+OUTPUTS: currentFrame() and drawSpriteFrame().
+NOTES: The sheet is one horizontal strip of equal-sized frames. ticksPerFrame 8 means the picture changes about 7 times per second. Show the first frame when standing still.
+
+CODE:
+```javascript
+function currentFrame(totalFrames, ticksPerFrame) {
+  return Math.floor(frameCount / ticksPerFrame) % totalFrames;
+}
+
+function drawSpriteFrame(ctx, sheet, frame, frameW, frameH, obj) {
+  if (!sheet.complete || sheet.naturalWidth === 0) {
+    drawBox(ctx, obj.x, obj.y, obj.width, obj.height, obj.color || "magenta");
+    return;
+  }
+  ctx.drawImage(sheet, frame * frameW, 0, frameW, frameH,
+                obj.x, obj.y, obj.width, obj.height);
+}
+```
+=== END SKILL
+
+=== SKILL: particles
+NAME: Particles
+PURPOSE: Small bursts of fading squares for coin pickups, explosions, and hits.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: apply_velocity, draw_box_canvas, reset_game
+INPUTS: x, y, color, count
+OUTPUTS: spawnParticles(), updateParticles(), drawParticles().
+GLOBALS: particles
+UPDATE: 60 | updateParticles(particles);
+DRAW: 55 | drawParticles(ctx, particles);
+NOTES: Call spawnParticles(c.x, c.y, "gold") where something happens, such as inside collectCoins. Particles live 30 frames.
+
+CODE:
+```javascript
+const particles = [];
+
+function spawnParticles(x, y, color, count = 12) {
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x, y, width: 4, height: 4,
+      vx: (Math.random() - 0.5) * 6,
+      vy: (Math.random() - 0.5) * 6,
+      life: 30, color
+    });
+  }
+}
+
+function updateParticles(list) {
+  for (let i = list.length - 1; i >= 0; i--) {
+    const p = list[i];
+    applyVelocity(p);
+    p.life--;
+    if (p.life <= 0) list.splice(i, 1);
+  }
+}
+
+function drawParticles(ctx, list) {
+  for (const p of list) {
+    ctx.globalAlpha = p.life / 30;
+    drawBox(ctx, p.x, p.y, p.width, p.height, p.color);
+  }
+  ctx.globalAlpha = 1;
+}
+
+onReset(() => { particles.length = 0; });
+```
+=== END SKILL
+
+=== SKILL: screen_shake
+NAME: Screen shake
+PURPOSE: Shake the whole screen briefly on hits and explosions.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: random_number
+INPUTS: frames
+OUTPUTS: shakeScreen(frames), startShake(), endShake().
+GLOBALS: shakeFrames
+DRAW: 12 | startShake(ctx);
+DRAW: 68 | endShake(ctx);
+NOTES: Call shakeScreen(10) when the player is hurt. Because the shake wraps order 12 to 68, the camera and the world move together.
+
+CODE:
+```javascript
+let shakeFrames = 0;
+
+function shakeScreen(frames = 10) {
+  shakeFrames = frames;
+}
+
+function startShake(ctx) {
+  ctx.save();
+  if (shakeFrames > 0) {
+    ctx.translate(randomInt(-4, 4), randomInt(-4, 4));
+    shakeFrames--;
+  }
+}
+
+function endShake(ctx) {
+  ctx.restore();
+}
+```
+=== END SKILL
+
+=== SKILL: sound_effects
+NAME: Sound effects
+PURPOSE: Name your sounds once, then play them by name anywhere.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: link_js
+INPUTS: sound name
+OUTPUTS: sfx("jump") plays jump.wav.
+GLOBALS: sounds
+NOTES: Replace the file names with real files. Call sfx("jump") inside tryJump, sfx("coin") inside collectCoins. Browsers block sound until the player clicks or presses a key, and missing files fail silently.
+
+CODE:
+```javascript
+const sounds = {
+  jump: "jump.wav",
+  coin: "coin.wav",
+  hurt: "hurt.wav",
+  win:  "win.wav"
+};
+
+function sfx(name) {
+  if (!sounds[name]) return;
+  const audio = new Audio(sounds[name]);
+  audio.play().catch(() => {});
+}
+```
+=== END SKILL
+
+=== SKILL: add_touch_controls_html
+NAME: Touch buttons (HTML)
+PURPOSE: Add left, right, and jump buttons under the game for phones and tablets.
+LANGUAGE: html
+FILE: index.html
+DEPENDS_ON: add_game_screen
+INPUTS: none
+OUTPUTS: Buttons with ids btnLeft, btnRight, btnJump.
+NOTES: Place after the game wrapper. Needs add_touch_controls_css and add_touch_controls_js.
+
+CODE:
+```html
+<div id="touchControls">
+  <button id="btnLeft">◀</button>
+  <button id="btnRight">▶</button>
+  <button id="btnJump">▲</button>
+</div>
+```
+=== END SKILL
+
+=== SKILL: add_touch_controls_css
+NAME: Touch buttons (CSS)
+PURPOSE: Make the touch buttons big, easy to press, and not selectable.
+LANGUAGE: css
+FILE: style.css
+DEPENDS_ON: link_css, add_touch_controls_html
+INPUTS: none
+OUTPUTS: A row of large round buttons.
+NOTES: touch-action: none stops the browser from zooming or scrolling when the buttons are pressed.
+
+CODE:
+```css
+#touchControls {
+  display: flex;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+#touchControls button {
+  width: 70px;
+  height: 70px;
+  font-size: 28px;
+  border-radius: 50%;
+  user-select: none;
+  touch-action: none;
+}
+```
+=== END SKILL
+
+=== SKILL: add_touch_controls_js
+NAME: Touch buttons (JS)
+PURPOSE: Make the on-screen buttons act like the arrow keys and Space.
+LANGUAGE: javascript
+FILE: app.js
+DEPENDS_ON: hold_button_control, add_touch_controls_html
+INPUTS: none
+OUTPUTS: Pressing a button sets keys["ArrowLeft"], keys["ArrowRight"], or keys[" "].
+NOTES: Works with read_controls without any other changes.
+
+CODE:
+```javascript
+holdButton(document.getElementById("btnLeft"),  "ArrowLeft");
+holdButton(document.getElementById("btnRight"), "ArrowRight");
+holdButton(document.getElementById("btnJump"),  " ");
+```
+=== END SKILL
+````
+
+## Retrofit: add hook lines to the earlier skills
+
+The older skills need `UPDATE` or `DRAW` lines so the assembler can place them:
+
+| Skill | Line to add |
+|---|---|
+| `draw_player` | `DRAW: 50 \| drawPlayer(ctx, player);` (skipped if `invincibility` is used) |
+| `move_player_4way` | `UPDATE: 10 \| movePlayer4Way(player, controls);` |
+| `move_player` | `UPDATE: 10 \| movePlayer(player, keys);` |
+| `keep_inside_canvas` | `UPDATE: 40 \| keepInside(player, canvas);` |
+
+## Example plans
+
+**"Make a platformer"**
+HTML/CSS: `create_webpage` → `link_css` → `link_js` → `add_game_screen` → `css_reset` → `center_with_flexbox` → `set_background_gradient` → `style_canvas` → `game_screen_layout` → `hidden_class` → `game_over_overlay`
+JS foundations: `game_canvas` → `keyboard_input` → `read_controls` → `prevent_page_scroll` → `clamp_value` → `rectangles_collide` → `game_state` → `key_pressed_once` → `draw_box_canvas` → `draw_text_canvas` → `draw_centered_text` → `clear_canvas` → `draw_player` → `game_loop` → `draw_list` → `create_array`
+Game skills: `reset_game` → `frame_counter` → `world_size` → `create_platformer_player` → `respawn_player` → `platformer_move_x` → `apply_gravity` → `jump` → `platforms` → `move_and_collide` → `keep_inside_world` → `fall_off_world` → `camera_scroll` → `goal_flag` → `coins` → `patrol_enemies` → `invincibility` → `enemy_stomp` → `level_from_map` → `draw_sky_background` → `hud_update` → `show_game_over` → `win_message` → `pause_game` → `game_setup_glue`
+
+The assembler then produces these two functions from the hook lines:
+
+```javascript
+function update() {
+  if (game.state !== "playing") return;
+  const controls = readControls(keys);
+  frameCount++;                                // 5
+  platformerMoveX(player, controls);           // 10
+  tryJump(player, controls);                   // 15
+  applyGravity(player);                        // 20
+  updatePatrolEnemies(enemies);                // 25
+  moveAndCollide(player, platforms);           // 30
+  keepInsideWorld(player, world);              // 40
+  checkFall(player, world);                    // 40
+  updateCamera(player, canvas, world.width);   // 45
+  collectCoins(player, coins);                 // 50
+  handleEnemyHits(player, enemies);            // 50
+  checkGoal(player, goal);                     // 55
+}
+
+function draw() {
+  clearCanvas(ctx, canvas);
+  drawBackground(ctx, canvas);                 // 10
+  startCamera(ctx);                            // 15
+  drawPlatforms(ctx, platforms);               // 20
+  drawCoins(ctx, coins);                       // 30
+  drawGoal(ctx, goal);                         // 35
+  drawList(ctx, enemies, "crimson");           // 40
+  drawPlayerBlinking(ctx, player);             // 50
+  endCamera(ctx);                              // 65
+  updateHud();                                 // 70
+  // pause and win messages                    // 70
+  checkGameOver();                             // 75
+}
+```
+
+**"Top-down shooter"**
+Same HTML/CSS, then: `create_object` → `move_player_4way` → `keep_inside_canvas` → `draw_player` → `world_size` → `frame_counter` → `reset_game` → `bullets` → `shoot_at_mouse` → `spawn_chasers` → `bullet_hits` → `invincibility` → `enemies_hurt_on_touch` → `hud_update` → `show_game_over` → `game_setup_glue`
+
+**"Breakout"**
+`paddle` → `bouncing_ball` → `bricks` → `reset_game` → `hud_update` → `show_game_over` → `win_message` → `game_setup_glue`
+
+**"Catch the falling things"**
+`create_object` → `move_player` → `keep_inside_canvas` → `draw_player` → `frame_counter` → `falling_objects` → `reset_game` → `hud_update` → `show_game_over` → `game_setup_glue`
+
+## Things to fix or watch for
+
+1. **Fix `game_canvas`.** It should depend on `link_js` plus either `add_canvas` or `add_game_screen`. I suggest `DEPENDS_ON: link_js, add_canvas | add_game_screen`, where `|` means "one of these".
+2. **Conflicts to declare:** `create_object` vs `create_platformer_player`, `shoot_forward` vs `shoot_at_mouse`, and `enemy_stomp` vs `enemies_hurt_on_touch`.
+3. **The assembler needs three rules:**
+   - Sort `UPDATE` and `DRAW` lines by number, and break ties by plan order.
+   - Keep only the first declaration of each `GLOBALS` name.
+   - Put `game_setup_glue` last.
+4. **Real time vs frames.** `Date.now()` timers (bullet cooldown, invincibility) keep running while paused. Frame-based timers don't. For strict pause behavior, switch them to `frameCount`.
+5. **Fast objects can tunnel.** If you raise speeds a lot, objects can skip through thin platforms. Keep speeds below the thinnest thing they must hit.
+6. **Testing:** each combination needs a real browser test. The plan above is based on the physics numbers and I checked the level map by hand, but I haven't run it.
+
+Next I can write the **parser, planner, and assembler** that read all these skills and build a working project from a request like "make a platformer". Or I can add more game skills, like snake, double jump, or a shop and upgrades. Which one do you want?
