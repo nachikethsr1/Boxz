@@ -175,6 +175,34 @@ class CodingSystem:
         if not text:
             return CodingResult(handled=False, outcome="none", session=session)
 
+        # This adapter handles only an explicit, feature-free platformer request.
+        # Richer requests stay with the existing planner, rather than being
+        # silently reduced to a fixed demo.
+        from .text_game import TextGameError, build_platformer, matches_request
+        if matches_request(text):
+            try:
+                project = build_platformer()
+            except TextGameError as exc:
+                return CodingResult(handled=True, outcome="unsupported",
+                                    source="text_skills", session=session,
+                                    text=f"Cannot build from the text skills: {exc}")
+            report = validate_project(project)
+            if report.failed:
+                return CodingResult(handled=True, outcome="unsupported",
+                                    source="text_skills", session=session,
+                                    validation=report,
+                                    text="The assembled project failed validation. " + report.verdict())
+            session.clear()
+            return CodingResult(
+                handled=True, outcome="match", source="text_skills",
+                template_id=project.template_id, project=project,
+                validation=report, session=session,
+                text=("Built a basic platformer from reviewed text skills. "
+                      "Move with arrows or A/D, jump with space, W, or up, "
+                      "reach the gold flag, and press R to restart. "
+                      "Further edits are not supported by this prototype. "
+                      + report.verdict()))
+
         # ---- 1. an active template turns this into a follow-up? --------
         if session.active and session.template_id in self.templates:
             tpl = self.templates[session.template_id]
