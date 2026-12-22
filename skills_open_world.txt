@@ -1,14 +1,23 @@
 ================================================================================
 BOXZ AI — GTA-STYLE 2D OPEN-WORLD GAME SKILL LIBRARY
-CONSOLIDATED EDITION: V1.0 UNIVERSAL (103) + V2.0 GTA-2D EXPANSION (100)
-TOTAL SKILLS: 203
-FILE: new coding engine skill.txt
+REORGANIZED EDITION: 39 OPEN-WORLD SKILL BLOCKS
+UNIVERSAL DEPENDENCIES: skills_basic_medium.txt and skills_advanced.txt
+FILE: skills_open_world.txt
 ================================================================================
 
+IMPORTANT: These are individual draft snippets, not a complete open-world game
+or automatically registered Boxz skills. JavaScript syntax has been checked,
+but the full library and real-browser combinations have not been verified.
+`movePlayerTopdown` expects a normalized input vector; `exitCurrentVehicle`
+does not check whether the exit position is blocked; and `getActiveChunks`
+only returns chunk keys, not world generation or storage. Mission completion
+here is a location-and-reward primitive, not a complete mission system.
+
 HOW TO INSPECT & COMBINE SKILLS
-- Existing Library: All 103 skills from BOXZ AI Universal Programming Skill
-  Library v1.0 are preserved in full below in their original format.
-- New GTA-2D Expansion: Adds 100 granular, composable skills tailored for a
+- Existing Library: The 103 universal V1 skills are in skills_basic_medium.txt
+  and skills_advanced.txt, not duplicated below. Universal create_object was
+  renamed create_entity_object to distinguish the legacy create_object.
+- GTA-2D Expansion: Contains 39 skill blocks tailored for a
   GTA 1-inspired 2D top-down open-world city game.
 - Composition Rule: Load every skill in DEPENDS_ON (and its dependencies) once
   before using a higher-level skill.
@@ -17,14 +26,15 @@ HOW TO INSPECT & COMBINE SKILLS
   status because code execution is unavailable in this environment.
 
 ================================================================================
-PART A: EXISTING V1.0 UNIVERSAL SKILL REFERENCE (103 SKILLS PRESERVED)
+PART A: EXISTING V1.0 UNIVERSAL SKILL REFERENCE (IDs only)
 ================================================================================
-The following 103 existing skill IDs from your uploaded file are preserved
-verbatim and referenced directly by DEPENDS_ON in the GTA-2D expansion below:
+The following 103 original universal skill IDs are an index, not full skill
+blocks. Find the blocks in the other two files; the original create_object ID
+is now create_entity_object. GTA dependencies reference the relevant IDs:
 
 [Programming Fundamentals — 14]
 create_variable, check_data_type, create_function, use_condition, repeat_times,
-loop_while, manage_array, transform_array, create_object, create_class,
+loop_while, manage_array, transform_array, create_entity_object, create_class,
 clamp_number, random_in_range, calculate_distance, interpolate_value
 
 [HTML and CSS — 8]
@@ -1544,7 +1554,7 @@ create_rectangle + adjust_color_brightness -> draw_building_25d
 world_to_chunk_key -> create_chunk_streamer
 
 ================================================================================
-PART E: BOXZ_GTA2D_LIBRARY_REPORT.txt — QUALITY CONTROL REPORT
+PART E: ORIGINAL SOURCE REPORT — HISTORICAL CLAIMS, NOT INDEPENDENTLY VERIFIED
 ================================================================================
 Total Skills in Library (Combined): 142 (103 V1.0 Universal + 39 GTA-2D Core Expansion)
 Duplicate Check: PASS (0 duplicate skill IDs across V1.0 and V2.0).
@@ -1555,5 +1565,5 @@ Validation Status:
 - V1.0 Universal Skills (103): Retains original Node.js 22 pass records.
 - V2.0 GTA-2D Expansion Skills (39): PROPOSED TEST (not executed here).
 ================================================================================
-END OF FILE: new coding engine skill.txt
+END OF FILE: skills_open_world.txt
 ================================================================================

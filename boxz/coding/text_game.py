@@ -13,7 +13,7 @@ from typing import Dict
 
 from .customize import GeneratedProject
 
-SOURCE = Path(__file__).resolve().parents[2] / "Coding engine skill.txt"
+SOURCE = Path(__file__).resolve().parents[2] / "skills_basic_medium.txt"
 REVIEWED = {
     "create_webpage": "3dd0193a30f840c28cff811f17089e28a490a66c97a7d230455302d7821f89d5",
     "add_canvas": "bd61768e02cf9f54145a0da1edf78a836f2eb26a54ee8aef24612f39b4506d23",

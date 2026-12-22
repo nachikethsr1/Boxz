@@ -1,0 +1,1059 @@
+BOXZ ADVANCED AND SPECIALIZED SKILLS
+===================================
+16 universal V1 skills labeled ADVANCED or ULTRA, copied from the original
+`new coding engine skill.txt`. These may depend on skills in
+`skills_basic_medium.txt`; resolve dependencies across the libraries.
+The source's old validation notes are historical claims, not new verification.
+
+=== SKILL: create_event_emitter
+
+NAME: Publish and subscribe to events
+
+LEVEL: ADVANCED
+
+CATEGORY: JavaScript
+
+PURPOSE:
+Let parts of a program communicate without direct references.
+
+LANGUAGE:
+JavaScript (ES2020)
+
+ENVIRONMENT:
+JavaScript runtime or browser
+
+FILE:
+src/core/utils.js
+
+DEPENDS_ON:
+NONE
+
+INPUTS:
+Event names and listener functions
+
+OUTPUTS:
+Object with on(name, fn) returning an unsubscribe function, and emit(name, data)
+
+EXPLANATION:
+Listeners are stored per name and called in order on emit.
+
+USAGE:
+Use for score changes, deaths and achievements.
+
+CONFIGURATION:
+Event names.
+
+NOTES:
+Call the unsubscribe function to avoid leaks.
+
+CODE:
+function createEmitter() {
+  const listeners = new Map();
+  return {
+    on(name, fn) {
+      if (!listeners.has(name)) listeners.set(name, new Set());
+      listeners.get(name).add(fn);
+      return () => listeners.get(name).delete(fn);
+    },
+    emit(name, data) { (listeners.get(name) || []).forEach((fn) => fn(data)); }
+  };
+}
+
+EXAMPLE:
+const bus = createEmitter();
+let got = 0;
+const off = bus.on('hit', (n) => { got += n; });
+bus.emit('hit', 2); off(); bus.emit('hit', 2);
+check(got === 2);
+
+VALIDATION:
+Run the dependencies, CODE and EXAMPLE together. Every check(...) in the example must pass.
+Status: passed in Node.js 22 with simulated browser objects; not tested in a real browser.
+
+=== END SKILL
+
+=== SKILL: render_minimap
+
+NAME: Draw a minimap
+
+LEVEL: ADVANCED
+
+CATEGORY: Game Development
+
+PURPOSE:
+Show world objects at small scale.
+
+LANGUAGE:
+JavaScript (ES2020)
+
+ENVIRONMENT:
+JavaScript in a browser game loop
+
+FILE:
+src/game/systems.js
+
+DEPENDS_ON:
+- create_rectangle (provides: drawRectangle)
+
+INPUTS:
+ctx, entities: {x, y, color}, world size, box: {x, y, width, height}
+
+OUTPUTS:
+NONE: changes the canvas.
+
+EXPLANATION:
+World positions are scaled into the box and drawn as dots.
+
+USAGE:
+Use in large maps.
+
+CONFIGURATION:
+box, dot size
+
+NOTES:
+Entities should lie inside the world.
+
+CODE:
+function drawMinimap(ctx, entities, world, box) {
+  drawRectangle(ctx, box.x, box.y, box.width, box.height, '#222');
+  entities.forEach((e) => drawRectangle(ctx,
+    box.x + (e.x / world.width) * box.width - 2,
+    box.y + (e.y / world.height) * box.height - 2, 4, 4, e.color || '#fff'));
+}
+
+EXAMPLE:
+const ctx = mockContext();
+drawMinimap(ctx, [{x:5,y:5}], {width:10,height:10}, {x:0,y:0,width:50,height:50});
+check(ctx.calls.filter((c) => c === 'fillRect').length === 2);
+
+VALIDATION:
+Run the dependencies, CODE and EXAMPLE together. Every check(...) in the example must pass.
+Status: passed in Node.js 22 with simulated browser objects; not tested in a real browser.
+
+=== END SKILL
+
+=== SKILL: implement_object_pooling
+
+NAME: Reuse objects
+
+LEVEL: ADVANCED
+
+CATEGORY: Game Development
+
+PURPOSE:
+Avoid creating many short-lived objects.
+
+LANGUAGE:
+JavaScript (ES2020)
+
+ENVIRONMENT:
+JavaScript in a browser game loop
+
+FILE:
+src/game/systems.js
+
+DEPENDS_ON:
+NONE
+
+INPUTS:
+factory function
+
+OUTPUTS:
+Object with acquire() and release(item)
+
+EXPLANATION:
+Released items are kept and handed out again.
+
+USAGE:
+Use for bullets and particles.
+
+CONFIGURATION:
+factory
+
+NOTES:
+Reset an item's fields after acquire; release each item only once.
+
+CODE:
+function createPool(factory) {
+  const free = [];
+  return {
+    acquire: () => free.pop() || factory(),
+    release: (item) => { free.push(item); }
+  };
+}
+
+EXAMPLE:
+const pool = createPool(() => ({}));
+const first = pool.acquire();
+pool.release(first);
+check(pool.acquire() === first);
+
+VALIDATION:
+Run the dependencies, CODE and EXAMPLE together. Every check(...) in the example must pass.
+Status: passed in Node.js 22 with simulated browser objects; not tested in a real browser.
+
+=== END SKILL
+
+=== SKILL: implement_priority_queue
+
+NAME: Priority queue with a binary heap
+
+LEVEL: ADVANCED
+
+CATEGORY: Algorithms and Data Structures
+
+PURPOSE:
+Always remove the smallest priority first.
+
+LANGUAGE:
+JavaScript (ES2020)
+
+ENVIRONMENT:
+JavaScript runtime or browser
+
+FILE:
+src/core/algorithms.js
+
+DEPENDS_ON:
+NONE
+
+INPUTS:
+item, priority: number
+
+OUTPUTS:
+Object with push, pop, size
+
+EXPLANATION:
+New entries rise and removals sink to keep the heap ordered.
+
+USAGE:
+Use in pathfinding and event scheduling.
+
+CONFIGURATION:
+Negate priorities for largest first.
+
+NOTES:
+Equal priorities have no fixed order.
+
+CODE:
+function createPriorityQueue() {
+  const heap = [];
+  const swap = (a, b) => { [heap[a], heap[b]] = [heap[b], heap[a]]; };
+  return {
+    push(item, priority) {
+      heap.push({ item, priority });
+      let i = heap.length - 1;
+      while (i > 0) {
+        const parent = (i - 1) >> 1;
+        if (heap[parent].priority <= heap[i].priority) break;
+        swap(i, parent); i = parent;
+      }
+    },
+    pop() {
+      if (!heap.length) return undefined;
+      const top = heap[0], last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        let i = 0;
+        for (;;) {
+          let small = i;
+          for (const child of [2 * i + 1, 2 * i + 2]) {
+            if (child < heap.length && heap[child].priority < heap[small].priority) small = child;
+          }
+          if (small === i) break;
+          swap(i, small); i = small;
+        }
+      }
+      return top.item;
+    },
+    size: () => heap.length
+  };
+}
+
+EXAMPLE:
+const pq = createPriorityQueue(); pq.push('c', 3); pq.push('a', 1); pq.push('b', 2);
+check(pq.pop() + pq.pop() + pq.pop() === 'abc');
+
+VALIDATION:
+Run the dependencies, CODE and EXAMPLE together. Every check(...) in the example must pass.
+Status: passed in Node.js 22 with simulated browser objects; not tested in a real browser.
+
+=== END SKILL
+
+=== SKILL: seeded_random
+
+NAME: Repeatable random numbers
+
+LEVEL: ADVANCED
+
+CATEGORY: Algorithms and Data Structures
+
+PURPOSE:
+Produce the same sequence from the same seed.
+
+LANGUAGE:
+JavaScript (ES2020)
+
+ENVIRONMENT:
+JavaScript runtime or browser
+
+FILE:
+src/core/algorithms.js
+
+DEPENDS_ON:
+NONE
+
+INPUTS:
+seed: integer
+
+OUTPUTS:
+Function returning 0 up to 1
+
+EXPLANATION:
+The mulberry32 method mixes bits of a changing state.
+
+USAGE:
+Pass to other skills that accept random.
+
+CONFIGURATION:
+seed
+
+NOTES:
+Not cryptographically secure.
+
+CODE:
+function createRandom(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6D2B79F5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+EXAMPLE:
+check(createRandom(5)() === createRandom(5)());
+
+VALIDATION:
+Run the dependencies, CODE and EXAMPLE together. Every check(...) in the example must pass.
+Status: passed in Node.js 22 with simulated browser objects; not tested in a real browser.
+
+=== END SKILL
+
+=== SKILL: implement_pathfinding
+
+NAME: A* pathfinding on a grid
+
+LEVEL: ADVANCED
+
+CATEGORY: Algorithms and Data Structures
+
+PURPOSE:
+Find a shortest route around walls.
+
+LANGUAGE:
+JavaScript (ES2020)
+
+ENVIRONMENT:
+JavaScript runtime or browser
+
+FILE:
+src/core/algorithms.js
+
+DEPENDS_ON:
+- create_grid (provides: createGrid)
+- get_grid_neighbors (provides: getNeighbors)
+- implement_priority_queue (provides: createPriorityQueue)
+
+INPUTS:
+grid with 0 open and 1 wall, start, goal: {x, y}
+
+OUTPUTS:
+Array of cells from start to goal, or an empty array
+
+EXPLANATION:
+Cells are explored by cost so far plus Manhattan distance to the goal.
+
+USAGE:
+Feed the cells one by one to follow_target.
+
+CONFIGURATION:
+Wall value.
+
+NOTES:
+Four-way movement with equal cost.
+
+CODE:
+function findPath(grid, start, goal) {
+  const key = (c) => `${c.x},${c.y}`;
+  const open = createPriorityQueue();
+  const cost = new Map([[key(start), 0]]);
+  const from = new Map();
+  open.push(start, 0);
+  while (open.size()) {
+    const current = open.pop();
+    if (key(current) === key(goal)) {
+      const path = [current];
+      while (from.has(key(path[0]))) path.unshift(from.get(key(path[0])));
+      return path;
+    }
+    for (const next of getNeighbors(grid, current.x, current.y)) {
+      if (grid[next.y][next.x] === 1) continue;
+      const total = cost.get(key(current)) + 1;
+      if (total >= (cost.get(key(next)) ?? Infinity)) continue;
+      cost.set(key(next), total);
+      from.set(key(next), current);
+      open.push(next, total + Math.abs(goal.x - next.x) + Math.abs(goal.y - next.y));
+    }
+  }
+  return [];
+}
+
+EXAMPLE:
+const map = createGrid(3, 3);
+map[0][1] = 1; map[1][1] = 1;
+check(findPath(map, {x:0,y:0}, {x:2,y:0}).length === 7);
+
+VALIDATION:
+Run the dependencies, CODE and EXAMPLE together. Every check(...) in the example must pass.
+Status: passed in Node.js 22 with simulated browser objects; not tested in a real browser.
+
+=== END SKILL
+
+=== SKILL: flood_fill
+
+NAME: Flood fill a region
+
+LEVEL: ADVANCED
+
+CATEGORY: Algorithms and Data Structures
+
+PURPOSE:
+Find all connected cells of one value.
+
+LANGUAGE:
+JavaScript (ES2020)
+
+ENVIRONMENT:
+JavaScript runtime or browser
+
+FILE:
+src/core/algorithms.js
+
+DEPENDS_ON:
+- create_grid (provides: createGrid)
+- get_grid_neighbors (provides: getNeighbors)
+
+INPUTS:
+grid, x, y
+
+OUTPUTS:
+Array of {x, y}
+
+EXPLANATION:
+A stack visits matching neighbours once each.
+
+USAGE:
+Use for bucket fill and connected areas.
+
+CONFIGURATION:
+Start cell.
+
+NOTES:
+Does not modify the grid.
+
+CODE:
+function floodFill(grid, x, y) {
+  const target = grid[y][x];
+  const seen = new Set([`${x},${y}`]);
+  const stack = [{ x, y }], found = [];
+  while (stack.length) {
+    const cell = stack.pop();
+    found.push(cell);
+    for (const n of getNeighbors(grid, cell.x, cell.y)) {
+      const k = `${n.x},${n.y}`;
+      if (!seen.has(k) && grid[n.y][n.x] === target) { seen.add(k); stack.push(n); }
+    }
+  }
+  return found;
+}
+
+EXAMPLE:
+check(floodFill(createGrid(3, 3), 1, 1).length === 9);
+
+VALIDATION:
+Run the dependencies, CODE and EXAMPLE together. Every check(...) in the example must pass.
+Status: passed in Node.js 22 with simulated browser objects; not tested in a real browser.
+
+=== END SKILL
+
+=== SKILL: enemy_detection
+
+NAME: Detect a target by range and view angle
+
+LEVEL: ADVANCED
+
+CATEGORY: AI and Behavior Systems
+
+PURPOSE:
+Decide whether an NPC can see a target.
+
+LANGUAGE:
+JavaScript (ES2020)
+
+ENVIRONMENT:
+JavaScript in a browser game loop
+
+FILE:
+src/ai/behavior.js
+
+DEPENDS_ON:
+- calculate_distance (provides: distance)
+
+INPUTS:
+npc: {x, y, facing in radians}, target, range, fieldOfView
+
+OUTPUTS:
+Boolean
+
+EXPLANATION:
+Distance is checked, then the angle between facing and the target.
+
+USAGE:
+Use before chasing.
+
+CONFIGURATION:
+range, fieldOfView
+
+NOTES:
+Walls are not considered.
+
+CODE:
+function canSee(npc, target, range = 200, fieldOfView = Math.PI / 2) {
+  if (distance(npc, target) > range) return false;
+  const angle = Math.atan2(target.y - npc.y, target.x - npc.x) - npc.facing;
+  const wrapped = Math.atan2(Math.sin(angle), Math.cos(angle));
+  return Math.abs(wrapped) <= fieldOfView / 2;
+}
+
+EXAMPLE:
+check(canSee({x:0,y:0,facing:0}, {x:50,y:0}));
+check(!canSee({x:0,y:0,facing:0}, {x:-50,y:0}));
+
+VALIDATION:
+Run the dependencies, CODE and EXAMPLE together. Every check(...) in the example must pass.
+Status: passed in Node.js 22 with simulated browser objects; not tested in a real browser.
+
+=== END SKILL
+
+=== SKILL: create_state_machine
+
+NAME: Finite state machine
+
+LEVEL: ADVANCED
+
+CATEGORY: AI and Behavior Systems
+
+PURPOSE:
+Organize behaviour into named states.
+
+LANGUAGE:
+JavaScript (ES2020)
+
+ENVIRONMENT:
+JavaScript in a browser game loop
+
+FILE:
+src/ai/behavior.js
+
+DEPENDS_ON:
+NONE
+
+INPUTS:
+states: name to {enter, update}, initial name
+
+OUTPUTS:
+Object with current, change, update
+
+EXPLANATION:
+Only the active state's update runs; change calls enter.
+
+USAGE:
+Use for enemies, animations and game phases.
+
+CONFIGURATION:
+State names and functions.
+
+NOTES:
+Unknown states throw an error.
+
+CODE:
+function createStateMachine(states, initial) {
+  let current = null;
+  const machine = {
+    current: () => current,
+    change(name) {
+      if (!states[name]) throw new Error(`Unknown state: ${name}`);
+      current = name;
+      states[name].enter?.(machine);
+    },
+    update(data) { states[current].update?.(data, machine); }
+  };
+  machine.change(initial);
+  return machine;
+}
+
+EXAMPLE:
+const sm = createStateMachine({ idle: { update: (d, m) => d.near && m.change('chase') }, chase: {} }, 'idle');
+sm.update({ near: true });
+check(sm.current() === 'chase');
+
+VALIDATION:
+Run the dependencies, CODE and EXAMPLE together. Every check(...) in the example must pass.
+Status: passed in Node.js 22 with simulated browser objects; not tested in a real browser.
+
+=== END SKILL
+
+=== SKILL: create_behavior_tree
+
+NAME: Behaviour tree nodes
+
+LEVEL: ADVANCED
+
+CATEGORY: AI and Behavior Systems
+
+PURPOSE:
+Combine decisions from small parts.
+
+LANGUAGE:
+JavaScript (ES2020)
+
+ENVIRONMENT:
+JavaScript in a browser game loop
+
+FILE:
+src/ai/behavior.js
+
+DEPENDS_ON:
+NONE
+
+INPUTS:
+Child node functions taking a context
+
+OUTPUTS:
+Node function returning true or false
+
+EXPLANATION:
+A sequence needs every child to succeed; a selector needs one.
+
+USAGE:
+Use for layered NPC decisions.
+
+CONFIGURATION:
+Tree shape.
+
+NOTES:
+This simple form has no running status.
+
+CODE:
+function sequence(...children) {
+  return (context) => children.every((child) => child(context));
+}
+function selector(...children) {
+  return (context) => children.some((child) => child(context));
+}
+
+EXAMPLE:
+const act = [];
+const tree = selector(sequence((c) => c.hurt, () => act.push('flee')), () => act.push('patrol'));
+tree({ hurt: false });
+check(act.join() === 'patrol');
+
+VALIDATION:
+Run the dependencies, CODE and EXAMPLE together. Every check(...) in the example must pass.
+Status: passed in Node.js 22 with simulated browser objects; not tested in a real browser.
+
+=== END SKILL
+
+=== SKILL: cache_results
+
+NAME: Memoize a pure function
+
+LEVEL: ADVANCED
+
+CATEGORY: Debugging, Testing and Optimization
+
+PURPOSE:
+Avoid repeating expensive calculations.
+
+LANGUAGE:
+JavaScript (ES2020)
+
+ENVIRONMENT:
+JavaScript runtime or browser
+
+FILE:
+src/debug/tools.js
+
+DEPENDS_ON:
+NONE
+
+INPUTS:
+fn with one primitive argument
+
+OUTPUTS:
+Cached function
+
+EXPLANATION:
+Results are stored in a Map by argument.
+
+USAGE:
+Use for costly pure lookups.
+
+CONFIGURATION:
+NONE
+
+NOTES:
+The cache grows without limit.
+
+CODE:
+function memoize(fn) {
+  const cache = new Map();
+  return (input) => {
+    if (!cache.has(input)) cache.set(input, fn(input));
+    return cache.get(input);
+  };
+}
+
+EXAMPLE:
+let calls = 0;
+const sq = memoize((n) => { calls++; return n * n; });
+sq(3); sq(3);
+check(calls === 1);
+
+VALIDATION:
+Run the dependencies, CODE and EXAMPLE together. Every check(...) in the example must pass.
+Status: passed in Node.js 22 with simulated browser objects; not tested in a real browser.
+
+=== END SKILL
+
+=== SKILL: cull_offscreen
+
+NAME: Draw only visible objects
+
+LEVEL: ADVANCED
+
+CATEGORY: Debugging, Testing and Optimization
+
+PURPOSE:
+Skip objects outside the camera.
+
+LANGUAGE:
+JavaScript (ES2020)
+
+ENVIRONMENT:
+JavaScript runtime or browser
+
+FILE:
+src/debug/tools.js
+
+DEPENDS_ON:
+- rectangle_collision (provides: rectanglesOverlap)
+
+INPUTS:
+entities, camera: {x, y, width, height}
+
+OUTPUTS:
+Visible entities
+
+EXPLANATION:
+rectangle_collision tests each entity against the view.
+
+USAGE:
+Filter before drawing.
+
+CONFIGURATION:
+Camera size.
+
+NOTES:
+Entities need width and height.
+
+CODE:
+function getVisible(entities, camera) {
+  return entities.filter((entity) => rectanglesOverlap(entity, camera));
+}
+
+EXAMPLE:
+check(getVisible([{x:999,y:0,width:1,height:1}], {x:0,y:0,width:100,height:100}).length === 0);
+
+VALIDATION:
+Run the dependencies, CODE and EXAMPLE together. Every check(...) in the example must pass.
+Status: passed in Node.js 22 with simulated browser objects; not tested in a real browser.
+
+=== END SKILL
+
+=== SKILL: implement_spatial_partitioning
+
+NAME: Spatial hash for nearby queries
+
+LEVEL: ULTRA
+
+CATEGORY: Algorithms and Data Structures
+
+PURPOSE:
+Check only objects that are close.
+
+LANGUAGE:
+JavaScript (ES2020)
+
+ENVIRONMENT:
+JavaScript runtime or browser
+
+FILE:
+src/core/algorithms.js
+
+DEPENDS_ON:
+NONE
+
+INPUTS:
+cellSize; items with x and y
+
+OUTPUTS:
+Object with insert, queryNear, clear
+
+EXPLANATION:
+Items are bucketed by cell and a query reads the surrounding nine cells.
+
+USAGE:
+Rebuild each frame before collision checks.
+
+CONFIGURATION:
+cellSize, at least the largest interaction range.
+
+NOTES:
+Results are candidates; test exact collision afterwards.
+
+CODE:
+function createSpatialHash(cellSize = 64) {
+  const cells = new Map();
+  const cellOf = (v) => Math.floor(v / cellSize);
+  return {
+    insert(item) {
+      const k = `${cellOf(item.x)},${cellOf(item.y)}`;
+      if (!cells.has(k)) cells.set(k, []);
+      cells.get(k).push(item);
+    },
+    queryNear(x, y) {
+      const out = [];
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+        out.push(...(cells.get(`${cellOf(x) + dx},${cellOf(y) + dy}`) || []));
+      }
+      return out;
+    },
+    clear: () => cells.clear()
+  };
+}
+
+EXAMPLE:
+const hash = createSpatialHash(10);
+hash.insert({x:1,y:1}); hash.insert({x:500,y:500});
+check(hash.queryNear(0, 0).length === 1);
+
+VALIDATION:
+Run the dependencies, CODE and EXAMPLE together. Every check(...) in the example must pass.
+Status: passed in Node.js 22 with simulated browser objects; not tested in a real browser.
+
+=== END SKILL
+
+=== SKILL: choose_by_utility
+
+NAME: Choose an action by score
+
+LEVEL: ULTRA
+
+CATEGORY: AI and Behavior Systems
+
+PURPOSE:
+Pick the most useful action for the situation.
+
+LANGUAGE:
+JavaScript (ES2020)
+
+ENVIRONMENT:
+JavaScript in a browser game loop
+
+FILE:
+src/ai/behavior.js
+
+DEPENDS_ON:
+NONE
+
+INPUTS:
+actions: array of {name, score(context)}, context
+
+OUTPUTS:
+Best action name, or null
+
+EXPLANATION:
+Every action is scored and the highest positive score wins.
+
+USAGE:
+Use when many needs compete.
+
+CONFIGURATION:
+Scoring functions.
+
+NOTES:
+Ties keep the earlier action.
+
+CODE:
+function chooseAction(actions, context) {
+  let best = null, bestScore = 0;
+  for (const action of actions) {
+    const score = action.score(context);
+    if (score > bestScore) { best = action.name; bestScore = score; }
+  }
+  return best;
+}
+
+EXAMPLE:
+check(chooseAction([{name:'eat',score:(c)=>c.hunger},{name:'rest',score:(c)=>c.tired}], {hunger:2,tired:5}) === 'rest');
+
+VALIDATION:
+Run the dependencies, CODE and EXAMPLE together. Every check(...) in the example must pass.
+Status: passed in Node.js 22 with simulated browser objects; not tested in a real browser.
+
+=== END SKILL
+
+=== SKILL: procedural_terrain
+
+NAME: Generate smooth 1D terrain
+
+LEVEL: ULTRA
+
+CATEGORY: AI and Behavior Systems
+
+PURPOSE:
+Create repeatable ground heights of any length.
+
+LANGUAGE:
+JavaScript (ES2020)
+
+ENVIRONMENT:
+JavaScript in a browser game loop
+
+FILE:
+src/ai/behavior.js
+
+DEPENDS_ON:
+- seeded_random (provides: createRandom)
+- interpolate_value (provides: lerp)
+- clamp_number (provides: clamp)
+
+INPUTS:
+seed, spacing, amplitude
+
+OUTPUTS:
+Function heightAt(x)
+
+EXPLANATION:
+Random heights at fixed points are smoothly blended.
+
+USAGE:
+Sample once per screen column.
+
+CONFIGURATION:
+spacing, amplitude
+
+NOTES:
+The same seed and x give the same height for whole x of zero or more.
+
+CODE:
+function createTerrain(seed, spacing = 50, amplitude = 100) {
+  const point = (i) => createRandom(seed + Math.imul(i, 7919))() * amplitude;
+  return (x) => {
+    const i = Math.floor(x / spacing);
+    const t = x / spacing - i;
+    return lerp(point(i), point(i + 1), t * t * (3 - 2 * t));
+  };
+}
+
+EXAMPLE:
+const height = createTerrain(1);
+check(height(75) === createTerrain(1)(75) && height(75) >= 0 && height(75) <= 100);
+
+VALIDATION:
+Run the dependencies, CODE and EXAMPLE together. Every check(...) in the example must pass.
+Status: passed in Node.js 22 with simulated browser objects; not tested in a real browser.
+
+=== END SKILL
+
+=== SKILL: manage_entities
+
+NAME: Manage many entities safely
+
+LEVEL: ULTRA
+
+CATEGORY: Debugging, Testing and Optimization
+
+PURPOSE:
+Add, update and remove entities without skipping any.
+
+LANGUAGE:
+JavaScript (ES2020)
+
+ENVIRONMENT:
+JavaScript runtime or browser
+
+FILE:
+src/debug/tools.js
+
+DEPENDS_ON:
+NONE
+
+INPUTS:
+entities with optional update(delta) and dead flag
+
+OUTPUTS:
+Object with add, update, all
+
+EXPLANATION:
+Additions and removals are applied between update passes.
+
+USAGE:
+Central list for a game world.
+
+CONFIGURATION:
+Entity behaviour.
+
+NOTES:
+Entities added during update start next frame.
+
+CODE:
+function createWorld() {
+  let entities = [], pending = [];
+  return {
+    add: (entity) => { pending.push(entity); return entity; },
+    update(delta) {
+      entities.push(...pending); pending = [];
+      entities.forEach((e) => e.update?.(delta));
+      entities = entities.filter((e) => !e.dead);
+    },
+    all: () => [...entities]
+  };
+}
+
+EXAMPLE:
+const world = createWorld();
+world.add({ update() { this.dead = true; } });
+world.add({});
+world.update(0.1);
+check(world.all().length === 1);
+
+VALIDATION:
+Run the dependencies, CODE and EXAMPLE together. Every check(...) in the example must pass.
+Status: passed in Node.js 22 with simulated browser objects; not tested in a real browser.
+
+=== END SKILL
