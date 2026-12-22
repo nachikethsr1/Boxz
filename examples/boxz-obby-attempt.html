@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Platformer</title>
+<style>
+/* --- skill: style_dark_arcade --- */
+/* Dark arcade styling: a single palette the runtime draws against too. */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: #0e1116;
+  color: #e6edf3;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+.boxz-stage {
+  position: relative;
+  padding: 14px;
+  background: #151b23;
+  border: 2px solid #3ddc97;
+  border-radius: 10px;
+  box-shadow: 0 0 24px #1f6f52;
+}
+
+.boxz-hud {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+.boxz-stat { color: #3ddc97; }
+.boxz-hint { color: #e6edf3; opacity: 0.7; }
+
+canvas {
+  display: block;
+  image-rendering: pixelated;
+  background: #0e1116;
+  border-radius: 6px;
+}
+
+.boxz-banner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  pointer-events: none;
+  color: #3ddc97;
+}
+.boxz-banner.won { color: #3ddc97; }
+.boxz-banner.lost { color: #e05252; }
+
+.boxz-help {
+  margin: 10px 0 0;
+  font-size: 12px;
+  opacity: 0.55;
+  text-align: center;
+}
+</style>
+</head>
+<body>
+<!-- skill: ui_overlay -->
+<div class="boxz-stage">
+  <div class="boxz-hud">
+    <span id="boxz-score" class="boxz-stat">Score 0</span>
+    <span id="boxz-lives" class="boxz-stat">♥♥♥</span>
+    <span id="boxz-hint" class="boxz-hint"></span>
+  </div>
+  <canvas id="boxz-canvas" width="640" height="360"></canvas>
+  <div id="boxz-banner" class="boxz-banner"></div>
+  <div class="boxz-touchpad">
+    <button id="btn-left" class="boxz-btn" aria-label="move left">&#8592;</button>
+    <button id="btn-right" class="boxz-btn" aria-label="move right">&#8594;</button>
+    <button id="btn-jump" class="boxz-btn" aria-label="jump">&#9650;</button>
+  </div>
+  <p class="boxz-help">Move: arrow keys · Jump: space</p>
+</div>
+
+<script>
+/* --- configuration: composer-generated, runs before any skill --- */
+(function (global) {
+  "use strict";
+  if (!global.BOXZ) return;
+  global.BOXZ.configure({ width: 640, height: 360, speed_scale: 1.0 });
+}(typeof window !== "undefined" ? window : this));
+
+
+/* --- skill: _runtime --- */
+/* Boxz project runtime.
+ *
+ * Exactly one of these exists per project.  It owns the things that must not
+ * be duplicated:
+ *
+ *   - the single requestAnimationFrame loop
+ *   - the scene (every object, by namespace)
+ *   - the input map (keys and pointer)
+ *   - the fixed-timestep accumulator and the global time scale
+ *
+ * Skills never start a loop.  They register an `update(dt)` and the runtime
+ * calls all of them in `order` sequence, once per frame.  Two skills that each
+ * wanted "their own loop" therefore still produce one loop -- the conflict is
+ * structurally impossible rather than patched per skill.
+ *
+ * Skills also never touch the canvas directly: `draw()` is called with the
+ * context and the shared palette, so a styling skill can change the look of
+ * everything at once.
+ *
+ * Exposed as `window.BOXZ` so the test harness (jsdom) can read state after
+ * dispatching keys.  That is the only contract the verifier relies on.
+ */
+(function (global) {
+  "use strict";
+
+  var state = {
+    t: 0,          // seconds of simulated time
+    frame: 0,
+    objects: {},   // namespace -> object
+    systems: [],   // {id, order, update, draw}
+    input: {
+      keys: {},            // physical key names held down
+      pressed: {},         // keys pressed since the last consume()
+      pointer: null        // {x, y} in canvas pixels, or null
+    },
+    status: "playing",     // playing | won | lost | paused
+    hud: {},               // label -> value, for the DOM overlay
+    log: []
+  };
+
+  var params = { speed_scale: 1.0, gravity: 0.6, width: 640, height: 360 };
+
+  function configure(p) {
+    if (!p) return;
+    Object.keys(p).forEach(function (k) { params[k] = p[k]; });
+  }
+
+  // -- input -------------------------------------------------------------
+  function bind(target) {
+    target = target || global;
+    target.addEventListener("keydown", function (e) {
+      if (!state.input.keys[e.key]) state.input.pressed[e.key] = true;
+      state.input.keys[e.key] = true;
+      // Arrow keys and space scroll the page; a game must claim them.
+      if ([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].indexOf(e.key) >= 0) {
+        if (e.preventDefault) e.preventDefault();
+      }
+    });
+    target.addEventListener("keyup", function (e) {
+      state.input.keys[e.key] = false;
+    });
+  }
+
+  function down() {
+    for (var i = 0; i < arguments.length; i += 1) {
+      if (state.input.keys[arguments[i]]) return true;
+    }
+    return false;
+  }
+
+  //: "was pressed this frame", edge-triggered, consumed once.
+  function pressed() {
+    for (var i = 0; i < arguments.length; i += 1) {
+      if (state.input.pressed[arguments[i]]) return true;
+    }
+    return false;
+  }
+
+  function endFrame() {
+    state.input.pressed = {};
+  }
+
+  // -- scene -------------------------------------------------------------
+  function add(ns, obj) {
+    if (state.objects[ns]) {
+      throw new Error("runtime: object namespace " + ns + " already exists");
+    }
+    obj.ns = ns;
+    obj.alive = true;
+    state.objects[ns] = obj;
+    return obj;
+  }
+
+  function get(ns) { return state.objects[ns] || null; }
+
+  function all() {
+    return Object.keys(state.objects).map(function (k) { return state.objects[k]; });
+  }
+
+  function withRole(role) {
+    return all().filter(function (o) { return o.role === role && o.alive; });
+  }
+
+  function remove(ns) {
+    if (state.objects[ns]) state.objects[ns].alive = false;
+  }
+
+  // -- systems -----------------------------------------------------------
+  //: `always` systems keep updating after the game is won or lost.  The HUD is
+  //: the reason this exists: without it the win banner can never appear,
+  //: because the banner is painted by a system that stopped running the moment
+  //: the game ended.
+  function system(id, order, update, draw, always) {
+    state.systems = state.systems.filter(function (s) { return s.id !== id; });
+    state.systems.push({ id: id, order: order || 0, update: update,
+                         draw: draw || null, always: !!always });
+    state.systems.sort(function (a, b) { return a.order - b.order; });
+  }
+
+  // -- loop --------------------------------------------------------------
+  var STEP = 1 / 60;
+  var acc = 0;
+  var last = null;
+
+  function frame(dt) {
+    // dt in seconds, already scaled. Clamped so a tab switch cannot teleport
+    // the player through a wall.
+    dt = Math.min(dt, 0.1) * (params.speed_scale || 1);
+    state.t += dt;
+    state.frame += 1;
+    for (var i = 0; i < state.systems.length; i += 1) {
+      if (state.status !== "playing" && !state.systems[i].always) continue;
+      state.systems[i].update(dt, state);
+    }
+    endFrame();
+  }
+
+  function drawFrame(ctx) {
+    for (var i = 0; i < state.systems.length; i += 1) {
+      if (state.systems[i].draw) state.systems[i].draw(ctx, state);
+    }
+  }
+
+  var rafId = null;
+  function start(canvas, ctx) {
+    if (rafId !== null) return;             // idempotent: never two loops
+    var tick = function (now) {
+      if (last === null) last = now;
+      acc += (now - last) / 1000;
+      last = now;
+      var guard = 0;
+      while (acc >= STEP && guard < 5) { frame(STEP); acc -= STEP; guard += 1; }
+      if (acc > STEP) acc = 0;              // dropped frames: skip, do not spiral
+      if (ctx) {
+        ctx.clearRect(0, 0, params.width, params.height);
+        drawFrame(ctx);
+      }
+      rafId = global.requestAnimationFrame(tick);
+    };
+    rafId = global.requestAnimationFrame(tick);
+  }
+
+  //: Deterministic advance, for tests.  Never used in the browser loop.
+  function step(n, dt) {
+    for (var i = 0; i < (n || 1); i += 1) frame(dt || STEP);
+  }
+
+  //: Draw one frame into a context.  Exists so rendering can be tested without
+  //: starting a loop: `step()` advances the world but deliberately draws
+  //: nothing, and the only other caller of drawFrame is the rAF tick.  That
+  //: left "does the game actually paint the player" unverifiable, which is how
+  //: the platformer shipped with no renderer at all.
+  function render(ctx) {
+    if (!ctx) return false;
+    ctx.clearRect(0, 0, params.width, params.height);
+    drawFrame(ctx);
+    return true;
+  }
+
+  function end(status) {
+    state.status = status || "won";
+    state.log.push({ t: state.t, event: status });
+  }
+
+  //: Everything an assertion can disturb, captured so the next assertion
+  //: starts from the same world.  Without this, "hold Right moves the player"
+  //: fails simply because an earlier test parked the player at the right wall.
+  function snapshot() {
+    return JSON.parse(JSON.stringify({
+      objects: state.objects, status: state.status, hud: state.hud, t: state.t
+    }));
+  }
+
+  function restore(snap) {
+    if (!snap) return;
+    Object.keys(state.objects).forEach(function (ns) {
+      if (snap.objects[ns]) {
+        var target = state.objects[ns];
+        var src = snap.objects[ns];
+        Object.keys(src).forEach(function (k) { target[k] = src[k]; });
+      }
+    });
+    state.status = snap.status;
+    state.hud = snap.hud;
+    state.t = snap.t;
+    state.input.keys = {};
+    state.input.pressed = {};
+  }
+
+  global.BOXZ = {
+    // state the verifier reads
+    get state() { return state; },
+    get params() { return params; },
+    // configuration
+    configure: configure,
+    bind: bind,
+    // input
+    down: down, pressed: pressed, endFrame: endFrame,
+    // scene
+    add: add, get: get, all: all, withRole: withRole, remove: remove,
+    // systems
+    system: system,
+    // loop
+    start: start, step: step, render: render, end: end,
+    snapshot: snapshot, restore: restore,
+    //: read-only view of registered systems, for tests and debugging
+    systems: function () {
+      return state.systems.map(function (s) {
+        return { id: s.id, order: s.order, always: s.always };
+      });
+    },
+    // test hook
+    _reset: function () {
+      state.t = 0; state.frame = 0; state.objects = {}; state.systems = [];
+      state.input.keys = {}; state.input.pressed = {}; state.status = "playing";
+      state.hud = {}; state.log = [];
+    }
+  };
+}(typeof window !== "undefined" ? window : this));
+
+
+/* --- skill: create_player --- */
+/* A player entity: a box with position, velocity, facing and health fields.
+ *
+ * Deliberately dumb: it has no physics and no controls.  Those are separate
+ * skills that attach to the object this one creates.  That split is what lets
+ * "same player, now with gravity" be a re-composition rather than a rewrite.
+ */
+(function (global) {
+  "use strict";
+  var B = global.BOXZ;
+
+  B.add("player", {
+    role: "player",
+    x: 40, y: 40,
+    w: 26, h: 30,
+    vx: 0, vy: 0,
+    onGround: false,
+    facing: 1,
+    color: "#4da3ff",
+    label: "player",
+    health: 3,
+    maxHealth: 3,
+    spawnX: 40,
+    spawnY: 40,
+    respawn: function () {
+      this.x = this.spawnX;
+      this.y = this.spawnY;
+      this.vx = 0;
+      this.vy = 0;
+      this.onGround = false;
+    }
+  });
+}(typeof window !== "undefined" ? window : this));
+
+
+/* --- skill: enemy_patrol --- */
+/* Enemies that patrol between fixed bounds.
+ *
+ * Each enemy owns a lane and reverses at its ends.  Simple on purpose: what
+ * happens on contact belongs to health_system, so an enemy can exist in a game
+ * that has no damage at all.
+ */
+(function (global) {
+  "use strict";
+  var B = global.BOXZ;
+  var SPEED = 70.0;
+  var COUNT = 3;
+  var COLOR = "#e05252";
+  var W = 26;
+  var H = 26;
+  var Y = 240;
+
+  var enemies = [];
+  var SPAN = B.params.width - 80;
+  var seg = Math.floor(SPAN / COUNT);
+
+  for (var i = 0; i < COUNT; i += 1) {
+    var left = 40 + i * seg;
+    enemies.push(B.add("enemy_" + (i + 1), {
+      role: "enemy",
+      x: left + seg / 2,
+      y: Y,
+      w: W, h: H,
+      vx: SPEED,
+      minX: left,
+      maxX: left + seg - W,
+      color: COLOR,
+      label: "enemy"
+    }));
+  }
+
+  B.system("enemy_patrol", 2, function (dt) {
+    for (var i = 0; i < enemies.length; i += 1) {
+      var e = enemies[i];
+      if (!e.alive) continue;
+      // Integration is simple_movement's job; this only decides direction.
+      if (e.x <= e.minX) { e.x = e.minX; e.vx = Math.abs(e.vx); }
+      if (e.x >= e.maxX) { e.x = e.maxX; e.vx = -Math.abs(e.vx); }
+      // Keep the object inside the lane it owns, whatever moved it.  Contact
+      // damage from another skill can end the run mid-step, and this system
+      // does not run once the game is over -- but simple_movement does.  A
+      // lane is this skill's contract, so it is enforced here too rather than
+      // assumed to be the integrator's business.
+      if (e.x < e.minX) { e.x = e.minX; e.vx = Math.abs(e.vx); }
+      if (e.x > e.maxX) { e.x = e.maxX; e.vx = -Math.abs(e.vx); }
+    }
+  }, function (ctx) {
+    for (var i = 0; i < enemies.length; i += 1) {
+      var e = enemies[i];
+      if (!e.alive) continue;
+      ctx.fillStyle = e.color;
+      ctx.fillRect(e.x, e.y, e.w, e.h);
+    }
+  }, true);
+
+  B.enemies = enemies;
+}(typeof window !== "undefined" ? window : this));
+
+
+/* --- skill: keyboard_controls --- */
+/* Directional movement for any object with vx/facing.
+ *
+ * Named for the keyboard because that is the common case, but it reads
+ * BOXZ.input (the runtime's input map), never the DOM.  Anything that writes
+ * that map -- arrow keys, WASD, or the on-screen touch buttons in
+ * ui_overlay/touch_controls -- therefore drives the same movement code.  That
+ * is why touch and keyboard cannot drift apart: there is one movement path.
+ *
+ * Only horizontal intent: left/right set vx and facing.  Vertical motion
+ * belongs to gravity_jump, because "can I move sideways" and "can I jump" are
+ * different questions a player may want to enable separately.
+ */
+(function (global) {
+  "use strict";
+  var B = global.BOXZ;
+  var SPEED = 200.0;
+  var USE_WASD = false;
+
+  var LEFT = USE_WASD ? ["a", "A", "ArrowLeft"] : ["ArrowLeft"];
+  var RIGHT = USE_WASD ? ["d", "D", "ArrowRight"] : ["ArrowRight"];
+
+  B.system("keyboard_controls", 3, function (dt) {
+    var p = B.get("player");
+    if (!p || !p.alive) return;
+    if (B.down.apply(null, LEFT)) { p.vx = -SPEED; p.facing = -1; }
+    else if (B.down.apply(null, RIGHT)) { p.vx = SPEED; p.facing = 1; }
+    else { p.vx = 0; }
+  });
+}(typeof window !== "undefined" ? window : this));
+
+
+/* --- skill: gravity_jump --- */
+/* Gravity, jumping and mid-air control for one physics-enabled object.
+ *
+ * The three live together because they share one integrator: gravity without
+ * landing lets the object sink, and jumping without re-arming never works
+ * twice.  Landing geometry is NOT here -- platform_collide owns it, and the
+ * composer orders physics before collision resolution.
+ *
+ * Integration is semi-implicit Euler at the runtime's fixed timestep.
+ */
+(function (global) {
+  "use strict";
+  var B = global.BOXZ;
+  var G = 1800.0;
+  var POWER = 620.0;
+  var MAX_FALL = 900.0;
+  var MODE = "space";
+
+  var KEYS = MODE === "up" ? ["ArrowUp"]
+           : MODE === "space_or_up" ? [" ", "ArrowUp"]
+           : [" "];
+
+  B.system("gravity_jump", 4, function (dt) {
+    var p = B.get("player");
+    if (!p || !p.alive) return;
+
+    // jump only from the ground, and only on a fresh press
+    if (p.onGround && B.pressed.apply(null, KEYS)) {
+      p.vy = -POWER;
+      p.onGround = false;
+    }
+
+    // Real units: g in px/s^2, velocities in px/s.  The previous
+    // "per-60Hz-tick" convention made gravity 60x too weak (36 px/s^2), which
+    // looked like a physics bug rather than a units bug.
+    // Velocity only.  Position is integrated by simple_movement, exactly once,
+    // for every object -- integrating here as well moved the player twice as
+    // fast as the declared gravity implied.
+    //
+    // Resting contact: collision runs *after* this skill, so a grounded object
+    // would otherwise accumulate one frame of gravity, be pushed back out,
+    // and then read as airborne again on the next frame -- a permanent
+    // 1-pixel jitter and onGround flickering.  A grounded object that is not
+    // jumping keeps zero vertical velocity.
+    if (p.onGround && p.vy >= 0) {
+      p.vy = 0;
+    } else {
+      p.vy += G * dt;
+      if (p.vy > MAX_FALL) p.vy = MAX_FALL;
+    }
+  }, function (ctx) {
+    var p = B.get("player");
+    if (!p || !p.alive) return;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+  });
+}(typeof window !== "undefined" ? window : this));
+
+
+/* --- skill: simple_movement --- */
+/* Integrates an object's velocity into its position, and clamps it to the world.
+ *
+ * Small on purpose.  platform_collide resolves penetration against solid
+ * geometry, and needs geometry to exist.  A game with no platforms at all still
+ * has to move, so the integration lives here and any project that has moving
+ * objects can use it.
+ *
+ * Ordered late so it runs after every behaviour has set vx/vy.
+ */
+(function (global) {
+  "use strict";
+  var B = global.BOXZ;
+  var P = B.params;
+  var WRAP = false;
+
+  B.system("simple_movement", 5, function (dt) {
+    var objs = B.all();
+    for (var i = 0; i < objs.length; i += 1) {
+      var o = objs[i];
+      if (!o || o.alive === false) continue;
+      if (o.vx) o.x += o.vx * dt;
+      if (o.vy) o.y += o.vy * dt;
+      if (WRAP) continue;                      // wrap_around owns the edges
+      if (o.role !== "player") continue;
+      if (o.x < 0) { o.x = 0; if (o.vx < 0) o.vx = 0; }
+      if (o.x + o.w > P.width) { o.x = P.width - o.w; if (o.vx > 0) o.vx = 0; }
+    }
+  }, null, true);
+}(typeof window !== "undefined" ? window : this));
+
+
+/* --- skill: platform_collide --- */
+/* Solid platforms and landing/blocking resolution.
+ *
+ * Creates the floor and any declared platforms, then resolves the player
+ * against them after gravity has moved it.  Resolution is axis-separated and
+ * uses the direction of travel, which avoids the classic bug where a player
+ * walking into a wall is teleported on top of it.
+ *
+ * The floor always exists, so a project using this skill can never fall
+ * forever; a fall out of the world costs a life instead of vanishing.
+ */
+(function (global) {
+  "use strict";
+  var B = global.BOXZ;
+  var P = B.params;
+  var GROUND_H = 40;
+  var SPEC = "[[220,270,120],[400,200,120],[120,140,100]]";
+  var COLOR = "#3a4a5a";
+
+  var solids = [];
+
+  function rect(x, y, w, h) {
+    solids.push({ x: x, y: y, w: w, h: h });
+  }
+
+  rect(0, P.height - GROUND_H, P.width, GROUND_H);
+
+  var spec = [];
+  try { spec = JSON.parse(SPEC); } catch (e) { spec = []; }
+  for (var i = 0; i < spec.length; i += 1) {
+    var f = spec[i];
+    rect(f[0], f[1], f[2], 12);
+  }
+
+  // Overlap is tested with a small upward slop and *no* vertical shrink:
+  // a body resting exactly on a surface must still count as touching it.
+  // Shrinking both edges made a landed player read as airborne on the very
+  // next frame, which produced a permanent 1px jitter and a flickering
+  // onGround flag.
+  var SLOP = 1.5;
+
+  function overlaps(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x &&
+           a.y < b.y + b.h && a.y + a.h + SLOP > b.y;
+  }
+
+  B.system("platform_collide", 6, function (dt) {
+    var p = B.get("player");
+    if (!p || !p.alive) return;
+
+    // Velocity integration belongs to keyboard_controls/simple_movement; this
+    // skill only resolves penetration.  Splitting them wrongly made
+    // "a blue box that moves" fail, because it has no platforms at all.
+    for (var i = 0; i < solids.length; i += 1) {
+      var s = solids[i];
+      if (!overlaps(p, s)) continue;
+      if (p.vx > 0) { p.x = s.x - p.w; }
+      else if (p.vx < 0) { p.x = s.x + s.w; }
+      p.vx = 0;
+    }
+
+    // ---- vertical: landing and head bumps ------------------------
+    p.onGround = false;
+    for (var j = 0; j < solids.length; j += 1) {
+      var t = solids[j];
+      if (!overlaps(p, t)) continue;
+      if (p.vy >= 0) {
+        p.y = t.y - p.h;
+        p.vy = 0;
+        p.onGround = true;
+      } else {
+        p.y = t.y + t.h;
+        p.vy = 0;
+      }
+    }
+
+    // ---- world bounds --------------------------------------------
+    if (p.x < 0) p.x = 0;
+    if (p.x + p.w > P.width) p.x = P.width - p.w;
+
+    if (p.y > P.height + 200) {
+      if (p.respawn) p.respawn();
+      if (B.loseLife) B.loseLife();
+    }
+  }, function (ctx) {
+    ctx.fillStyle = COLOR;
+    for (var i = 0; i < solids.length; i += 1) {
+      ctx.fillRect(solids[i].x, solids[i].y, solids[i].w, solids[i].h);
+    }
+  });
+
+  B.solids = solids;
+}(typeof window !== "undefined" ? window : this));
+
+
+/* --- skill: health_system --- */
+/* Lives, damage, invulnerability frames, and the loss condition.
+ *
+ * Contact damage is computed generically: any object with role "enemy" that
+ * overlaps the player hurts it.  No skill names another skill; they agree on
+ * roles and slots instead.
+ */
+(function (global) {
+  "use strict";
+  var B = global.BOXZ;
+  var MAX = 1;
+  var IFRAMES = 1000;
+  var ON_DAMAGE = "hurt";
+
+  function hurt(obj, amount) {
+    if (!obj) return false;
+    if (obj.invulnUntil !== undefined && B.state.t < obj.invulnUntil) return false;
+    var cur = obj.health === undefined ? MAX : obj.health;
+    obj.health = Math.max(0, cur - (amount || 1));
+    obj.invulnUntil = B.state.t + IFRAMES / 1000;
+    B.state.hud.health = obj.health;
+    if (obj.health <= 0) {
+      if (ON_DAMAGE === "respawn" && obj.respawn) obj.respawn();
+      B.end("lost");
+    }
+    return true;
+  }
+
+  B.hurt = hurt;
+  B.loseLife = function () {
+    var p = B.get("player");
+    if (p) hurt(p, 1);
+  };
+  B.health = function () {
+    var q = B.get("player");
+    return q ? q.health : 0;
+  };
+
+  // Full health is applied at load, before any system runs, so that a skill
+  // ordered earlier cannot be the thing that decides the starting health.
+  var p0 = B.get("player");
+  if (p0) {
+    p0.health = MAX;
+    p0.maxHealth = MAX;
+    p0.invulnUntil = 0;
+  }
+
+  function overlaps(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x &&
+           a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  B.state.hud.health = MAX;
+
+  B.system("health_system", 7, function (dt) {
+    var player = B.get("player");
+    if (!player || B.state.status !== "playing") return;
+    var enemies = B.withRole("enemy");
+    for (var i = 0; i < enemies.length; i += 1) {
+      if (overlaps(player, enemies[i])) { hurt(player, 1); break; }
+    }
+  });
+}(typeof window !== "undefined" ? window : this));
+
+
+/* --- skill: win_condition --- */
+/* A goal object, and the rule that reaching it wins.
+ *
+ * The goal is a normal scene object with role "goal", so collectible and
+ * health logic treat it consistently.  "Reaching" is an overlap test with an
+ * optional key gate, which covers both "touch the flag" and "have every coin,
+ * then touch the door".
+ */
+(function (global) {
+  "use strict";
+  var B = global.BOXZ;
+  var LABEL = "goal";
+  var REQUIRE_ALL = false;
+  var COLOR = "#ffd166";
+  var W = 30;
+  var H = 46;
+
+  // Give the renderer a colour even if it runs before this skill's draw order.
+  var goal = B.add("goal", {
+    role: "goal",
+    color: COLOR,
+    x: B.params.width - W - 30,
+    y: B.params.height - 40 - H,
+    w: W, h: H,
+    color: COLOR,
+    label: LABEL
+  });
+
+  function overlaps(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x &&
+           a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  B.system("win_condition", 8, function (dt) {
+    if (B.state.status !== "playing") return;
+    var p = B.get("player");
+    if (!p) return;
+    if (!overlaps(p, goal)) return;
+    if (REQUIRE_ALL) {
+      var left = B.withRole("collectible").filter(function (c) { return c.alive; });
+      if (left.length > 0) {
+        B.state.hud.hint = left.length + " left";
+        return;
+      }
+    }
+    B.state.hud.hint = "";
+    B.end("won");
+  }, function (ctx) {
+    ctx.fillStyle = goal.color;
+    ctx.fillRect(goal.x, goal.y, goal.w, goal.h);
+  });
+
+  B.goal = goal;
+}(typeof window !== "undefined" ? window : this));
+
+
+/* --- skill: ui_overlay --- */
+/* The HTML shell around the canvas: HUD slots, instructions, responsive fit.
+ *
+ * A structure-only skill.  It creates the elements other skills paint into,
+ * so no other skill has to invent DOM ids.
+ *
+ * It owns the on-screen buttons, so it also owns the code that turns them into
+ * input.  They write BOXZ.state.input -- the same map the keyboard writes -- so
+ * a touch press and an arrow key are indistinguishable to every physics skill.
+ * Binding them anywhere else would duplicate that path and let the two drift.
+ */
+(function (global) {
+  "use strict";
+  var B = global.BOXZ;
+  if (!B) return;
+  var SHOW_TOUCH = false;
+
+  var MAP = { "btn-left": "ArrowLeft", "btn-right": "ArrowRight", "btn-jump": " " };
+  var pad = document.querySelector(".boxz-touchpad");
+  if (pad) pad.style.display = SHOW_TOUCH ? "" : "none";
+  if (SHOW_TOUCH && document.body) document.body.classList.add("boxz-touch");
+
+  Object.keys(MAP).forEach(function (id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var key = MAP[id];
+    var press = function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      if (!B.state.input.keys[key]) B.state.input.pressed[key] = true;
+      B.state.input.keys[key] = true;
+    };
+    var release = function (e) {
+      if (e && e.preventDefault) e.preventDefault();
+      B.state.input.keys[key] = false;
+    };
+    ["touchstart", "mousedown"].forEach(function (ev) {
+      el.addEventListener(ev, press);
+    });
+    ["touchend", "mouseup", "touchcancel", "mouseleave"].forEach(function (ev) {
+      el.addEventListener(ev, release);
+    });
+  });
+}(typeof window !== "undefined" ? window : this));
+
+
+/* --- skill: sprite_render --- */
+/* The default renderer: draws every scene object as a rounded box.
+ *
+ * Without this, a project that has entities but no physics skill draws
+ * nothing at all -- the player exists in the scene and is invisible.  Every
+ * gameplay skill can then drop its own draw call, because this one covers the
+ * scene generically.
+ *
+ * Uses role-based shapes rather than special-casing object names: a player is a
+ * square, an enemy is a triangle-topped box, a collectible is a circle, a goal
+ * is a tall bar.  Add a role and it renders; no skill registry change needed.
+ */
+(function (global) {
+  "use strict";
+  var B = global.BOXZ;
+  var OUTLINE = "#0b0f14";
+  var ROUND = true;
+
+  function box(ctx, o, fill) {
+    ctx.fillStyle = fill || o.color || "#cccccc";
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+    if (OUTLINE) {
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(o.x, o.y, o.w, o.h);
+    }
+  }
+
+  B.system("sprite_render", 10, function () {}, function (ctx) {
+    var objs = B.all();
+    for (var i = 0; i < objs.length; i += 1) {
+      var o = objs[i];
+      if (!o || o.alive === false) continue;
+      if (o.role === "collectible") {
+        ctx.fillStyle = o.color || "#ffcf5c";
+        ctx.beginPath();
+        ctx.arc(o.x + o.w / 2, o.y + o.h / 2, o.w / 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (o.role === "enemy") {
+        box(ctx, o, "#e05252");
+        ctx.fillStyle = "#1a1005";
+        ctx.fillRect(o.x + 5, o.y + 7, 4, 4);
+        ctx.fillRect(o.x + o.w - 9, o.y + 7, 4, 4);
+      } else if (o.role === "goal") {
+        box(ctx, o);
+      } else {
+        box(ctx, o);
+      }
+    }
+  }, true);
+}(typeof window !== "undefined" ? window : this));
+
+
+/* --- skill: hud_score --- */
+/* The DOM overlay: score, lives and the win/lose banner.
+ *
+ * Kept out of canvas on purpose.  Text drawn on canvas is invisible to jsdom,
+ * so a DOM overlay makes the state of the game *assertable* as well as more
+ * accessible.
+ */
+(function (global) {
+  "use strict";
+  var B = global.BOXZ;
+  var SHOW_SCORE = true;
+  var SHOW_LIVES = true;
+  var SHOW_BANNER = true;
+
+  var scoreEl = document.getElementById("boxz-score");
+  var livesEl = document.getElementById("boxz-lives");
+  var bannerEl = document.getElementById("boxz-banner");
+  var hintEl = document.getElementById("boxz-hint");
+
+  function paint() {
+    var hud = B.state.hud;
+    if (scoreEl && SHOW_SCORE) {
+      scoreEl.textContent = "Score " + (hud.score || 0);
+    }
+    if (livesEl && SHOW_LIVES) {
+      var p = B.get("player");
+      var n = p && p.health !== undefined ? p.health : 0;
+      var hearts = "";
+      for (var i = 0; i < n; i += 1) hearts += "\u2665";
+      livesEl.textContent = hearts || "\u2661";
+    }
+    if (hintEl) { hintEl.textContent = hud.hint || ""; }
+    if (bannerEl && SHOW_BANNER) {
+      if (B.state.status === "won") {
+        bannerEl.textContent = "You win";
+        bannerEl.className = "boxz-banner won";
+      } else if (B.state.status === "lost") {
+        bannerEl.textContent = "Game over";
+        bannerEl.className = "boxz-banner lost";
+      } else {
+        bannerEl.textContent = "";
+        bannerEl.className = "boxz-banner";
+      }
+    }
+  }
+
+  // `always`: the win/lose banner is painted here, so this must keep
+  // running after the game stops being "playing".
+  B.system("hud_score", 100, function () { paint(); }, null, true);
+  paint();
+}(typeof window !== "undefined" ? window : this));
+
+
+/* --- skill: boot --- */
+/* Composer-generated. Not a skill: this is the only place that starts
+ * the animation loop, and it is emitted after every skill registered. */
+(function (global) {
+  "use strict";
+  var B = global.BOXZ;
+  if (!B) return;
+  B.bind(global);
+  var canvas = document.getElementById("boxz-canvas");
+  var ctx = null;
+  if (canvas) {
+    canvas.width = 640;
+    canvas.height = 360;
+    ctx = canvas.getContext ? canvas.getContext("2d") : null;
+  }
+  // A headless harness (jsdom) has no rAF.  Detect that and stay
+  // step-driven, so a test can call BOXZ.step() deterministically.
+  if (ctx && global.requestAnimationFrame) {
+    B.start(canvas, ctx);
+  }
+})(typeof window !== "undefined" ? window : this);
+</script>
+</body>
+</html>
