@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Page</title>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+canvas {
+  display: block;
+  background-color: #000000;
+  border: 3px solid #444444;
+  border-radius: 8px;
+}
+
+body { color: white; background: #222; font: 16px sans-serif; }
+p { padding: 1rem; }
+canvas { max-width: 100%; height: auto; }
+</style>
+</head>
+<body>
+
+<p>Move: arrows or A/D. Jump: space, W, or up. Reach the gold flag. R restarts.</p>
+<canvas id="gameCanvas" width="800" height="400"></canvas>
+<script>
+// Skill: create_platformer_player
+const player = {
+  x: 50, y: 300,
+  width: 36, height: 48,
+  speed: 4,
+  vx: 0, vy: 0,
+  onGround: false,
+  facing: 1,
+  color: "dodgerblue",
+  startX: 50, startY: 300,
+  invincibleUntil: 0
+};
+
+// Skill: draw_box_canvas
+function drawBox(ctx, x, y, width, height, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, width, height);
+}
+
+// Skill: rectangles_collide
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.width &&
+         a.x + a.width > b.x &&
+         a.y < b.y + b.height &&
+         a.y + a.height > b.y;
+}
+
+// Skill: read_controls
+function readControls(keys) {
+  return {
+    left:  !!(keys["ArrowLeft"]  || keys["a"] || keys["A"]),
+    right: !!(keys["ArrowRight"] || keys["d"] || keys["D"]),
+    up:    !!(keys["ArrowUp"]    || keys["w"] || keys["W"]),
+    down:  !!(keys["ArrowDown"]  || keys["s"] || keys["S"]),
+    jump:  !!(keys[" "] || keys["ArrowUp"] || keys["w"] || keys["W"])
+  };
+}
+
+// Skill: platformer_move_x
+function platformerMoveX(player, controls) {
+  player.vx = 0;
+  if (controls.left)  { player.vx = -player.speed; player.facing = -1; }
+  if (controls.right) { player.vx =  player.speed; player.facing =  1; }
+}
+
+// Skill: apply_gravity
+const GRAVITY = 0.6;
+const MAX_FALL_SPEED = 12;
+
+function applyGravity(obj) {
+  obj.vy = Math.min(obj.vy + GRAVITY, MAX_FALL_SPEED);
+}
+
+// Skill: jump
+const JUMP_POWER = 12;
+
+function tryJump(player, controls) {
+  if (controls.jump && player.onGround) {
+    player.vy = -JUMP_POWER;
+    player.onGround = false;
+  }
+}
+
+// Skill: platforms
+const platforms = [
+  { x: 0,   y: 360, width: 800, height: 40 },
+  { x: 200, y: 280, width: 120, height: 16 },
+  { x: 400, y: 210, width: 120, height: 16 },
+  { x: 600, y: 140, width: 120, height: 16 }
+];
+
+function drawPlatforms(ctx, list) {
+  for (const p of list) {
+    drawBox(ctx, p.x, p.y, p.width, p.height, p.color || "#66cc44");
+  }
+}
+
+// Skill: move_and_collide
+function moveAndCollide(player, list) {
+  // Horizontal
+  player.x += player.vx;
+  for (const p of list) {
+    if (rectsOverlap(player, p)) {
+      if (player.vx > 0) player.x = p.x - player.width;
+      else if (player.vx < 0) player.x = p.x + p.width;
+    }
+  }
+
+  // Vertical
+  player.y += player.vy;
+  player.onGround = false;
+  for (const p of list) {
+    if (rectsOverlap(player, p)) {
+      if (player.vy > 0) {
+        player.y = p.y - player.height;
+        player.onGround = true;
+      } else if (player.vy < 0) {
+        player.y = p.y + p.height;
+      }
+      player.vy = 0;
+    }
+  }
+}
+
+// Adapter glue: single input map and fixed-step loop.
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const keys = Object.create(null);
+window.addEventListener("keydown", e => {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", " "].includes(e.key)) e.preventDefault();
+  keys[e.key] = true;
+});
+window.addEventListener("keyup", e => { keys[e.key] = false; });
+window.addEventListener("blur", () => { for (const k of Object.keys(keys)) delete keys[k]; });
+let won = false;
+const goal = {x: 680, y: 90, width: 25, height: 50};
+function reset() {
+  player.x = player.startX; player.y = player.startY;
+  player.vx = player.vy = 0; player.onGround = false; won = false;
+}
+window.addEventListener("keydown", e => { if (e.key.toLowerCase() === "r") reset(); });
+function update() {
+  if (won) return;
+  const controls = readControls(keys);
+  platformerMoveX(player, controls);
+  tryJump(player, controls);
+  applyGravity(player);
+  moveAndCollide(player, platforms);
+  player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+  if (player.y > canvas.height) reset();
+  if (rectsOverlap(player, goal)) won = true;
+}
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawPlatforms(ctx, platforms);
+  drawBox(ctx, player.x, player.y, player.width, player.height, player.color);
+  drawBox(ctx, goal.x, goal.y, goal.width, goal.height, "gold");
+  if (won) { ctx.fillStyle = "white"; ctx.font = "28px sans-serif";
+    ctx.fillText("You win! Press R to restart.", 160, 70); }
+}
+let last = null, accumulator = 0;
+function frame(time) {
+  if (last === null) last = time;
+  accumulator += Math.min((time - last) / 1000, 0.1);
+  last = time;
+  while (accumulator >= 1 / 60) { update(); accumulator -= 1 / 60; }
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
