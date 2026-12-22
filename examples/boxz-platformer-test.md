@@ -22,3 +22,14 @@ Controls: left/right arrows or A/D, jump with Up/W/Space, reach the gold goal,
 R to restart. The automated validators checked JavaScript syntax and HTML
 structure only. Live preview permits a human to test in their own browser; no
 real-browser automated run is claimed.
+
+## Mobile follow-up
+
+After recreating the preceding `make a platform game` turn, the follow-up
+“make this game work on mobile too, add touch buttons for left, right, and
+jump” yielded a clarification about who does what, not an edited game. Simpler
+attempts at mobile/touch wording also returned clarifications. Therefore
+`boxz-platformer-mobile.html` is a **separate assistant-edited variant**, not a
+Boxz-generated follow-up. The original game script remains unchanged; a
+second script adds multi-pointer on-screen controls and a restart button.
+The pointer logic is tested with a stubbed DOM, not on a real mobile device.
