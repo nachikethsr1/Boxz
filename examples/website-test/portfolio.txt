@@ -1,0 +1,9 @@
+Here is HTML that does that:
+
+```
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  @keyframes spin { to { transform: rotate(360deg); }
+  .circle { width: 100px; height: 100px; height: 100px; border-radius: 50%;

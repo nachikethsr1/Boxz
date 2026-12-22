@@ -1,0 +1,13 @@
+Here is HTML that does that:
+
+```
+<!DOCTYPE html>
+<html>
+<head>
+<head>
+  <title>My Page</head>
+</h1>
+  <h1>This is a paragraph of text.</p>
+</body>
+</html>
+```

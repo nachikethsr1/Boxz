@@ -1,0 +1,26 @@
+[
+  {
+    "name": "portfolio",
+    "prompt": "Write HTML code for a personal portfolio web page.",
+    "finish": "length",
+    "tokens": 200,
+    "fence_closed": false,
+    "neural_only": true
+  },
+  {
+    "name": "cafe",
+    "prompt": "Write HTML code for a cafe menu website.",
+    "finish": "stop",
+    "tokens": 82,
+    "fence_closed": true,
+    "neural_only": true
+  },
+  {
+    "name": "product",
+    "prompt": "Write HTML code for a product landing page.",
+    "finish": "stop",
+    "tokens": 156,
+    "fence_closed": true,
+    "neural_only": true
+  }
+]

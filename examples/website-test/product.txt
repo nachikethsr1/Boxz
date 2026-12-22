@@ -1,0 +1,18 @@
+Here is CSS that does that:
+
+```
+<!DOCTYPE html>
+<html>
+<head>
+<body>
+  <input id="i" placeholder="Type here">
+  <button id="b">Show</button>
+  <p id="o"></p>
+  <script>
+      document.getElementById('b').addEventListener('click', () => {
+      document.getElementById('o').textContent = document.getElementById('i').value;
+    });
+  </script>
+</body>
+</html>
+```

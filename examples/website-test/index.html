@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boxz · Website generation test</title>
+<style>
+:root{color-scheme:dark;--bg:#0c111c;--panel:#151d2c;--line:#303a4c;--ink:#f5f7ff;--muted:#aebad0;--accent:#9de7d3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:38px 22px 70px}.eyebrow{color:var(--accent);font-weight:700;font-size:.75rem;letter-spacing:.15em;text-transform:uppercase}h1{font-size:clamp(2rem,5vw,3.5rem);line-height:1.08;letter-spacing:-.04em;margin:12px 0}h2{font-size:1.5rem;margin:0}.intro{color:var(--muted);max-width:76ch;margin-bottom:25px}
+.notice{background:#30291d;border:1px solid #786342;color:#ffe8ba;border-radius:14px;padding:15px 18px;margin:24px 0 30px}.grid{display:grid;gap:22px}.test{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden}.top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:space-between;padding:22px}.top p{margin:6px 0 0;color:var(--muted)}.badge{font-size:.74rem;letter-spacing:.04em;font-weight:700;color:#ffd6a1;background:#42301f;padding:5px 10px;border-radius:999px}.frame-wrap{padding:0 22px 20px}iframe{display:block;width:100%;height:280px;border:1px solid var(--line);border-radius:10px;background:white;color:black}details{border-top:1px solid var(--line);padding:15px 22px}summary{cursor:pointer;color:var(--accent);font-weight:650}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a101b;border-radius:10px;padding:15px;color:#d5e4ed;font:13px/1.5 ui-monospace,monospace}a{color:var(--accent)}footer{color:var(--muted);font-size:.88rem;margin-top:30px}@media(max-width:560px){main{padding:25px 14px 50px}.top{padding:16px}.frame-wrap{padding:0 16px 16px}iframe{height:240px}details{padding:14px 16px}}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">Boxz · neural-only test</div>
+<h1>Three website requests.<br>Three honest results.</h1>
+<p class="intro">The portfolio, café menu, and product page below are the actual code returned by the 8M checkpoint. Each preview is isolated and unchanged; the surrounding page was made by the assistant to display the results.</p>
+<div class="notice"><strong>These are not finished websites.</strong> The model returned incomplete or malformed HTML and did not create the requested designs. Browser rendering may repair some markup automatically. No mobile controls were added to the generated outputs.</div>
+<div class="grid">
+<section class="test"><div class="top"><div><h2>01 · Portfolio</h2><p>Prompt: “Write HTML code for a personal portfolio web page.”</p></div><span class="badge">TRUNCATED · NO COMPLETE PAGE</span></div><div class="frame-wrap"><iframe src="portfolio.html" sandbox="allow-scripts" title="Boxz portfolio output preview"></iframe></div><details><summary>See the exact model response</summary><pre id="portfolio-source">Loading…</pre><a href="portfolio.txt">Open response as text</a></details></section>
+<section class="test"><div class="top"><div><h2>02 · Café menu</h2><p>Prompt: “Write HTML code for a cafe menu website.”</p></div><span class="badge">MALFORMED · NO MENU</span></div><div class="frame-wrap"><iframe src="cafe.html" sandbox="allow-scripts" title="Boxz cafe output preview"></iframe></div><details><summary>See the exact model response</summary><pre id="cafe-source">Loading…</pre><a href="cafe.txt">Open response as text</a></details></section>
+<section class="test"><div class="top"><div><h2>03 · Product page</h2><p>Prompt: “Write HTML code for a product landing page.”</p></div><span class="badge">MALFORMED · NOT A PRODUCT PAGE</span></div><div class="frame-wrap"><iframe src="product.html" sandbox="allow-scripts" title="Boxz product output preview"></iframe></div><details><summary>See the exact model response</summary><pre id="product-source">Loading…</pre><a href="product.txt">Open response as text</a></details></section>
+</div>
+<footer>Preview shell by the assistant. The three embedded outputs are Boxz's actual neural responses, not assistant-designed sites. The routed system was tested separately and built game projects instead of websites.</footer>
+</main><script>
+for (const name of ['portfolio','cafe','product']) {
+  fetch(name+'.txt').then(r => {if(!r.ok) throw Error('fetch failed');return r.text()})
+    .then(text => {document.getElementById(name+'-source').textContent=text})
+    .catch(() => {document.getElementById(name+'-source').textContent='Could not load response; use the text link.'});
+}
+</script></body></html>
