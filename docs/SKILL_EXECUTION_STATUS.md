@@ -30,7 +30,10 @@ resolution. No model or planner automatically executes these draft skills.
 
 When the existing conversation planner reports a successful run and its known
 three project files are present under `projects/`, chat returns an in-memory
-ZIP snapshot with a verification report. The UI displays a download link. The
+ZIP snapshot with a verification report. The UI displays the snapshot files as
+inert selectable text with copy buttons, plus a ZIP link and a new-tab fallback.
+The file previews are the same bytes as the archive when UTF-8; binary files
+are reported as unavailable for text preview. The
 ZIP is an attachment, not an HTML preview served from the chat origin. Links
 expire on server restart, conversation reset, or after 20 newer snapshots. The
 server is unauthenticated and has shared conversation state; tokens are not a

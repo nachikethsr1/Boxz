@@ -163,7 +163,18 @@ class BoxzApp:
                           "known_limitations": limitations,
                           "note": "Generated code is untrusted. Review it before running. "
                                   "Passing automated checks is not a security review."}
-                archive.writestr("boxz-build-report.json", json.dumps(report, indent=2))
+                report_bytes = json.dumps(report, indent=2).encode("utf-8")
+                archive.writestr("boxz-build-report.json", report_bytes)
+            # These are the exact snapshot bytes placed in the ZIP. They are
+            # returned as text, never served as executable HTML or JavaScript.
+            previews = []
+            for name, data in [*files.items(), ("boxz-build-report.json", report_bytes)]:
+                try:
+                    content = data.decode("utf-8")
+                    previews.append({"name": name, "content": content})
+                except UnicodeDecodeError:
+                    previews.append({"name": name, "content": None,
+                                     "error": "File is not UTF-8 text; download the ZIP to view it."})
             token = secrets.token_urlsafe(24)
             # Bound memory when running a long-lived shared server.
             while len(self.artifacts) >= 20:
@@ -171,7 +182,7 @@ class BoxzApp:
             self.artifacts[token] = buf.getvalue()
             result["artifact"] = {"url": f"/api/artifacts/{token}.zip",
                                   "files": list(files), "verified_stage": run.get("stage"),
-                                  "known_limitations": limitations}
+                                  "previews": previews, "known_limitations": limitations}
             if limitations:
                 result["text"] = result.get("text", "") + " " + " ".join(limitations)
         except (OSError, ValueError, TypeError):
