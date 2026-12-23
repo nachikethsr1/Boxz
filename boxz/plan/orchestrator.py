@@ -276,12 +276,14 @@ class Orchestrator:
                          repaired: bool = False) -> str:
         files = ", ".join(project.files)
         bits = [f"Built a {len(project.order)}-skill project ({files}).",
-                f"{report.passed} behaviour checks passed in a headless browser."]
+                f"{report.passed} behaviour checks passed in the jsdom simulated DOM (not a real browser)."]
         if report.unverified:
             bits.append(f"{report.unverified} visual check(s) need a real "
                         f"browser to confirm.")
         if repaired:
             bits.append("One repair was applied and re-verified.")
+        bits.append("Checks cover selected skills only; requested features may be "
+                    "missing. Inspect the report and test the project yourself.")
         bits.append("Open index.html to play.")
         return " ".join(bits)
 

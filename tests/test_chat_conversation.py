@@ -197,3 +197,14 @@ def test_the_demo_server_keeps_one_conversation_per_session():
     # per-session one were fixed at different times, and only one was caught.
     assert source.count("ChatEngine(") == source.count("use_conversation=True"), \
         "every ChatEngine built by the demo needs the layer"
+
+
+def test_original_platformer_prompt_does_not_question_common_words(engine):
+    prompt = ('Make me a playable 2D browser platformer game in one HTML file. '
+              'The player can move left and right, jump between platforms, collect coins, '
+              'and avoid enemies. Add a score, three lives, a restart button, and a clear '
+              'win condition. Use HTML, CSS, and JavaScript with no external libraries. '
+              'Give me the complete code and explain how to run it.')
+    reply = _reply(engine, prompt)
+    assert 'I do not know what' not in reply.text
+    assert reply.finish_reason != 'conversation_build'  # user can confirm before building

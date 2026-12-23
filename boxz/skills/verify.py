@@ -7,8 +7,8 @@ Two layers, kept honest:
             anything.
 ``behaviour`` loads the page in jsdom through ``tools/browser_probe`` and runs
             each skill's assertions.  This *does* execute the generated
-            JavaScript, in a throwaway process with no network and no fs
-            access beyond the page itself.
+            JavaScript in a subprocess. jsdom and a subprocess are not a
+            security sandbox: use only trusted, reviewed manifest skills.
 
 What the behaviour layer genuinely cannot do is stated in
 :data:`HARNESS_LIMITS` and reproduced in every report: jsdom has no canvas 2D,

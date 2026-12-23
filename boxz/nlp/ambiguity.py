@@ -217,6 +217,7 @@ _ENGLISH_SUFFIXES = ("ing", "ed", "ly", "ness", "ment", "tion", "sion", "er",
 #: whether the user means them as a name.
 _COMMON_ENGLISH = frozenset(
     "funny guys guy stuff things thing kind sort maybe perhaps probably "
+    "clear explain external special how complete code browser libraries file let's "
     "actually basically literally really very quite pretty rather somewhat "
     "spawning spawning competing winning losing playing running jumping "
     "hamlet sonnet poem story novel book movie film song music game games "

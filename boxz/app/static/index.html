@@ -287,7 +287,7 @@ async function send(message) {
         if (msg.error) { src.close(); reject(new Error(msg.error)); return; }
         // Two frame kinds: "text" extends the reply, "final" carries the same
         // contract /api/chat returns.  An older server sends only "text".
-        if (msg.final) { final = msg.final; return; }
+        if (msg.final) { final = msg.final; if (typeof final.text === 'string') text = final.text; return; }
         if (typeof msg.text === 'string') {
           text = msg.text;
           body.textContent = text;
@@ -307,7 +307,18 @@ async function send(message) {
       if (trace && trace.source === 'conversation' && trace.model_invoked) {
         addMessage('boxz', text, meta + ' · INCONSISTENT: layer reply with model tokens');
       } else {
-        addMessage('boxz', text, meta);
+        const message = addMessage('boxz', text, meta);
+        if (final && final.artifact && /^\/api\/artifacts\/[A-Za-z0-9_-]+\.zip$/.test(final.artifact.url)) {
+          const link = document.createElement('a');
+          link.href = final.artifact.url;
+          link.textContent = 'Download project and test report (.zip)';
+          link.setAttribute('download', 'boxz-project.zip');
+          link.style.display = 'block';
+          link.style.marginTop = '10px';
+          message.appendChild(link);
+          const note = el('div', 'meta', 'Generated code is untrusted. Review it before running; automated checks do not guarantee safety.');
+          message.appendChild(note);
+        }
       }
     }
   } catch (e) {

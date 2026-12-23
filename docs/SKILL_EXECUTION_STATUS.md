@@ -1,0 +1,61 @@
+# Skill execution: current status and safety boundaries
+
+This is an incremental implementation, not the full autonomous architecture.
+Boxz has two distinct skill systems:
+
+* `data/skills` contains manifests used by the existing deterministic decision
+  engine, composer, orchestrator, jsdom verifier and bounded parameter repair.
+* The three `skills_*.txt` files contain 311 draft snippets. The new
+  `boxz.skills.text_registry` inventories them without executing or registering
+  them as executable manifest skills. Their dependency names and examples are
+  **not** proof of compatibility, behaviour, security, or real-browser results.
+
+Inspect these drafts with:
+
+```sh
+python -m boxz.skills.text_registry inventory
+python -m boxz.skills.text_registry search 'pathfinding grid'
+python -m boxz.skills.text_registry show implement_pathfinding
+python -m boxz.skills.text_registry resolve implement_pathfinding
+```
+
+A search is a keyword candidate list, not an intelligent task router. Resolving
+checks declared missing IDs, cycles, declared conflicts and a limited
+Python/JavaScript incompatibility. It does not infer interface contracts,
+implicit globals, HTML/JS insertion semantics, versions, environments, or
+missing integration logic. Any parse issue on a selected skill blocks a clean
+resolution. No model or planner automatically executes these draft skills.
+
+## Chat project downloads
+
+When the existing conversation planner reports a successful run and its known
+three project files are present under `projects/`, chat returns an in-memory
+ZIP snapshot with a verification report. The UI displays a download link. The
+ZIP is an attachment, not an HTML preview served from the chat origin. Links
+expire on server restart, conversation reset, or after 20 newer snapshots. The
+server is unauthenticated and has shared conversation state; tokens are not a
+substitute for authentication. Do not use the public preview for private data.
+Generated code is untrusted; review before running it.
+
+The existing verifier runs JavaScript via jsdom in a subprocess. **Neither
+jsdom nor a subprocess is a security sandbox.** Only use trusted reviewed
+manifest skills in it; never route the draft text skills into this execution
+path. Its behaviour checks simulate a DOM; they are not real-browser, canvas,
+visual, security, or complete requirements tests. In particular, the current
+builder can omit requested features or file-format requirements even when its
+selected skill checks pass. The ZIP report records checks, not proof of complete
+fulfilment.
+
+## Still needed before the requested end-to-end architecture is complete
+
+* A reviewed, versioned schema and conversion path for each draft snippet,
+  including reliable inputs/outputs, environment, conflicts and provenance.
+* Requirement-level routing with explicit missing capabilities, evaluated on
+  held-out requests; project-aware interface composition and integration plans.
+* An actual isolation boundary for code execution, with filesystem, network,
+  resource and command restrictions. The current planner/verifier is not it.
+* Requirement coverage and regression testing, real-browser verification,
+  safe bounded repair, task history/resume, and independent end-to-end metrics.
+* Authentication and per-user isolation before any shared deployment.
+* Training pipeline/data format inspection and held-out neural evaluation;
+  none of this change trains the model.
