@@ -170,6 +170,12 @@ class BoxzApp:
             self.format_request = (self.format_request + " " + message)[:10000]
         return message, None
 
+    def _sync_city_context(self) -> None:
+        dialogue = getattr(self.engine, "dialogue", None)
+        planner = getattr(dialogue, "planner", None)
+        if planner is not None and hasattr(planner, "_city_chat_request"):
+            planner._city_chat_request = self.format_request
+
     def _finish_turn(self, result: Dict[str, Any]) -> None:
         self._attach_artifact(result, self.output_format)
         if result.get("finish_reason") == "conversation_build":
@@ -196,6 +202,7 @@ class BoxzApp:
             message, prompt = self._format_gate(payload, message)
             if prompt is not None:
                 return prompt
+            self._sync_city_context()
             reply = self.engine.reply(message, cfg)
             result = reply.to_dict()
             self._finish_turn(result)
@@ -240,14 +247,15 @@ class BoxzApp:
                         + ". No single-file download was created.")
                     return
                 files = {"index.html": bundled}
-                limitations = ["The single-file package was assembled from the checked split project; the bundled file has not been independently tested in a real browser."]
+                limitations = ["The single-file package was assembled from the split project; the bundled file has not been independently tested in a real browser."]
             else:
                 limitations = ["The generated project uses separate HTML, JavaScript and CSS files; it is not a single HTML file."]
                 if "single file" in constraints:
                     limitations.append("The requested single-file format was not fulfilled; this project uses separate files.")
             request = getattr(self, "format_request", "")
-            if re.search(r"\b(?:gta|grand theft auto)\b|\b(?:city|open.world)\b.*\b(?:car|cars|vehicle|drive|driving)\b|\b(?:car|cars|vehicle|drive|driving)\b.*\b(?:city|open.world)\b", request, re.I | re.S):
-                limitations.append("The GTA-style draft skills are not connected to this builder. City and vehicle features are not verified; do not assume this is a GTA-style game.")
+            if ("gta_text_skills_adapter" not in (run.get("trace") or []) and
+                    re.search(r"\b(?:gta|grand theft auto)\b|\b(?:city|open.world)\b.*\b(?:car|cars|vehicle|drive|driving)\b|\b(?:car|cars|vehicle|drive|driving)\b.*\b(?:city|open.world)\b", request, re.I | re.S)):
+                limitations.append("The GTA-style text skills were not used for this build. City and vehicle features are not verified; do not assume this is a GTA-style game.")
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
                 for name, data in files.items():
@@ -310,6 +318,7 @@ class BoxzApp:
                 yield {"text": prompt["text"]}
                 yield {"text": prompt["text"], "final": prompt}
                 return
+            self._sync_city_context()
             stream = self.engine.stream_reply(message, cfg)
             for chunk in stream.chunks():
                 yield {"text": chunk}

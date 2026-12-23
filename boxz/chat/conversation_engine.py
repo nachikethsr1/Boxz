@@ -940,6 +940,16 @@ class ConversationEngine:
         bare_it = re.fullmatch(r"(?:ok[,\s]*|so[,\s]*|alright[,\s]*)?"
                                r"(?:build|make|create)\s+it\.?",
                                message.strip(), re.I)
+        # The chat app retains the unabridged city request through the format
+        # choice. The generic dialogue summary may otherwise forget "GTA" or
+        # even fail to establish a project, causing "build it" to misroute.
+        city_request = getattr(self.planner, "_city_chat_request", "")
+        if bare_it and city_request:
+            from ..plan.gta_city import matches as matches_city
+            if matches_city(city_request):
+                message = city_request
+                bare_it = None
+                turn.trace.append("city request restored from the format-choice context")
         if bare_it and not self.state.project and not self.state.decided:
             # "build it" with nothing yet to build.  Ask, and say what is
             # missing rather than inventing a project.

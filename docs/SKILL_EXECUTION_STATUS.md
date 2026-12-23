@@ -7,7 +7,8 @@ Boxz has two distinct skill systems:
   engine, composer, orchestrator, jsdom verifier and bounded parameter repair.
 * The three `skills_*.txt` files contain 311 draft snippets. The new
   `boxz.skills.text_registry` inventories them without executing or registering
-  them as executable manifest skills. Their dependency names and examples are
+  them as executable manifest skills. A separate fixed-plan city prototype uses
+  a hash-pinned reviewed subset, as described below. Their dependency names and examples are
   **not** proof of compatibility, behaviour, security, or real-browser results.
 
 Inspect these drafts with:
@@ -24,7 +25,26 @@ checks declared missing IDs, cycles, declared conflicts and a limited
 Python/JavaScript incompatibility. It does not infer interface contracts,
 implicit globals, HTML/JS insertion semantics, versions, environments, or
 missing integration logic. Any parse issue on a selected skill blocks a clean
-resolution. No model or planner automatically executes these draft skills.
+resolution. Only the explicitly reviewed GTA city adapter below uses text-skill
+code; arbitrary text skills are never routed into the manifest builder.
+
+## Reviewed GTA-style city prototype
+
+The planner recognizes GTA or a city-plus-car request and assembles a fixed,
+small top-down city prototype using a reviewed, hash-pinned set of unchanged
+text snippets and separately authored adapter code. It resolves declared
+cross-library dependencies and refuses changed/missing code. The prototype
+has walking, one enterable/drivable car, a checkpoint and basic centre-point
+building collision. It is not GTA: no police, shooting, traffic, multiplayer,
+mobile controls or free-form feature composition. Explicit requests for those
+unsupported features are refused rather than silently replaced. Each build
+checks JavaScript syntax but is not automatically behaviour-verified or tested
+in a real browser. The repository includes separate Node DOM/canvas-stub
+integration tests; these do not establish visual/browser correctness.
+
+Only these pinned snippets are enabled. The remaining GTA draft skills still
+need review, compatible integration, and tests. The existing jsdom verifier is
+not a security sandbox and is not used to execute arbitrary text skill code.
 
 ## Chat format choice and project downloads
 

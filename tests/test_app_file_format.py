@@ -130,7 +130,7 @@ def test_gta_request_warns_that_draft_skills_are_not_connected(tmp_path, monkeyp
     a = app()
     a.format_request = 'Make a top-down city where you can drive a car.'
     a._attach_artifact(result, 'split')
-    assert 'draft skills are not connected' in result['text']
+    assert 'text skills were not used' in result['text']
     assert 'City and vehicle features are not verified' in result['text']
     token = result['artifact']['url'].split('/')[-1][:-4]
     with zipfile.ZipFile(io.BytesIO(a.artifacts[token])) as archive:

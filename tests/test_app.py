@@ -263,3 +263,32 @@ def test_status_reports_model_only_and_flag_reaches_the_engine(checkpoint):
     routed = BoxzApp(str(checkpoint))
     assert routed.status()["model_only"] is False
     assert routed.engine.model_only is False
+
+
+def test_gta_format_choice_then_build_it_uses_original_request(checkpoint):
+    from boxz.app.server import BoxzApp
+
+    app = BoxzApp(str(checkpoint))
+    asked = app.chat({'message': 'Make a GTA-style game'})
+    assert asked['finish_reason'] == 'format_choice'
+    app.chat({'message': 'Separate files', 'file_format': 'split',
+              'choice_id': asked['format_choice']['id']})
+    result = app.chat({'message': 'build it'})
+    assert 'GTA text skills' in result['text']
+    assert result['artifact']['files'][:3] == ['index.html', 'game.js', 'style.css']
+    run = result['tools']['conversation']['reply']['run']
+    assert 'gta_text_skills_adapter' in run['trace']
+    app.reset()
+
+
+def test_gta_unsupported_request_is_not_silently_replaced(checkpoint):
+    from boxz.app.server import BoxzApp
+
+    app = BoxzApp(str(checkpoint))
+    asked = app.chat({'message': 'Build a GTA city game with police and shooting'})
+    result = app.chat({'message': 'Single HTML file', 'file_format': 'single',
+                       'choice_id': asked['format_choice']['id']})
+    assert 'cannot build' in result['text']
+    assert 'police' in result['text']
+    assert not result.get('artifact')
+    app.reset()

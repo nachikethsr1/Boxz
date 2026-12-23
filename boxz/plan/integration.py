@@ -71,6 +71,9 @@ class PlannerAdapter:
                                                          workspace=workspace)
         #: The most recent successful project, so follow-ups have a target.
         self.current_project: Optional[Dict[str, Any]] = None
+        # App supplies the unabridged current request; dialogue summaries can
+        # otherwise drop "GTA" before a later "build it" turn.
+        self._city_chat_request = ""
 
     # ------------------------------------------------------------------
     def available(self) -> bool:
@@ -78,6 +81,20 @@ class PlannerAdapter:
 
     def handle(self, message: str, context: Optional[Mapping[str, Any]] = None
                ) -> PlannerReply:
+        # A single reviewed city prototype, not a general executor for the text
+        # library. Keep its unsupported requirements explicit and never fall
+        # through to an unrelated game when this route cannot satisfy them.
+        from . import gta_city
+        city_message = self._city_chat_request if gta_city.matches(self._city_chat_request) else message
+        if gta_city.matches(city_message):
+            gaps = gta_city.unsupported(city_message)
+            if gaps:
+                return PlannerReply(handled=True, outcome="refuse", text=(
+                    "The GTA-style prototype cannot build " + ", ".join(gaps) +
+                    ". It supports one small city, walking, a car and a checkpoint. "
+                    "Ask for that simpler prototype if you want to try it."))
+            run = gta_city.build(Path(self.orchestrator.workspace))
+            return PlannerReply(handled=True, text=run.message, outcome=run.stage, run=run)
         ctx = dict(context or {})
         if self.current_project is not None:
             ctx.setdefault("project", type("ProjectRef", (), self.current_project))
