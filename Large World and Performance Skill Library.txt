@@ -1,0 +1,431 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 19: LARGE WORLD AND PERFORMANCE (19_large_world_and_performance.txt)
+VERSION: 1.0
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Combine with File 01 (fixed timestep), File 02 (offscreen cache), File 03
+  (spatial grid), and File 14 (object pool, fps monitor, clamp_delta_time).
+- Keeps consistent entity fields ({ x, y, vx, vy, width, height, radius, angle }).
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: CHUNKS, CULLING & OFF-SCREEN CACHING
+================================================================================
+
+=== SKILL: compute_chunk_coords
+NAME: World Position to Chunk Coordinates
+LEVEL: BASIC
+CATEGORY: Chunking & Worlds
+PURPOSE: Convert world pixel coordinates (x, y) into integer chunk indices (cx, cy).
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/world/chunks.js
+DEPENDS_ON: NONE
+INPUTS: x, y, chunkSizePx (default 512)
+OUTPUTS: { cx, cy, key }
+EXPLANATION:
+Uses Math.floor so negative or positive coordinates map cleanly to chunks.
+IMPLEMENTATION:
+function worldToChunk(x, y, chunkSizePx = 512) {
+  const size = Math.max(1, chunkSizePx);
+  const cx = Math.floor(x / size);
+  const cy = Math.floor(y / size);
+  return { cx, cy, key: `${cx},${cy}` };
+}
+USAGE:
+const ch = worldToChunk(player.x, player.y, 512);
+CONFIGURATION:
+chunkSizePx: pixel width/height of each world chunk.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Streaming or activating world chunks around the player in large maps.
+VALIDATION:
+PROPOSED TEST: (512, 512) with chunkSizePx=512 returns { cx: 1, cy: 1, key: '1,1' }.
+=== END SKILL
+
+=== SKILL: get_active_chunk_keys
+NAME: Active Chunk Radius Around Center
+LEVEL: BASIC
+CATEGORY: Chunking & Worlds
+PURPOSE: List chunk keys within a radius around a center chunk for loading or simulation.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/world/chunks.js
+DEPENDS_ON: NONE
+INPUTS: centerCx, centerCy, radiusChunks (default 1)
+OUTPUTS: Array<string>
+EXPLANATION:
+Iterates cx and cy offsets in [-radiusChunks, +radiusChunks] to return active keys.
+IMPLEMENTATION:
+function getActiveChunkKeys(centerCx, centerCy, radiusChunks = 1) {
+  const r = Math.max(0, Math.floor(radiusChunks));
+  const out = [];
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      out.push(`${centerCx + dx},${centerCy + dy}`);
+    }
+  }
+  return out;
+}
+USAGE:
+const activeKeys = getActiveChunkKeys(ch.cx, ch.cy, 1); // 3x3 = 9 chunks
+CONFIGURATION:
+radiusChunks: 1 = 3x3 chunks, 2 = 5x5 chunks.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Keeping a 3x3 chunk neighborhood active around the player in a large city or map.
+VALIDATION:
+PROPOSED TEST: radiusChunks=0 returns 1 key; radiusChunks=1 returns 9 keys.
+=== END SKILL
+
+=== SKILL: cull_visible_entities
+NAME: Viewport Frustum / Bounds Culler
+LEVEL: BASIC
+CATEGORY: Culling & Rendering
+PURPOSE: Filter entities to only those overlapping the camera view plus a margin.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/world/cull.js
+DEPENDS_ON: NONE
+INPUTS: entities (Array), viewRect ({x, y, width, height}), pad (default 32)
+OUTPUTS: Array
+EXPLANATION:
+Skips off-screen entities early before draw calls so large worlds stay fast.
+IMPLEMENTATION:
+function cullVisibleEntities(entities, viewRect, pad = 32) {
+  const minX = viewRect.x - pad;
+  const maxX = viewRect.x + viewRect.width + pad;
+  const minY = viewRect.y - pad;
+  const maxY = viewRect.y + viewRect.height + pad;
+  const out = [];
+  for (const e of entities) {
+    const ew = e.width || (e.radius ? e.radius * 2 : 16);
+    const eh = e.height || (e.radius ? e.radius * 2 : 16);
+    const ex = e.radius ? e.x - e.radius : e.x;
+    const ey = e.radius ? e.y - e.radius : e.y;
+    if (ex + ew >= minX && ex <= maxX && ey + eh >= minY && ey <= maxY) {
+      out.push(e);
+    }
+  }
+  return out;
+}
+USAGE:
+const visible = cullVisibleEntities(worldProps, { x: camX, y: camY, width: viewW, height: viewH }, 48);
+CONFIGURATION:
+Increase pad for large sprites or drop shadows.
+LIMITATIONS:
+Linear scan over entities; pair with spatial grid for thousands of items.
+EXAMPLE:
+Skipping off-screen trees, buildings, and enemies during rendering.
+VALIDATION:
+PROPOSED TEST: Entity far outside viewRect is excluded; overlapping entity is kept.
+=== END SKILL
+
+=== SKILL: create_static_layer_cache
+NAME: Offscreen Static Terrain / Map Cache
+LEVEL: INTERMEDIATE
+CATEGORY: Caching & Optimization
+PURPOSE: Pre-render static tiles or background art onto an offscreen canvas and blit it fast.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/world/cache.js
+DEPENDS_ON: NONE
+INPUTS: width, height, drawStaticFn(offctx)
+OUTPUTS: { rebuild(w, h, fn), draw(ctx, srcX, srcY, srcW, srcH, dstX, dstY) }
+EXPLANATION:
+Avoids redrawing hundreds of static tiles every frame by blitting a cached bitmap.
+IMPLEMENTATION:
+function createStaticLayerCache(width, height, drawStaticFn) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, width);
+  canvas.height = Math.max(1, height);
+  const octx = canvas.getContext('2d');
+  function rebuild(nw = canvas.width, nh = canvas.height, fn = drawStaticFn) {
+    canvas.width = Math.max(1, nw);
+    canvas.height = Math.max(1, nh);
+    octx.clearRect(0, 0, canvas.width, canvas.height);
+    if (typeof fn === 'function') fn(octx, canvas.width, canvas.height);
+  }
+  rebuild(width, height, drawStaticFn);
+  return {
+    rebuild,
+    draw(ctx, sx = 0, sy = 0, sw = canvas.width, sh = canvas.height, dx = 0, dy = 0) {
+      ctx.drawImage(canvas, sx, sy, sw, sh, dx, dy, sw, sh);
+    }
+  };
+}
+USAGE:
+mapCache.draw(ctx, camX, camY, viewW, viewH, 0, 0);
+CONFIGURATION:
+Call rebuild() only when static map geometry changes.
+LIMITATIONS:
+Large maps may require chunked caches rather than one giant canvas.
+EXAMPLE:
+Caching static roads, grass tiles, or dungeon floors for 60 FPS scrolling.
+VALIDATION:
+PROPOSED TEST: rebuild() updates canvas size and invokes drawStaticFn.
+=== END SKILL
+
+=== SKILL: create_fixed_loop_runner
+NAME: Fixed-Timestep Accumulator Loop
+LEVEL: INTERMEDIATE
+CATEGORY: Simulation Stability
+PURPOSE: Run deterministic physics steps at a fixed dt while clamping frame spikes.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/world/fixed_loop.js
+DEPENDS_ON: NONE
+INPUTS: fixedDt (default 1/60), maxFrameDt (default 0.05)
+OUTPUTS: { step(rawDt, fixedStepFn), alpha() }
+EXPLANATION:
+Accumulates clamped delta time and steps fixedStepFn in equal fixedDt increments.
+IMPLEMENTATION:
+function createFixedRunner(fixedDt = 1 / 60, maxFrameDt = 0.05) {
+  let acc = 0;
+  return {
+    step(rawDt, fixedStepFn) {
+      const safeDt = Number.isFinite(rawDt) && rawDt > 0 ? Math.min(rawDt, maxFrameDt) : 0;
+      acc += safeDt;
+      let steps = 0;
+      while (acc >= fixedDt && steps < 8) {
+        if (typeof fixedStepFn === 'function') fixedStepFn(fixedDt);
+        acc -= fixedDt;
+        steps += 1;
+      }
+      return steps;
+    },
+    alpha: () => Math.max(0, Math.min(1, acc / fixedDt))
+  };
+}
+USAGE:
+fixedRunner.step(rawDt, (dt) => updatePhysics(dt));
+CONFIGURATION:
+fixedDt = 1/60 (or 1/120 for fast physics).
+LIMITATIONS:
+Caps at 8 sub-steps per frame to prevent spiral-of-death stalls.
+EXAMPLE:
+Keeping collision and movement consistent across 60Hz, 120Hz, and 144Hz displays.
+VALIDATION:
+PROPOSED TEST: step(1/60, fn) runs fn once for 60Hz fixedDt.
+=== END SKILL
+
+================================================================================
+SECTION 2: BATCHING, COUNTERS & BUDGETED UPDATES
+================================================================================
+
+=== SKILL: batch_rects_by_color
+NAME: Group Rectangles by Color for Batch Draw
+LEVEL: INTERMEDIATE
+CATEGORY: Rendering Optimization
+PURPOSE: Group same-colored rectangles into single paths to reduce Canvas fill style switches.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/world/batch.js
+DEPENDS_ON: NONE
+INPUTS: ctx, rects (Array<{x, y, width, height, color}>)
+OUTPUTS: number (distinct color batches drawn)
+EXPLANATION:
+Buckets rectangles by color string and strokes/fills each color group together.
+IMPLEMENTATION:
+function drawBatchedRects(ctx, rects = []) {
+  const groups = new Map();
+  for (const r of rects) {
+    const c = r.color || '#ffffff';
+    if (!groups.has(c)) groups.set(c, []);
+    groups.get(c).push(r);
+  }
+  ctx.save();
+  for (const [color, list] of groups.entries()) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (const r of list) {
+      ctx.rect(r.x, r.y, r.width, r.height);
+    }
+    ctx.fill();
+  }
+  ctx.restore();
+  return groups.size;
+}
+USAGE:
+drawBatchedRects(ctx, wallTiles);
+CONFIGURATION:
+Group static or tile-colored blocks in screen coordinates.
+LIMITATIONS:
+All rects in a batch share one fill color.
+EXAMPLE:
+Rendering hundreds of colored tiles, bricks, or particles in fewer state switches.
+VALIDATION:
+PROPOSED TEST: 3 rects of 2 colors returns 2 batches.
+=== END SKILL
+
+=== SKILL: create_budgeted_queue
+NAME: Time-Sliced Work Queue per Frame
+LEVEL: INTERMEDIATE
+CATEGORY: Performance & AI
+PURPOSE: Process heavy tasks (AI pathing, chunk builds) up to a per-frame item cap.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/world/budget_queue.js
+DEPENDS_ON: NONE
+INPUTS: maxPerFrame (default 6)
+OUTPUTS: { push(taskFn), flush(limit), pending() }
+EXPLANATION:
+Spreads queued tasks across frames so large batches never freeze a single frame.
+IMPLEMENTATION:
+function createBudgetQueue(maxPerFrame = 6) {
+  const queue = [];
+  return {
+    push(fn) {
+      if (typeof fn === 'function') queue.push(fn);
+    },
+    flush(limit = maxPerFrame) {
+      let ran = 0;
+      const cap = Math.max(1, limit);
+      while (queue.length > 0 && ran < cap) {
+        const fn = queue.shift();
+        fn();
+        ran += 1;
+      }
+      return ran;
+    },
+    pending: () => queue.length
+  };
+}
+USAGE:
+workQueue.push(() => computePathForUnit(u));
+workQueue.flush(5);
+CONFIGURATION:
+Tune maxPerFrame based on task cost and frame budget.
+LIMITATIONS:
+Tasks run asynchronously across frames relative to enqueue time.
+EXAMPLE:
+Spreading pathfinding or map updates across several frames in busy scenes.
+VALIDATION:
+PROPOSED TEST: Pushing 10 tasks and flush(4) runs 4 and leaves 6 pending.
+=== END SKILL
+
+=== SKILL: create_entity_counter
+NAME: Active Entity & Pool Telemetry Counter
+LEVEL: BASIC
+CATEGORY: Diagnostics
+PURPOSE: Track counts of active entities, projectiles, or particles for debug HUDs.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/world/telemetry.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { set(label, count), get(label), all() }
+EXPLANATION:
+Stores named metric counts cleanly without cluttering simulation code.
+IMPLEMENTATION:
+function createTelemetryCounter() {
+  const counts = new Map();
+  return {
+    set(label, count) { counts.set(label, Math.max(0, Math.round(count))); },
+    get: (label) => counts.get(label) || 0,
+    all: () => Object.fromEntries(counts.entries())
+  };
+}
+USAGE:
+stats.set('enemies', enemies.length);
+stats.set('bullets', bullets.length);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Displaying live entity counts in a developer debug overlay.
+VALIDATION:
+PROPOSED TEST: set('enemies', 12) makes get('enemies') === 12.
+=== END SKILL
+
+=== SKILL: compact_in_place
+NAME: Filter Dead Entities In-Place
+LEVEL: BASIC
+CATEGORY: Memory & Lists
+PURPOSE: Remove dead or expired items from an array in-place without creating extra arrays.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/world/compact.js
+DEPENDS_ON: NONE
+INPUTS: list (Array), keepPredicate(item)
+OUTPUTS: number (count removed)
+EXPLANATION:
+Compacts surviving items toward the front and trims array length in a single pass.
+IMPLEMENTATION:
+function compactArrayInPlace(list, keepPredicate) {
+  let write = 0;
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    if (keepPredicate(item)) {
+      list[write++] = item;
+    }
+  }
+  const removed = list.length - write;
+  list.length = write;
+  return removed;
+}
+USAGE:
+compactArrayInPlace(bullets, (b) => b.life > 0);
+CONFIGURATION:
+Pass any predicate returning true for items to keep.
+LIMITATIONS:
+Mutates input array in place.
+EXAMPLE:
+Cleaning up expired bullets, particles, or defeated enemies each tick.
+VALIDATION:
+PROPOSED TEST: Removes items failing keepPredicate and returns exact count removed.
+=== END SKILL
+
+=== SKILL: wrap_world_coord
+NAME: Seamless Toroidal World Coordinate Wrap
+LEVEL: BASIC
+CATEGORY: Chunking & Worlds
+PURPOSE: Wrap coordinates cleanly into [0, span) for looping maps or scrolling bands.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/world/wrap.js
+DEPENDS_ON: NONE
+INPUTS: value (number), span (number)
+OUTPUTS: number in [0, span)
+EXPLANATION:
+Handles negative numbers properly using ((value % span) + span) % span.
+IMPLEMENTATION:
+function wrapCoord(value, span) {
+  if (!span || span <= 0) return value;
+  return ((value % span) + span) % span;
+}
+USAGE:
+const wrappedX = wrapCoord(camX, worldWidth);
+CONFIGURATION:
+span: total width or height in pixels/tiles.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Wrapping scrolling backgrounds, looping tracks, or wrap-around arenas.
+VALIDATION:
+PROPOSED TEST: wrapCoord(-10, 100) === 90; wrapCoord(125, 100) === 25.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 19_large_world_and_performance.txt
+================================================================================
+compute_chunk_coords    | BASIC        | Chunking & Worlds     | World pos to chunk key        | NONE
+get_active_chunk_keys   | BASIC        | Chunking & Worlds     | Active chunk neighborhood     | NONE
+cull_visible_entities   | BASIC        | Culling & Rendering   | Viewport bounds culler        | NONE
+create_static_layer_cache| INTERMEDIATE| Caching & Opt.        | Offscreen map bitmap cache    | NONE
+create_fixed_loop_runner| INTERMEDIATE | Simulation Stability  | Fixed-dt accumulator loop     | NONE
+batch_rects_by_color    | INTERMEDIATE | Rendering Opt.        | Same-color rect batch draw    | NONE
+create_budgeted_queue   | INTERMEDIATE | Performance & AI      | Per-frame work cap queue      | NONE
+create_entity_counter   | BASIC        | Diagnostics           | Live entity count tracker     | NONE
+compact_in_place        | BASIC        | Memory & Lists        | In-place dead-item cleanup    | NONE
+wrap_world_coord        | BASIC        | Chunking & Worlds     | Seamless [0, span) coord wrap | NONE
+================================================================================
+END OF FILE: 19_large_world_and_performance.txt
+================================================================================

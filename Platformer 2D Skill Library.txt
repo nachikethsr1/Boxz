@@ -1,0 +1,867 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 06: PLATFORMER 2D (06_platformer_2d.txt)
+VERSION: 1.0
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Combine with File 01 (fixed timestep, vectors) and File 03 (aabb_overlap,
+  aabb_mtv, integrate_velocity_drag).
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: JUMP FEEL & MOVEMENT
+================================================================================
+
+=== SKILL: create_coyote_timer
+NAME: Coyote Time Jump Grace Window
+LEVEL: INTERMEDIATE
+CATEGORY: Platformer Jump Feel
+PURPOSE: Allow jumping briefly after walking off a ledge so controls feel forgiving.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/platformer/jump.js
+DEPENDS_ON: NONE
+INPUTS: graceSec (number, default 0.12)
+OUTPUTS: { update(onGround, dt), canJump(), consume() }
+EXPLANATION:
+Refreshes the timer while grounded and counts down while airborne.
+IMPLEMENTATION:
+function createCoyoteTimer(graceSec = 0.12) {
+  let remaining = 0;
+  return {
+    update(onGround, dt) {
+      remaining = onGround ? graceSec : Math.max(0, remaining - dt);
+    },
+    canJump: () => remaining > 0,
+    consume() { remaining = 0; }
+  };
+}
+USAGE:
+coyote.update(player.onGround, dt);
+if (jumpRequested && coyote.canJump()) { performJump(); coyote.consume(); }
+CONFIGURATION:
+graceSec: 0.08s (tight) to 0.16s (forgiving).
+LIMITATIONS:
+Call consume() immediately on jump to prevent double-jumps.
+EXAMPLE:
+Classic Celeste/Mario ledge-jump responsiveness.
+VALIDATION:
+PROPOSED TEST: After update(true, 0.016) then update(false, 0.05), canJump() is true.
+=== END SKILL
+
+=== SKILL: create_jump_buffer
+NAME: Jump Input Buffer
+LEVEL: INTERMEDIATE
+CATEGORY: Platformer Jump Feel
+PURPOSE: Remember a jump press made slightly before landing and execute it on touchdown.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/platformer/jump.js
+DEPENDS_ON: NONE
+INPUTS: bufferSec (number, default 0.12)
+OUTPUTS: { press(), update(dt), isActive(), consume() }
+EXPLANATION:
+Starts a countdown on press(); if the player lands before it expires, jump fires.
+IMPLEMENTATION:
+function createJumpBuffer(bufferSec = 0.12) {
+  let remaining = 0;
+  return {
+    press() { remaining = bufferSec; },
+    update(dt) { remaining = Math.max(0, remaining - dt); },
+    isActive: () => remaining > 0,
+    consume() { remaining = 0; }
+  };
+}
+USAGE:
+if (input.justPressed('jump')) jumpBuf.press();
+jumpBuf.update(dt);
+if (jumpBuf.isActive() && coyote.canJump()) { jump(); jumpBuf.consume(); coyote.consume(); }
+CONFIGURATION:
+bufferSec: 0.10s to 0.15s.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Chain-jumping cleanly across small stepping stones.
+VALIDATION:
+PROPOSED TEST: press() makes isActive() true until dt exceeds bufferSec.
+=== END SKILL
+
+=== SKILL: apply_variable_jump_cut
+NAME: Variable Jump Height Release Cut
+LEVEL: BASIC
+CATEGORY: Platformer Jump Feel
+PURPOSE: Cut upward velocity when the jump button is released early for short hops.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/platformer/jump.js
+DEPENDS_ON: NONE
+INPUTS: body ({vy}), jumpHeld (boolean), cutFactor (0..1)
+OUTPUTS: void
+EXPLANATION:
+When moving upward (vy < 0) and the button is released, multiplies vy by cutFactor.
+IMPLEMENTATION:
+function applyVariableJumpCut(body, jumpHeld, cutFactor = 0.5) {
+  if (!jumpHeld && body.vy < 0) {
+    body.vy *= cutFactor;
+  }
+}
+USAGE:
+if (jumpJustReleased) applyVariableJumpCut(player, false, 0.45);
+CONFIGURATION:
+cutFactor: 0.4 (snappy short hop) to 0.65 (subtle).
+LIMITATIONS:
+Call on release edge (not every frame) unless using a mild per-frame factor.
+EXAMPLE:
+Tapping Space for a small hop vs holding Space for a full jump.
+VALIDATION:
+PROPOSED TEST: vy=-400 with jumpHeld=false, cutFactor=0.5 becomes vy=-200.
+=== END SKILL
+
+=== SKILL: update_wall_slide_jump
+NAME: Wall Slide & Wall Jump
+LEVEL: INTERMEDIATE
+CATEGORY: Platformer Mechanics
+PURPOSE: Slow downward fall when pressing into a wall and launch away on jump.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/platformer/wall.js
+DEPENDS_ON: NONE
+INPUTS: body ({vy, vx, onGround}), wallDir (-1 left, 1 right, 0 none), maxSlideSpeed
+OUTPUTS: { sliding: boolean, wallJump(pushX, pushY) }
+EXPLANATION:
+Caps vy while airborne and touching a wall; wallJump kicks horizontally away.
+IMPLEMENTATION:
+function updateWallSlide(body, wallDir, maxSlideSpeed = 90) {
+  const sliding = !body.onGround && wallDir !== 0 && body.vy > 0;
+  if (sliding && body.vy > maxSlideSpeed) body.vy = maxSlideSpeed;
+  return {
+    sliding,
+    wallJump(pushX = 320, pushY = 480) {
+      if (wallDir === 0) return false;
+      body.vx = -wallDir * pushX;
+      body.vy = -pushY;
+      return true;
+    }
+  };
+}
+USAGE:
+const ws = updateWallSlide(player, touchingWallDir, 95);
+if (jumpPressed && ws.sliding) ws.wallJump(300, 460);
+CONFIGURATION:
+maxSlideSpeed, pushX, pushY.
+LIMITATIONS:
+Caller computes wallDir from left/right sensor checks.
+EXAMPLE:
+Wall-jumping up a narrow castle shaft.
+VALIDATION:
+PROPOSED TEST: Touching right wall (1) launches vx negative and vy negative.
+=== END SKILL
+
+=== SKILL: update_horizontal_accel
+NAME: Platformer Horizontal Acceleration & Friction
+LEVEL: BASIC
+CATEGORY: Platformer Movement
+PURPOSE: Move left/right with crisp ground acceleration and looser air control.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/platformer/move.js
+DEPENDS_ON: NONE
+INPUTS: body ({vx, onGround}), moveDir (-1..1), dt, cfg ({maxSpeed, groundAccel, airAccel, friction})
+OUTPUTS: void
+EXPLANATION:
+Approaches target velocity smoothly using either acceleration or braking friction.
+IMPLEMENTATION:
+function updatePlatformerMoveX(body, moveDir, dt, cfg = {}) {
+  const maxSpeed = cfg.maxSpeed ?? 240;
+  const accel = body.onGround ? (cfg.groundAccel ?? 1600) : (cfg.airAccel ?? 950);
+  const friction = body.onGround ? (cfg.friction ?? 1400) : (cfg.airFriction ?? 250);
+  const target = moveDir * maxSpeed;
+  const rate = moveDir !== 0 ? accel : friction;
+  const diff = target - body.vx;
+  const step = rate * dt;
+  body.vx = Math.abs(diff) <= step ? target : body.vx + Math.sign(diff) * step;
+}
+USAGE:
+updatePlatformerMoveX(player, rightHeld - leftHeld, dt);
+CONFIGURATION:
+Increase groundAccel/friction for tighter, arcade-like responsiveness.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Responsive running on solid ground with controllable mid-air drift.
+VALIDATION:
+PROPOSED TEST: moveDir=0 gradually reduces body.vx to 0.
+=== END SKILL
+
+================================================================================
+SECTION 2: PLATFORMS, LADDERS & CHECKPOINTS
+================================================================================
+
+=== SKILL: resolve_one_way_platform
+NAME: One-Way Jump-Through Platform
+LEVEL: INTERMEDIATE
+CATEGORY: Platformer World
+PURPOSE: Let the player jump up through a ledge and land cleanly on top when falling.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/platformer/platforms.js
+DEPENDS_ON: NONE
+INPUTS: body ({x, y, width, height, vy, onGround}), prevBottom, plat ({x, y, width}), dropThrough
+OUTPUTS: boolean (true if landed)
+EXPLANATION:
+Only collides when falling (vy >= 0), previously above platform top, and not dropping through.
+IMPLEMENTATION:
+function resolveOneWayPlatform(body, prevBottom, plat, dropThrough = false) {
+  if (dropThrough || body.vy < 0) return false;
+  const horizOverlap = body.x + body.width > plat.x && body.x < plat.x + plat.width;
+  const currBottom = body.y + body.height;
+  if (horizOverlap && prevBottom <= plat.y + 2 && currBottom >= plat.y) {
+    body.y = plat.y - body.height;
+    body.vy = 0;
+    body.onGround = true;
+    return true;
+  }
+  return false;
+}
+USAGE:
+resolveOneWayPlatform(player, prevY + player.height, ledge, downHeld);
+CONFIGURATION:
+Allow dropThrough when player holds Down + Jump.
+LIMITATIONS:
+Store prevBottom before applying vertical movement.
+EXAMPLE:
+Jumping up onto wooden scaffolding or cloud platforms.
+VALIDATION:
+PROPOSED TEST: Falling from above lands at plat.y - body.height; jumping upward passes through.
+=== END SKILL
+
+=== SKILL: update_moving_platform
+NAME: Moving Patrol Platform With Carry Delta
+LEVEL: INTERMEDIATE
+CATEGORY: Platformer World
+PURPOSE: Move a platform back and forth between two points and return its frame delta.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/platformer/platforms.js
+DEPENDS_ON: NONE
+INPUTS: plat ({x, y, t, dir}), ax, ay, bx, by, speed, dt
+OUTPUTS: {dx, dy}
+EXPLANATION:
+Returns {dx, dy} so a rider standing on top can be shifted by the exact same amount.
+IMPLEMENTATION:
+function updateMovingPlatform(plat, ax, ay, bx, by, speed, dt) {
+  const prevX = plat.x, prevY = plat.y;
+  const dist = Math.hypot(bx - ax, by - ay) || 1;
+  plat.dir = plat.dir ?? 1;
+  plat.t = (plat.t ?? 0) + (speed / dist) * dt * plat.dir;
+  if (plat.t >= 1) { plat.t = 1; plat.dir = -1; }
+  if (plat.t <= 0) { plat.t = 0; plat.dir = 1; }
+  plat.x = ax + (bx - ax) * plat.t;
+  plat.y = ay + (by - ay) * plat.t;
+  return { dx: plat.x - prevX, dy: plat.y - prevY };
+}
+USAGE:
+const delta = updateMovingPlatform(lift, 100, 300, 300, 300, 80, dt);
+if (playerOnLift) { player.x += delta.dx; player.y += delta.dy; }
+CONFIGURATION:
+speed in pixels per second.
+LIMITATIONS:
+Linear interpolation between two endpoints.
+EXAMPLE:
+Floating horizontal bridge carrying the player across spikes.
+VALIDATION:
+PROPOSED TEST: Platform reverses direction smoothly upon reaching t=1 or t=0.
+=== END SKILL
+
+=== SKILL: create_checkpoint_system
+NAME: Respawn Checkpoint Tracker
+LEVEL: BASIC
+CATEGORY: Platformer Progression
+PURPOSE: Save the player's latest touched checkpoint and respawn them there on death.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/platformer/progression.js
+DEPENDS_ON: NONE
+INPUTS: startX, startY
+OUTPUTS: { set(x, y), respawn(body), position() }
+EXPLANATION:
+Stores active respawn coordinates and zeroes velocity on respawn.
+IMPLEMENTATION:
+function createCheckpointSystem(startX, startY) {
+  let cx = startX, cy = startY;
+  return {
+    set(x, y) { cx = x; cy = y; },
+    respawn(body) {
+      body.x = cx; body.y = cy;
+      if ('vx' in body) body.vx = 0;
+      if ('vy' in body) body.vy = 0;
+    },
+    position: () => ({ x: cx, y: cy })
+  };
+}
+USAGE:
+checkpoints.set(flag.x, flag.y);
+// on hazard hit:
+checkpoints.respawn(player);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Activating a flag mid-level and returning there after falling in a pit.
+VALIDATION:
+PROPOSED TEST: set(200, 100) then respawn(player) moves player to (200, 100) with zero velocity.
+=== END SKILL
+
+=== SKILL: update_ladder_climb
+NAME: Ladder Climbing Override
+LEVEL: BASIC
+CATEGORY: Platformer Mechanics
+PURPOSE: Disable gravity and allow vertical movement while overlapping a ladder.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/platformer/move.js
+DEPENDS_ON: NONE
+INPUTS: body ({y, vy}), onLadder (boolean), climbInput (-1 up, 1 down, 0 idle), climbSpeed, dt
+OUTPUTS: boolean (true if actively climbing)
+EXPLANATION:
+Zeroes vertical gravity speed and moves directly along Y at climbSpeed.
+IMPLEMENTATION:
+function updateLadderClimb(body, onLadder, climbInput, climbSpeed = 140, dt = 1 / 60) {
+  if (!onLadder) return false;
+  body.vy = 0;
+  body.y += climbInput * climbSpeed * dt;
+  return true;
+}
+USAGE:
+if (updateLadderClimb(player, touchingLadder, down - up, 130, dt)) skipGravity = true;
+CONFIGURATION:
+climbSpeed in px/s.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Climbing ropes and wooden ladders in a platformer.
+VALIDATION:
+PROPOSED TEST: onLadder=true, climbInput=-1 moves player.y upward.
+=== END SKILL
+
+=== SKILL: create_dash_ability
+NAME: Short Burst Air/Ground Dash
+LEVEL: INTERMEDIATE
+CATEGORY: Platformer Mechanics
+PURPOSE: Perform a brief high-speed dash with cooldown and gravity suppression.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/platformer/move.js
+DEPENDS_ON: NONE
+INPUTS: dashSpeed, durationSec, cooldownSec
+OUTPUTS: { trigger(dirX, dirY), update(body, dt), isDashing() }
+EXPLANATION:
+Locks velocity along the dash direction for durationSec, then enforces cooldownSec.
+IMPLEMENTATION:
+function createDashAbility(dashSpeed = 520, durationSec = 0.16, cooldownSec = 0.65) {
+  let active = 0, cooldown = 0, dx = 1, dy = 0;
+  return {
+    trigger(dirX, dirY = 0) {
+      if (cooldown > 0 || active > 0) return false;
+      const len = Math.hypot(dirX, dirY) || 1;
+      dx = dirX / len; dy = dirY / len;
+      active = durationSec;
+      cooldown = cooldownSec;
+      return true;
+    },
+    update(body, dt) {
+      if (cooldown > 0) cooldown = Math.max(0, cooldown - dt);
+      if (active <= 0) return false;
+      active = Math.max(0, active - dt);
+      body.vx = dx * dashSpeed;
+      body.vy = dy * dashSpeed;
+      return true;
+    },
+    isDashing: () => active > 0
+  };
+}
+USAGE:
+if (dashPressed) dash.trigger(facing, 0);
+if (dash.update(player, dt)) skipGravity = true;
+CONFIGURATION:
+durationSec: 0.12s-0.2s; cooldownSec: 0.5s-1.0s.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Dashing horizontally across wide spike gaps.
+VALIDATION:
+PROPOSED TEST: trigger() sets isDashing()=true and blocks re-trigger during cooldown.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 06_platformer_2d.txt
+================================================================================
+create_coyote_timer      | INTERMEDIATE | Platformer Jump Feel  | Ledge jump grace timer      | NONE
+create_jump_buffer       | INTERMEDIATE | Platformer Jump Feel  | Pre-land jump input buffer  | NONE
+apply_variable_jump_cut  | BASIC        | Platformer Jump Feel  | Early-release short hop     | NONE
+update_wall_slide_jump   | INTERMEDIATE | Platformer Mechanics  | Wall slide cap & wall kick  | NONE
+update_horizontal_accel  | BASIC        | Platformer Movement   | Ground/air accel & friction | NONE
+resolve_one_way_platform | INTERMEDIATE | Platformer World      | Jump-through top ledges     | NONE
+update_moving_platform   | INTERMEDIATE | Platformer World      | Moving platform + delta     | NONE
+create_checkpoint_system | BASIC        | Platformer Progression| Save & respawn checkpoint   | NONE
+update_ladder_climb      | BASIC        | Platformer Mechanics  | Gravity-free ladder climb   | NONE
+create_dash_ability      | INTERMEDIATE | Platformer Mechanics  | Timed burst dash + cooldown | NONE
+================================================================================
+END OF FILE: 06_platformer_2d.txt
+================================================================================
+```
+
+```markdown:RPG and Adventure Skill Library:07_rpg_and_adventure.txt
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 07: RPG AND ADVENTURE (07_rpg_and_adventure.txt)
+VERSION: 1.0
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Designed to pair cleanly with any top-down or side-scrolling engine.
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: INVENTORY, STATS & PROGRESSION
+================================================================================
+
+=== SKILL: create_inventory
+NAME: Stackable Slot Inventory
+LEVEL: INTERMEDIATE
+CATEGORY: RPG Inventory
+PURPOSE: Add, remove, count, and list stackable RPG items with a slot limit.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/rpg/inventory.js
+DEPENDS_ON: NONE
+INPUTS: maxSlots (number)
+OUTPUTS: { add(id, qty), remove(id, qty), count(id), list() }
+EXPLANATION:
+Uses a Map of itemId -> quantity while enforcing maxSlots for distinct item types.
+IMPLEMENTATION:
+function createInventory(maxSlots = 20) {
+  const items = new Map();
+  return {
+    add(id, qty = 1) {
+      if (!items.has(id) && items.size >= maxSlots) return false;
+      items.set(id, (items.get(id) || 0) + qty);
+      return true;
+    },
+    remove(id, qty = 1) {
+      const have = items.get(id) || 0;
+      if (have < qty) return false;
+      if (have === qty) items.delete(id);
+      else items.set(id, have - qty);
+      return true;
+    },
+    count: (id) => items.get(id) || 0,
+    list: () => Array.from(items.entries()).map(([id, qty]) => ({ id, qty }))
+  };
+}
+USAGE:
+inv.add('potion', 3);
+if (inv.remove('potion', 1)) healPlayer(30);
+CONFIGURATION:
+maxSlots limits unique item stacks.
+LIMITATIONS:
+No per-item stack size cap.
+EXAMPLE:
+Managing potions, keys, and crafting materials.
+VALIDATION:
+PROPOSED TEST: add('key', 1) then remove('key', 1) leaves count('key') === 0.
+=== END SKILL
+
+=== SKILL: create_xp_leveling
+NAME: Experience & Level-Up Curve
+LEVEL: BASIC
+CATEGORY: RPG Progression
+PURPOSE: Award XP, calculate level-ups with an exponential curve, and emit level gains.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/rpg/stats.js
+DEPENDS_ON: NONE
+INPUTS: baseXp (number, default 100), growth (number, default 1.35)
+OUTPUTS: { addXp(amount), level(), xp(), xpToNext() }
+EXPLANATION:
+Loops while XP meets threshold so huge XP rewards can trigger multiple level-ups.
+IMPLEMENTATION:
+function createXpSystem(baseXp = 100, growth = 1.35) {
+  let lvl = 1, xp = 0;
+  const need = () => Math.round(baseXp * Math.pow(growth, lvl - 1));
+  return {
+    addXp(amount) {
+      xp += amount;
+      let gained = 0;
+      while (xp >= need()) { xp -= need(); lvl += 1; gained += 1; }
+      return gained;
+    },
+    level: () => lvl,
+    xp: () => xp,
+    xpToNext: need
+  };
+}
+USAGE:
+const levelsGained = xpSys.addXp(250);
+CONFIGURATION:
+growth: 1.2 (gentle) to 1.6 (steep).
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Awarding XP after defeating dungeon monsters.
+VALIDATION:
+PROPOSED TEST: addXp(100) at level 1 returns 1 and advances level to 2.
+=== END SKILL
+
+=== SKILL: calculate_rpg_damage
+NAME: RPG Attack vs Defense Damage Formula
+LEVEL: BASIC
+CATEGORY: RPG Combat
+PURPOSE: Compute attack damage with defense mitigation, variance, and critical hits.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/rpg/combat.js
+DEPENDS_ON: NONE
+INPUTS: atk, def, critChance (0..1), critMult (default 1.5), random
+OUTPUTS: { damage: number, crit: boolean }
+EXPLANATION:
+Ensures minimum 1 damage and applies optional random critical hit multiplier.
+IMPLEMENTATION:
+function calculateRpgDamage(atk, def, critChance = 0.1, critMult = 1.5, random = Math.random) {
+  const base = Math.max(1, atk - def * 0.5);
+  const variance = 0.9 + random() * 0.2;
+  const crit = random() < critChance;
+  return {
+    damage: Math.max(1, Math.round(base * variance * (crit ? critMult : 1))),
+    crit
+  };
+}
+USAGE:
+const hit = calculateRpgDamage(player.atk, enemy.def, 0.15);
+CONFIGURATION:
+Tune defense weight (0.5) and critMult.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Calculating sword strike damage in a turn-based or action RPG.
+VALIDATION:
+PROPOSED TEST: With atk=10, def=999, damage is still at least 1.
+=== END SKILL
+
+=== SKILL: create_status_effects
+NAME: Timed Buff & Debuff Manager
+LEVEL: INTERMEDIATE
+CATEGORY: RPG Combat
+PURPOSE: Track timed effects (poison, regen, haste) with periodic tick values.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/rpg/effects.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { apply(name, duration, power), update(dt), has(name), active() }
+EXPLANATION:
+Refreshes duration when re-applied and removes effects automatically when expired.
+IMPLEMENTATION:
+function createStatusEffects() {
+  const map = new Map();
+  return {
+    apply(name, duration, power = 1) {
+      map.set(name, { name, remaining: duration, power });
+    },
+    update(dt) {
+      const expired = [];
+      for (const [name, eff] of map.entries()) {
+        eff.remaining -= dt;
+        if (eff.remaining <= 0) expired.push(name);
+      }
+      expired.forEach((n) => map.delete(n));
+      return expired;
+    },
+    has: (name) => map.has(name),
+    active: () => Array.from(map.values())
+  };
+}
+USAGE:
+effects.apply('haste', 5, 1.4);
+if (effects.has('haste')) speed *= 1.4;
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Applying a 4-second speed boost potion or poison debuff.
+VALIDATION:
+PROPOSED TEST: apply('burn', 2) is removed after update(2.5).
+=== END SKILL
+
+=== SKILL: create_equipment_stats
+NAME: Compute Total Stats With Equipment
+LEVEL: INTERMEDIATE
+CATEGORY: RPG Inventory
+PURPOSE: Sum base character stats with bonuses from equipped weapon/armor slots.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/rpg/stats.js
+DEPENDS_ON: NONE
+INPUTS: baseStats ({atk, def, maxHp}), equipped ({slotName: {atk?, def?, maxHp?}})
+OUTPUTS: combined stats object
+EXPLANATION:
+Never mutates baseStats; recalculates cleanly whenever gear changes.
+IMPLEMENTATION:
+function computeTotalStats(baseStats, equipped) {
+  const total = { ...baseStats };
+  for (const gear of Object.values(equipped)) {
+    if (!gear) continue;
+    for (const [stat, bonus] of Object.entries(gear)) {
+      total[stat] = (total[stat] || 0) + bonus;
+    }
+  }
+  return total;
+}
+USAGE:
+const stats = computeTotalStats({ atk: 10, def: 5 }, { weapon: { atk: 7 } });
+CONFIGURATION:
+Supports arbitrary stat names.
+LIMITATIONS:
+Additive bonuses only.
+EXAMPLE:
+Updating attack power immediately when equipping an iron sword.
+VALIDATION:
+PROPOSED TEST: Base atk 10 + sword atk 7 returns atk === 17.
+=== END SKILL
+
+================================================================================
+SECTION 2: DIALOGUE, QUESTS, SHOPS & TURN QUEUES
+================================================================================
+
+=== SKILL: create_dialogue_runner
+NAME: Branching Dialogue Node Runner
+LEVEL: INTERMEDIATE
+CATEGORY: RPG Narrative
+PURPOSE: Step through NPC dialogue nodes with player choices and target node IDs.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/rpg/dialogue.js
+DEPENDS_ON: NONE
+INPUTS: nodes ({id: {speaker, text, choices: [{label, next}]}}), startId
+OUTPUTS: { current(), choose(index), isEnded() }
+EXPLANATION:
+Transitions to choice.next or ends conversation when next is null/undefined.
+IMPLEMENTATION:
+function createDialogueRunner(nodes, startId) {
+  let id = startId;
+  return {
+    current: () => (id ? nodes[id] || null : null),
+    choose(index = 0) {
+      const node = nodes[id];
+      if (!node || !node.choices || !node.choices[index]) { id = null; return null; }
+      id = node.choices[index].next || null;
+      return id ? nodes[id] || null : null;
+    },
+    isEnded: () => id === null || !nodes[id]
+  };
+}
+USAGE:
+const dlg = createDialogueRunner(shopkeeperNodes, 'greet');
+dlg.choose(0);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Pure state runner; render UI with your DOM or Canvas panel.
+EXAMPLE:
+Talking to a village elder and picking "Accept Quest" or "Leave".
+VALIDATION:
+PROPOSED TEST: Choosing an option with next: null sets isEnded() === true.
+=== END SKILL
+
+=== SKILL: create_quest_tracker
+NAME: Multi-Step Quest Objective Tracker
+LEVEL: INTERMEDIATE
+CATEGORY: RPG Quests
+PURPOSE: Track kill/collect quests with progress counters and completion flags.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/rpg/quests.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { start(id, goal), advance(id, amount), get(id), isDone(id) }
+EXPLANATION:
+Clamps progress at goal and flips completed automatically when goal is reached.
+IMPLEMENTATION:
+function createQuestTracker() {
+  const quests = new Map();
+  return {
+    start(id, goal = 1) {
+      quests.set(id, { id, progress: 0, goal, completed: false });
+    },
+    advance(id, amount = 1) {
+      const q = quests.get(id);
+      if (!q || q.completed) return false;
+      q.progress = Math.min(q.goal, q.progress + amount);
+      if (q.progress >= q.goal) { q.completed = true; return true; }
+      return false;
+    },
+    get: (id) => quests.get(id) || null,
+    isDone: (id) => !!quests.get(id)?.completed
+  };
+}
+USAGE:
+quests.start('slimes', 5);
+if (quests.advance('slimes', 1)) rewardPlayer();
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Tracking "Defeat 5 Slimes" or "Collect 3 Keys".
+VALIDATION:
+PROPOSED TEST: Advancing a goal=2 quest twice returns true on the second call.
+=== END SKILL
+
+=== SKILL: create_shop_transaction
+NAME: Buy/Sell Shop Transaction Helper
+LEVEL: BASIC
+CATEGORY: RPG Economy
+PURPOSE: Validate gold and inventory before completing a purchase or sale.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/rpg/shop.js
+DEPENDS_ON: NONE
+INPUTS: wallet ({gold}), inv (from create_inventory), itemId, price, qty
+OUTPUTS: boolean (true if succeeded)
+EXPLANATION:
+Atomically checks affordability/slot availability before deducting gold.
+IMPLEMENTATION:
+function buyShopItem(wallet, inv, itemId, price, qty = 1) {
+  const cost = price * qty;
+  if (wallet.gold < cost) return false;
+  if (!inv.add(itemId, qty)) return false;
+  wallet.gold -= cost;
+  return true;
+}
+function sellShopItem(wallet, inv, itemId, sellPrice, qty = 1) {
+  if (!inv.remove(itemId, qty)) return false;
+  wallet.gold += sellPrice * qty;
+  return true;
+}
+USAGE:
+buyShopItem(player, inventory, 'potion', 25, 2);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Purchasing healing potions from a town merchant.
+VALIDATION:
+PROPOSED TEST: Fails cleanly if wallet.gold < price * qty.
+=== END SKILL
+
+=== SKILL: create_turn_queue
+NAME: Turn-Based Combat Order Queue
+LEVEL: INTERMEDIATE
+CATEGORY: RPG Combat
+PURPOSE: Cycle through living combatants sorted by speed each round.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/rpg/turns.js
+DEPENDS_ON: NONE
+INPUTS: units (Array<{id, speed, alive}>)
+OUTPUTS: { current(), next() }
+EXPLANATION:
+Sorts descending by speed and skips defeated units automatically.
+IMPLEMENTATION:
+function createTurnQueue(units) {
+  let order = [...units].sort((a, b) => (b.speed || 0) - (a.speed || 0));
+  let idx = 0;
+  function skipDead() {
+    for (let i = 0; i < order.length; i++) {
+      if (order[idx]?.alive !== false) return;
+      idx = (idx + 1) % order.length;
+    }
+  }
+  skipDead();
+  return {
+    current: () => order[idx] || null,
+    next() {
+      if (!order.length) return null;
+      idx = (idx + 1) % order.length;
+      skipDead();
+      return order[idx] || null;
+    }
+  };
+}
+USAGE:
+const turns = createTurnQueue([hero, goblin, mage]);
+const actor = turns.next();
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Rebuild queue if new units are summoned mid-battle.
+EXAMPLE:
+Classic JRPG speed-ordered battle turns.
+VALIDATION:
+PROPOSED TEST: Fastest unit acts first; dead units are skipped.
+=== END SKILL
+
+=== SKILL: create_loot_table
+NAME: Roll Loot Drops From Enemy Table
+LEVEL: BASIC
+CATEGORY: RPG Progression
+PURPOSE: Roll independent drop chances for multiple items when an enemy is defeated.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/rpg/loot.js
+DEPENDS_ON: NONE
+INPUTS: table (Array<{id, chance, min?, max?}>), random
+OUTPUTS: Array<{id, qty}>
+EXPLANATION:
+Checks each entry against random() and rolls integer quantity in [min, max].
+IMPLEMENTATION:
+function rollLootTable(table, random = Math.random) {
+  const drops = [];
+  for (const entry of table) {
+    if (random() <= entry.chance) {
+      const min = entry.min ?? 1, max = entry.max ?? min;
+      const qty = min + Math.floor(random() * (max - min + 1));
+      drops.push({ id: entry.id, qty });
+    }
+  }
+  return drops;
+}
+USAGE:
+const drops = rollLootTable([{ id: 'coin', chance: 0.9, min: 2, max: 5 }]);
+CONFIGURATION:
+chance in [0, 1].
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Dropping coins and rare gems from defeated dungeon bosses.
+VALIDATION:
+PROPOSED TEST: chance=1 always drops; chance=0 never drops.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 07_rpg_and_adventure.txt
+================================================================================
+create_inventory         | INTERMEDIATE | RPG Inventory   | Stackable slot inventory        | NONE
+create_xp_leveling       | BASIC        | RPG Progression | Exponential XP & level-ups      | NONE
+calculate_rpg_damage     | BASIC        | RPG Combat      | Attack/def/crit damage formula  | NONE
+create_status_effects    | INTERMEDIATE | RPG Combat      | Timed buffs & debuffs           | NONE
+create_equipment_stats   | INTERMEDIATE | RPG Inventory   | Sum base + gear stat bonuses    | NONE
+create_dialogue_runner   | INTERMEDIATE | RPG Narrative   | Branching NPC dialogue runner   | NONE
+create_quest_tracker     | INTERMEDIATE | RPG Quests      | Multi-step quest progress       | NONE
+create_shop_transaction  | BASIC        | RPG Economy     | Buy/sell gold & item check      | NONE
+create_turn_queue        | INTERMEDIATE | RPG Combat      | Speed-sorted combat turn cycle  | NONE
+create_loot_table        | BASIC        | RPG Progression | Roll enemy item drops           | NONE
+================================================================================
+END OF FILE: 07_rpg_and_adventure.txt
+================================================================================
+```
+
+Both files are complete and ready to drop into your Boxz AI library alongside Files `01–05`. Ready for **`08_shooter_and_arcade.txt`** and **`09_puzzle_and_grid_games.txt`** next?

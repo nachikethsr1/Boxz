@@ -1,0 +1,526 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 12: GAME AI AND PATHFINDING (12_game_ai_and_pathfinding.txt)
+VERSION: 1.0
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Combine with File 01 (vec2 math, wrap_angle) and File 03 (raycast_aabb,
+  line_segment_intersect).
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: STEERING BEHAVIORS & CROWD MOTION
+================================================================================
+
+=== SKILL: steering_seek_arrive
+NAME: Steering Seek With Arrival Slowdown
+LEVEL: INTERMEDIATE
+CATEGORY: Steering Behaviors
+PURPOSE: Steer an entity smoothly toward a target and slow down near arrival radius.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/steering.js
+DEPENDS_ON: NONE
+INPUTS: agent ({x, y, vx, vy, maxSpeed}), target ({x, y}), slowRadius, dt
+OUTPUTS: void
+EXPLANATION:
+Computes desired velocity toward target, scales down inside slowRadius, and blends
+current velocity smoothly.
+IMPLEMENTATION:
+function steerSeekArrive(agent, target, slowRadius = 64, dt = 1 / 60) {
+  const dx = target.x - agent.x, dy = target.y - agent.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 0.001) { agent.vx = 0; agent.vy = 0; return; }
+  const speedFactor = dist < slowRadius ? dist / slowRadius : 1;
+  const desiredSpd = (agent.maxSpeed || 140) * speedFactor;
+  const dvx = (dx / dist) * desiredSpd;
+  const dvy = (dy / dist) * desiredSpd;
+  const blend = Math.min(1, 8 * dt);
+  agent.vx += (dvx - (agent.vx || 0)) * blend;
+  agent.vy += (dvy - (agent.vy || 0)) * blend;
+  agent.x += agent.vx * dt;
+  agent.y += agent.vy * dt;
+}
+USAGE:
+steerSeekArrive(follower, player, 72, dt);
+CONFIGURATION:
+slowRadius in pixels.
+LIMITATIONS:
+Direct movement; pair with obstacle avoidance around walls.
+EXAMPLE:
+Companion NPCs or drones arriving smoothly beside the player without orbiting.
+VALIDATION:
+PROPOSED TEST: Agent inside slowRadius moves slower than at full distance.
+=== END SKILL
+
+=== SKILL: steering_separation
+NAME: Crowd Separation Steering Force
+LEVEL: INTERMEDIATE
+CATEGORY: Steering Behaviors
+PURPOSE: Push nearby agents apart so crowds, swarms, and patrols do not stack on one spot.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/steering.js
+DEPENDS_ON: NONE
+INPUTS: self ({x, y}), neighbors (Array<{x, y}>), sepRadius, strength, dt
+OUTPUTS: void
+EXPLANATION:
+Sums inverse-distance push vectors from neighbors closer than sepRadius.
+IMPLEMENTATION:
+function applySeparation(self, neighbors, sepRadius = 28, strength = 180, dt = 1 / 60) {
+  let px = 0, py = 0;
+  for (const other of neighbors) {
+    if (other === self) continue;
+    const dx = self.x - other.x, dy = self.y - other.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 0 && d < sepRadius) {
+      const weight = (sepRadius - d) / sepRadius;
+      px += (dx / d) * weight;
+      py += (dy / d) * weight;
+    }
+  }
+  self.x += px * strength * dt;
+  self.y += py * strength * dt;
+}
+USAGE:
+applySeparation(npc, nearbyNpcs, 26, 160, dt);
+CONFIGURATION:
+sepRadius and strength.
+LIMITATIONS:
+Use a spatial grid or nearby list for large crowds.
+EXAMPLE:
+Keeping pedestrians or swarm enemies spaced naturally as they move.
+VALIDATION:
+PROPOSED TEST: Two overlapping agents at same spot do not produce NaN coordinates.
+=== END SKILL
+
+=== SKILL: boids_flocking_step
+NAME: Boids Separation, Alignment & Cohesion
+LEVEL: ADVANCED
+CATEGORY: Steering Behaviors
+PURPOSE: Update a flocking unit using separation, velocity alignment, and group cohesion.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/boids.js
+DEPENDS_ON: NONE
+INPUTS: boid ({x, y, vx, vy, maxSpeed}), peers (Array), opts ({radius, sepDist, wSep, wAli, wCoh}), dt
+OUTPUTS: void
+EXPLANATION:
+Combines the three classic Craig Reynolds boids rules into a single velocity step.
+IMPLEMENTATION:
+function stepBoid(boid, peers, opts = {}, dt = 1 / 60) {
+  const radius = opts.radius ?? 80;
+  const sepDist = opts.sepDist ?? 24;
+  const wSep = opts.wSep ?? 1.6, wAli = opts.wAli ?? 1.0, wCoh = opts.wCoh ?? 1.0;
+  let sx = 0, sy = 0, ax = 0, ay = 0, cx = 0, cy = 0, count = 0;
+  for (const p of peers) {
+    if (p === boid) continue;
+    const dx = p.x - boid.x, dy = p.y - boid.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 0 && d < radius) {
+      count++;
+      cx += p.x; cy += p.y;
+      ax += p.vx || 0; ay += p.vy || 0;
+      if (d < sepDist) { sx -= dx / d; sy -= dy / d; }
+    }
+  }
+  boid.vx = boid.vx || 0;
+  boid.vy = boid.vy || 0;
+  if (count > 0) {
+    cx = cx / count - boid.x; cy = cy / count - boid.y;
+    ax /= count; ay /= count;
+    boid.vx += (sx * wSep + ax * wAli * 0.1 + cx * wCoh * 0.05) * dt * 12;
+    boid.vy += (sy * wSep + ay * wAli * 0.1 + cy * wCoh * 0.05) * dt * 12;
+  }
+  const maxSpd = boid.maxSpeed || 130;
+  const spd = Math.hypot(boid.vx, boid.vy);
+  if (spd > maxSpd) { boid.vx = (boid.vx / spd) * maxSpd; boid.vy = (boid.vy / spd) * maxSpd; }
+  boid.x += boid.vx * dt;
+  boid.y += boid.vy * dt;
+}
+USAGE:
+stepBoid(bird, flock, { radius: 90, sepDist: 22 }, dt);
+CONFIGURATION:
+Tune wSep, wAli, wCoh for tight schools vs loose swarms.
+LIMITATIONS:
+O(N^2) if called over all peers every frame; filter nearby first for large flocks.
+EXAMPLE:
+Flocks of birds, schools of fish, or drone squads.
+VALIDATION:
+PROPOSED TEST: Boid velocity never exceeds maxSpeed.
+=== END SKILL
+
+================================================================================
+SECTION 2: PATHFINDING, DIJKSTRA & FLOW FIELDS
+================================================================================
+
+=== SKILL: bfs_shortest_grid_path
+NAME: Breadth-First Shortest Grid Path
+LEVEL: INTERMEDIATE
+CATEGORY: Pathfinding
+PURPOSE: Find a shortest unweighted step path on a 2D grid (0=walkable, 1=blocked).
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/pathfinding.js
+DEPENDS_ON: NONE
+INPUTS: grid, start ({col, row}), goal ({col, row})
+OUTPUTS: Array<{col, row}> (from start to goal, or [] if unreachable)
+EXPLANATION:
+Explores 4-way neighbors level by level using a queue and reconstructs via parent map.
+IMPLEMENTATION:
+function findBfsPath(grid, start, goal) {
+  const rows = grid.length, cols = grid[0].length;
+  const key = (c, r) => `${c},${r}`;
+  if (grid[goal.row]?.[goal.col] !== 0) return [];
+  const queue = [{ col: start.col, row: start.row }];
+  const parent = new Map([[key(start.col, start.row), null]]);
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head++];
+    if (cur.col === goal.col && cur.row === goal.row) {
+      const path = [];
+      let k = key(cur.col, cur.row);
+      while (k) {
+        const [c, r] = k.split(',').map(Number);
+        path.push({ col: c, row: r });
+        k = parent.get(k);
+      }
+      return path.reverse();
+    }
+    for (const [dc, dr] of dirs) {
+      const nc = cur.col + dc, nr = cur.row + dr;
+      if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+      if (grid[nr][nc] !== 0) continue;
+      const nk = key(nc, nr);
+      if (!parent.has(nk)) {
+        parent.set(nk, key(cur.col, cur.row));
+        queue.push({ col: nc, row: nr });
+      }
+    }
+  }
+  return [];
+}
+USAGE:
+const route = findBfsPath(mapGrid, { col: 0, row: 0 }, { col: 8, row: 6 });
+CONFIGURATION:
+4-directional movement.
+LIMITATIONS:
+Treats all walkable cells as equal cost (use weighted Dijkstra/A* for terrain costs).
+EXAMPLE:
+Grid-based RPG monster navigation around walls.
+VALIDATION:
+PROPOSED TEST: Blocked goal returns []; open 3x3 path from (0,0) to (2,0) has length 3.
+=== END SKILL
+
+=== SKILL: dijkstra_weighted_grid
+NAME: Weighted Cost Grid Pathfinding
+LEVEL: ADVANCED
+CATEGORY: Pathfinding
+PURPOSE: Find the lowest-cost grid route when different tiles have different travel costs.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/pathfinding.js
+DEPENDS_ON: NONE
+INPUTS: costGrid (2D numbers; Infinity = wall), start ({col, row}), goal ({col, row})
+OUTPUTS: { path: Array<{col, row}>, cost: number }
+EXPLANATION:
+Prefers highways (low cost) over mud/rough terrain (high cost).
+IMPLEMENTATION:
+function findWeightedPath(costGrid, start, goal) {
+  const rows = costGrid.length, cols = costGrid[0].length;
+  const key = (c, r) => `${c},${r}`;
+  const dist = new Map([[key(start.col, start.row), costGrid[start.row][start.col] ?? 1]]);
+  const prev = new Map();
+  const unvisited = new Set([key(start.col, start.row)]);
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  while (unvisited.size > 0) {
+    let bestKey = null, bestVal = Infinity;
+    for (const k of unvisited) {
+      const v = dist.get(k) ?? Infinity;
+      if (v < bestVal) { bestVal = v; bestKey = k; }
+    }
+    if (!bestKey) break;
+    unvisited.delete(bestKey);
+    const [cc, cr] = bestKey.split(',').map(Number);
+    if (cc === goal.col && cr === goal.row) {
+      const path = [];
+      let cur = bestKey;
+      while (cur) {
+        const [pc, pr] = cur.split(',').map(Number);
+        path.push({ col: pc, row: pr });
+        cur = prev.get(cur);
+      }
+      return { path: path.reverse(), cost: bestVal };
+    }
+    for (const [dc, dr] of dirs) {
+      const nc = cc + dc, nr = cr + dr;
+      const stepCost = costGrid[nr]?.[nc];
+      if (stepCost === undefined || !Number.isFinite(stepCost)) continue;
+      const nk = key(nc, nr);
+      const nextDist = bestVal + stepCost;
+      if (nextDist < (dist.get(nk) ?? Infinity)) {
+        dist.set(nk, nextDist);
+        prev.set(nk, bestKey);
+        unvisited.add(nk);
+      }
+    }
+  }
+  return { path: [], cost: Infinity };
+}
+USAGE:
+const res = findWeightedPath(roadCosts, { col: 0, row: 0 }, { col: 5, row: 5 });
+CONFIGURATION:
+Set cell cost to Infinity for impassable walls.
+LIMITATIONS:
+Uses linear scan for small/medium grids; use a binary heap for huge maps.
+EXAMPLE:
+Routing traffic or strategy units along roads rather than muddy fields.
+VALIDATION:
+PROPOSED TEST: Chooses lower-cost path over higher-cost detour when both exist.
+=== END SKILL
+
+=== SKILL: build_flow_field
+NAME: 2D Integration Flow Field Toward Goal
+LEVEL: ADVANCED
+CATEGORY: Pathfinding
+PURPOSE: Compute a direction vector grid pointing every tile toward a shared goal.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/flowfield.js
+DEPENDS_ON: NONE
+INPUTS: blockedGrid (2D boolean/0-1), goalCol, goalRow
+OUTPUTS: 2D array of {dx, dy} vectors
+EXPLANATION:
+Runs reverse BFS from the goal to build distance costs, then sets each cell's
+vector toward its lowest-cost neighbor. Ideal for 100+ units sharing one goal.
+IMPLEMENTATION:
+function buildFlowField(blockedGrid, goalCol, goalRow) {
+  const rows = blockedGrid.length, cols = blockedGrid[0].length;
+  const dist = Array.from({ length: rows }, () => new Array(cols).fill(Infinity));
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  if (blockedGrid[goalRow]?.[goalCol]) {
+    return Array.from({ length: rows }, () => Array.from({ length: cols }, () => ({ dx: 0, dy: 0 })));
+  }
+  dist[goalRow][goalCol] = 0;
+  const q = [[goalCol, goalRow]];
+  let head = 0;
+  while (head < q.length) {
+    const [c, r] = q[head++];
+    for (const [dc, dr] of dirs) {
+      const nc = c + dc, nr = r + dr;
+      if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+      if (blockedGrid[nr][nc]) continue;
+      if (dist[nr][nc] > dist[r][c] + 1) {
+        dist[nr][nc] = dist[r][c] + 1;
+        q.push([nc, nr]);
+      }
+    }
+  }
+  const field = Array.from({ length: rows }, () => new Array(cols));
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      let bestD = dist[r][c], bx = 0, by = 0;
+      if (Number.isFinite(bestD)) {
+        for (const [dc, dr] of dirs) {
+          const d = dist[r + dr]?.[c + dc];
+          if (d !== undefined && d < bestD) { bestD = d; bx = dc; by = dr; }
+        }
+      }
+      field[r][c] = { dx: bx, dy: by };
+    }
+  }
+  return field;
+}
+USAGE:
+const flow = buildFlowField(walls, baseCol, baseRow);
+const dir = flow[unit.row][unit.col];
+CONFIGURATION:
+Recompute only when goal or walls change.
+LIMITATIONS:
+Single goal per flow field.
+EXAMPLE:
+Guiding dozens of RTS or tower-defense creeps to a base without running A* per unit.
+VALIDATION:
+PROPOSED TEST: Cell next to goal points directly toward goal cell.
+=== END SKILL
+
+================================================================================
+SECTION 3: LINE OF SIGHT, MEMORY & PATROL
+================================================================================
+
+=== SKILL: check_line_of_sight_grid
+NAME: Grid Line-of-Sight Ray March
+LEVEL: INTERMEDIATE
+CATEGORY: Perception & AI
+PURPOSE: Check whether a straight line between two grid cells is unobstructed by solid tiles.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/perception.js
+DEPENDS_ON: NONE
+INPUTS: solidGrid (2D boolean/0-1), c0, r0, c1, r1, steps (default 32)
+OUTPUTS: boolean (true if clear line of sight)
+EXPLANATION:
+Samples evenly spaced points along the segment and checks solidGrid at each step.
+IMPLEMENTATION:
+function hasLineOfSightGrid(solidGrid, c0, r0, c1, r1, steps = 32) {
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const c = Math.round(c0 + (c1 - c0) * t);
+    const r = Math.round(r0 + (r1 - r0) * t);
+    if (solidGrid[r]?.[c]) return false;
+  }
+  return true;
+}
+USAGE:
+if (hasLineOfSightGrid(walls, guard.col, guard.row, player.col, player.row)) alertGuard();
+CONFIGURATION:
+Increase steps for long sightlines across large grids.
+LIMITATIONS:
+Fast sampling approximation; thin diagonal corners can slip between samples.
+EXAMPLE:
+Checking if a guard can spot the player without a wall in the way.
+VALIDATION:
+PROPOSED TEST: Wall cell along straight line returns false.
+=== END SKILL
+
+=== SKILL: create_target_memory
+NAME: Last-Known Target Position Memory
+LEVEL: BASIC
+CATEGORY: Perception & AI
+PURPOSE: Remember a target's last spotted position and time since last seen.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/memory.js
+DEPENDS_ON: NONE
+INPUTS: memoryDurationSec (default 4.0)
+OUTPUTS: { see(x, y), update(dt), hasMemory(), lastPos(), age() }
+EXPLANATION:
+Keeps a last-known coordinate active for memoryDurationSec after losing sight.
+IMPLEMENTATION:
+function createTargetMemory(memoryDurationSec = 4.0) {
+  let pos = null, age = Infinity;
+  return {
+    see(x, y) { pos = { x, y }; age = 0; },
+    update(dt) {
+      if (pos) age += dt;
+      if (age > memoryDurationSec) pos = null;
+    },
+    hasMemory: () => pos !== null,
+    lastPos: () => (pos ? { ...pos } : null),
+    age: () => age
+  };
+}
+USAGE:
+if (canSeePlayer) mem.see(player.x, player.y);
+mem.update(dt);
+CONFIGURATION:
+memoryDurationSec controls how long AI searches last-known spots.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+An enemy running to where it last saw the player hide behind a building.
+VALIDATION:
+PROPOSED TEST: After see(50, 80) and update(1), hasMemory() is true; after update(5), false.
+=== END SKILL
+
+=== SKILL: steer_avoid_circle_obstacles
+NAME: Whisker Obstacle Avoidance Steering
+LEVEL: INTERMEDIATE
+CATEGORY: Steering Behaviors
+PURPOSE: Nudge an agent's velocity laterally when a circular obstacle lies ahead.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/steering.js
+DEPENDS_ON: NONE
+INPUTS: agent ({x, y, vx, vy}), obstacles (Array<{x, y, radius}>), lookAhead, avoidForce, dt
+OUTPUTS: void
+EXPLANATION:
+Projects obstacle center onto forward heading and pushes perpendicular when inside lookAhead.
+IMPLEMENTATION:
+function steerAvoidObstacles(agent, obstacles, lookAhead = 64, avoidForce = 240, dt = 1 / 60) {
+  const spd = Math.hypot(agent.vx || 0, agent.vy || 0);
+  if (spd < 1) return;
+  const fx = (agent.vx || 0) / spd, fy = (agent.vy || 0) / spd;
+  const rx = -fy, ry = fx;
+  for (const obs of obstacles) {
+    const dx = obs.x - agent.x, dy = obs.y - agent.y;
+    const proj = dx * fx + dy * fy;
+    if (proj < 0 || proj > lookAhead + (obs.radius || 16)) continue;
+    const lat = dx * rx + dy * ry;
+    const clearance = (obs.radius || 16) + 14;
+    if (Math.abs(lat) < clearance) {
+      const sign = lat >= 0 ? -1 : 1;
+      agent.vx += rx * sign * avoidForce * dt;
+      agent.vy += ry * sign * avoidForce * dt;
+    }
+  }
+}
+USAGE:
+steerAvoidObstacles(npc, pillars, 60, 220, dt);
+CONFIGURATION:
+lookAhead and avoidForce.
+LIMITATIONS:
+Designed for circular/post obstacles; pair with pathfinding for mazes.
+EXAMPLE:
+NPCs curving around trees, streetlamps, or pillars while chasing.
+VALIDATION:
+PROPOSED TEST: Obstacle directly ahead applies lateral velocity adjustment.
+=== END SKILL
+
+=== SKILL: create_alert_level_tracker
+NAME: Escalating Suspicion / Alert Meter
+LEVEL: BASIC
+CATEGORY: Perception & AI
+PURPOSE: Track a 0..100 suspicion/alert meter that rises when spotting a threat and cools down.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/memory.js
+DEPENDS_ON: NONE
+INPUTS: risePerSec (default 45), fallPerSec (default 20)
+OUTPUTS: { update(detecting, dt), level(), isAlerted() }
+EXPLANATION:
+Rises smoothly while detecting and decays back toward 0 when out of sight.
+IMPLEMENTATION:
+function createAlertMeter(risePerSec = 45, fallPerSec = 20) {
+  let val = 0;
+  return {
+    update(detecting, dt) {
+      const delta = detecting ? risePerSec * dt : -fallPerSec * dt;
+      val = Math.max(0, Math.min(100, val + delta));
+    },
+    level: () => val,
+    isAlerted: () => val >= 100
+  };
+}
+USAGE:
+alertMeter.update(canSeePlayer, dt);
+CONFIGURATION:
+risePerSec and fallPerSec tune stealth tension.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Stealth guard suspicion meter filling up before triggering alarm mode.
+VALIDATION:
+PROPOSED TEST: update(true, 3) with risePerSec=45 reaches isAlerted() === true.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 12_game_ai_and_pathfinding.txt
+================================================================================
+steering_seek_arrive        | INTERMEDIATE | Steering Behaviors | Seek w/ arrival slowdown        | NONE
+steering_separation         | INTERMEDIATE | Steering Behaviors | Crowd separation push           | NONE
+boids_flocking_step         | ADVANCED     | Steering Behaviors | Boids sep/align/cohesion step   | NONE
+bfs_shortest_grid_path      | INTERMEDIATE | Pathfinding        | Unweighted shortest grid route  | NONE
+dijkstra_weighted_grid      | ADVANCED     | Pathfinding        | Weighted terrain cost path      | NONE
+build_flow_field            | ADVANCED     | Pathfinding        | Multi-unit goal flow field      | NONE
+check_line_of_sight_grid    | INTERMEDIATE | Perception & AI    | Grid ray-march line of sight    | NONE
+create_target_memory        | BASIC        | Perception & AI    | Last-known target memory        | NONE
+steer_avoid_circle_obstacles| INTERMEDIATE | Steering Behaviors | Lateral obstacle avoidance      | NONE
+create_alert_level_tracker  | BASIC        | Perception & AI    | 0..100 suspicion/alert meter    | NONE
+================================================================================
+END OF FILE: 12_game_ai_and_pathfinding.txt
+================================================================================

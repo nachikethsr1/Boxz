@@ -1,0 +1,428 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 09: PUZZLE AND GRID GAMES (09_puzzle_and_grid_games.txt)
+VERSION: 1.0
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Designed for Match-3, Tetris-style falling blocks, Sokoban, Minesweeper,
+  2048, and tile-sliding puzzles.
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: MATCH-3 & BOARD GRAVITY
+================================================================================
+
+=== SKILL: swap_grid_cells
+NAME: Swap Two Adjacent Grid Cells
+LEVEL: BASIC
+CATEGORY: Grid Manipulation
+PURPOSE: Swap the values at (c1, r1) and (c2, r2) only if orthogonally adjacent.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/puzzle/match3.js
+DEPENDS_ON: NONE
+INPUTS: grid, c1, r1, c2, r2
+OUTPUTS: boolean (true if swapped)
+EXPLANATION:
+Checks Manhattan distance === 1 before exchanging cell values.
+IMPLEMENTATION:
+function swapAdjacentCells(grid, c1, r1, c2, r2) {
+  if (Math.abs(c1 - c2) + Math.abs(r1 - r2) !== 1) return false;
+  const temp = grid[r1][c1];
+  grid[r1][c1] = grid[r2][c2];
+  grid[r2][c2] = temp;
+  return true;
+}
+USAGE:
+swapAdjacentCells(board, 1, 2, 2, 2);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Assumes coordinates are within grid bounds.
+EXAMPLE:
+Player dragging a gem left or right in a Match-3 game.
+VALIDATION:
+PROPOSED TEST: Diagonal swap returns false and leaves grid unchanged.
+=== END SKILL
+
+=== SKILL: find_match3_runs
+NAME: Detect Horizontal & Vertical Match-3 Runs
+LEVEL: INTERMEDIATE
+CATEGORY: Match-3 Logic
+PURPOSE: Find all coordinates belonging to runs of 3+ identical non-null tiles.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/puzzle/match3.js
+DEPENDS_ON: NONE
+INPUTS: grid (2D array grid[r][c]), minRun (default 3)
+OUTPUTS: Array<{r, c}> (deduplicated)
+EXPLANATION:
+Scans every row and column counting consecutive equal tiles and deduplicates via Set.
+IMPLEMENTATION:
+function findMatchRuns(grid, minRun = 3) {
+  const rows = grid.length, cols = grid[0].length;
+  const matched = new Set();
+  const add = (r, c) => matched.add(`${r},${c}`);
+  for (let r = 0; r < rows; r++) {
+    let run = 1;
+    for (let c = 1; c <= cols; c++) {
+      if (c < cols && grid[r][c] !== null && grid[r][c] === grid[r][c - 1]) { run++; continue; }
+      if (run >= minRun) for (let k = 0; k < run; k++) add(r, c - 1 - k);
+      run = 1;
+    }
+  }
+  for (let c = 0; c < cols; c++) {
+    let run = 1;
+    for (let r = 1; r <= rows; r++) {
+      if (r < rows && grid[r][c] !== null && grid[r][c] === grid[r - 1][c]) { run++; continue; }
+      if (run >= minRun) for (let k = 0; k < run; k++) add(r - 1 - k, c);
+      run = 1;
+    }
+  }
+  return Array.from(matched).map((s) => {
+    const [r, c] = s.split(',').map(Number);
+    return { r, c };
+  });
+}
+USAGE:
+const hits = findMatchRuns(board, 3);
+CONFIGURATION:
+Set minRun=4 for match-4 power-up detection.
+LIMITATIONS:
+Does not clear the cells; caller handles scoring/clearing.
+EXAMPLE:
+Clearing matching gems in Candy-style puzzle boards.
+VALIDATION:
+PROPOSED TEST: Row ['a','a','a','b'] returns 3 coordinates.
+=== END SKILL
+
+=== SKILL: collapse_grid_gravity
+NAME: Collapse Empty Grid Cells & Refill
+LEVEL: INTERMEDIATE
+CATEGORY: Match-3 Logic
+PURPOSE: Drop non-null tiles downward into empty (null) slots and spawn new tiles at top.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/puzzle/match3.js
+DEPENDS_ON: NONE
+INPUTS: grid, spawnFn()
+OUTPUTS: number (count of newly spawned tiles)
+EXPLANATION:
+Scans each column bottom-to-top using a write pointer to compact tiles cleanly.
+IMPLEMENTATION:
+function collapseGridColumns(grid, spawnFn) {
+  const rows = grid.length, cols = grid[0].length;
+  let spawned = 0;
+  for (let c = 0; c < cols; c++) {
+    let writeR = rows - 1;
+    for (let r = rows - 1; r >= 0; r--) {
+      if (grid[r][c] !== null) {
+        grid[writeR][c] = grid[r][c];
+        writeR--;
+      }
+    }
+    while (writeR >= 0) {
+      grid[writeR][c] = spawnFn ? spawnFn(c, writeR) : null;
+      if (spawnFn) spawned++;
+      writeR--;
+    }
+  }
+  return spawned;
+}
+USAGE:
+collapseGridColumns(board, () => Math.floor(Math.random() * 5));
+CONFIGURATION:
+Omit spawnFn to leave top cells null (e.g. gravity-only puzzles).
+LIMITATIONS:
+Instant logical collapse; animate visual fall separately.
+EXAMPLE:
+Refilling a Match-3 board after clearing gems.
+VALIDATION:
+PROPOSED TEST: Column ['a', null, 'b'] collapses to [null, 'a', 'b'] without spawnFn.
+=== END SKILL
+
+================================================================================
+SECTION 2: FALLING BLOCKS, SOKOBAN & 2D MATRIX TRANSFORMS
+================================================================================
+
+=== SKILL: rotate_matrix_cw
+NAME: Rotate 2D Piece Matrix 90 Degrees Clockwise
+LEVEL: BASIC
+CATEGORY: Falling Blocks
+PURPOSE: Rotate Tetris-style tetromino matrices clockwise cleanly.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/puzzle/blocks.js
+DEPENDS_ON: NONE
+INPUTS: matrix (2D array)
+OUTPUTS: new rotated 2D array
+EXPLANATION:
+Maps element [r][c] to [c][rows - 1 - r] without mutating the original matrix.
+IMPLEMENTATION:
+function rotateMatrixCW(matrix) {
+  const rows = matrix.length, cols = matrix[0].length;
+  const out = Array.from({ length: cols }, () => new Array(rows));
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      out[c][rows - 1 - r] = matrix[r][c];
+    }
+  }
+  return out;
+}
+USAGE:
+const nextShape = rotateMatrixCW(piece.shape);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Check wall collision before committing rotation.
+EXAMPLE:
+Rotating an L-piece or T-piece in a falling-block game.
+VALIDATION:
+PROPOSED TEST: [[1,2],[3,4]] rotates to [[3,1],[4,2]].
+=== END SKILL
+
+=== SKILL: check_piece_fit
+NAME: Test Falling Piece Collision Against Board
+LEVEL: INTERMEDIATE
+CATEGORY: Falling Blocks
+PURPOSE: Verify if a piece matrix fits at (offsetX, offsetY) without hitting walls or blocks.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/puzzle/blocks.js
+DEPENDS_ON: NONE
+INPUTS: board (0 empty, >0 filled), piece (0/1 matrix), offsetX, offsetY
+OUTPUTS: boolean (true if valid fit)
+EXPLANATION:
+Checks every filled cell in piece against board boundaries and occupied cells.
+IMPLEMENTATION:
+function doesPieceFit(board, piece, offsetX, offsetY) {
+  const rows = board.length, cols = board[0].length;
+  for (let r = 0; r < piece.length; r++) {
+    for (let c = 0; c < piece[r].length; c++) {
+      if (!piece[r][c]) continue;
+      const br = offsetY + r, bc = offsetX + c;
+      if (bc < 0 || bc >= cols || br >= rows) return false;
+      if (br >= 0 && board[br][bc] !== 0) return false;
+    }
+  }
+  return true;
+}
+USAGE:
+if (doesPieceFit(board, piece, px + 1, py)) px += 1;
+CONFIGURATION:
+Allows br < 0 so pieces can spawn above the top edge.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Validating left, right, down, and rotate moves in Tetris.
+VALIDATION:
+PROPOSED TEST: Moving past column count returns false.
+=== END SKILL
+
+=== SKILL: clear_full_board_lines
+NAME: Clear Full Rows & Shift Above Down
+LEVEL: INTERMEDIATE
+CATEGORY: Falling Blocks
+PURPOSE: Remove every completely filled row and insert empty zero rows at the top.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/puzzle/blocks.js
+DEPENDS_ON: NONE
+INPUTS: board (2D array of numbers)
+OUTPUTS: number (count of cleared lines)
+EXPLANATION:
+Filters out rows where every cell is non-zero and unshifts fresh zero rows.
+IMPLEMENTATION:
+function clearFullLines(board) {
+  const cols = board[0].length;
+  let cleared = 0;
+  for (let r = board.length - 1; r >= 0; r--) {
+    if (board[r].every((cell) => cell !== 0)) {
+      board.splice(r, 1);
+      board.unshift(new Array(cols).fill(0));
+      cleared++;
+      r++;
+    }
+  }
+  return cleared;
+}
+USAGE:
+const lines = clearFullLines(board);
+score += lines * lines * 100;
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Mutates board in place.
+EXAMPLE:
+Clearing 4 rows at once for a "Tetris" bonus.
+VALIDATION:
+PROPOSED TEST: Board with one full row clears 1 line and top row becomes all zeros.
+=== END SKILL
+
+=== SKILL: try_sokoban_push
+NAME: Sokoban Crate Pushing Logic
+LEVEL: INTERMEDIATE
+CATEGORY: Sokoban & Tile Puzzles
+PURPOSE: Attempt to move player by (dc, dr), pushing a crate if one blocks the way.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/puzzle/sokoban.js
+DEPENDS_ON: NONE
+INPUTS: walls (grid), crates (Set of 'r,c'), player ({r, c}), dr, dc
+OUTPUTS: boolean (true if moved)
+EXPLANATION:
+Allows pushing only a single crate into an empty, non-wall tile.
+IMPLEMENTATION:
+function trySokobanMove(walls, crates, player, dr, dc) {
+  const nr = player.r + dr, nc = player.c + dc;
+  if (walls[nr]?.[nc] !== 0) return false;
+  const key = `${nr},${nc}`;
+  if (crates.has(key)) {
+    const br = nr + dr, bc = nc + dc;
+    const bKey = `${br},${bc}`;
+    if (walls[br]?.[bc] !== 0 || crates.has(bKey)) return false;
+    crates.delete(key);
+    crates.add(bKey);
+  }
+  player.r = nr; player.c = nc;
+  return true;
+}
+USAGE:
+trySokobanMove(walls, crates, player, 0, 1);
+CONFIGURATION:
+walls: 0 = floor, 1 = wall.
+LIMITATIONS:
+Single crate push only (matches classic Sokoban rules).
+EXAMPLE:
+Pushing wooden boxes onto goal tiles in a warehouse puzzle.
+VALIDATION:
+PROPOSED TEST: Returns false when pushing a crate directly into a wall.
+=== END SKILL
+
+=== SKILL: count_grid_neighbors_matching
+NAME: Count 8-Way Matching Neighbors
+LEVEL: BASIC
+CATEGORY: Grid Logic
+PURPOSE: Count how many of the 8 surrounding cells match a target value (e.g. Minesweeper).
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/puzzle/grid.js
+DEPENDS_ON: NONE
+INPUTS: grid, r, c, value
+OUTPUTS: number (0..8)
+EXPLANATION:
+Loops dr, dc in [-1, 0, 1], skips (0,0), and guards grid bounds.
+IMPLEMENTATION:
+function countNeighbors8(grid, r, c, value) {
+  let count = 0;
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      if (grid[r + dr]?.[c + dc] === value) count++;
+    }
+  }
+  return count;
+}
+USAGE:
+const mines = countNeighbors8(mineGrid, r, c, -1);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Computing clue numbers on a Minesweeper board.
+VALIDATION:
+PROPOSED TEST: Center of 3x3 grid of 1s returns 8.
+=== END SKILL
+
+=== SKILL: slide_merge_2048_row
+NAME: Slide & Merge Single 2048 Row Left
+LEVEL: INTERMEDIATE
+CATEGORY: Number Puzzles
+PURPOSE: Compact non-zero numbers left and merge equal adjacent pairs once per move.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/puzzle/merge2048.js
+DEPENDS_ON: NONE
+INPUTS: row (Array<number>)
+OUTPUTS: { row: Array<number>, gained: number }
+EXPLANATION:
+Filters zeros, merges pairs left-to-right, and pads remaining length with zeros.
+IMPLEMENTATION:
+function slideRowLeft(row) {
+  const vals = row.filter((v) => v !== 0);
+  const out = [];
+  let gained = 0;
+  for (let i = 0; i < vals.length; i++) {
+    if (vals[i] === vals[i + 1]) {
+      const merged = vals[i] * 2;
+      out.push(merged);
+      gained += merged;
+      i++;
+    } else {
+      out.push(vals[i]);
+    }
+  }
+  while (out.length < row.length) out.push(0);
+  return { row: out, gained };
+}
+USAGE:
+const res = slideRowLeft([2, 2, 0, 4]); // { row: [4, 4, 0, 0], gained: 4 }
+CONFIGURATION:
+Reverse before/after for sliding right; transpose for up/down.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Implementing classic 2048 tile-merging mechanics.
+VALIDATION:
+PROPOSED TEST: slideRowLeft([2,2,2,0]) returns { row: [4,2,0,0], gained: 4 }.
+=== END SKILL
+
+=== SKILL: check_grid_win_pattern
+NAME: Check All Goal Cells Covered
+LEVEL: BASIC
+CATEGORY: Puzzle Win Conditions
+PURPOSE: Return true when every target coordinate is present in an active Set.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/puzzle/grid.js
+DEPENDS_ON: NONE
+INPUTS: goals (Array<string> of 'r,c'), activeSet (Set<string>)
+OUTPUTS: boolean
+EXPLANATION:
+Clean O(goals.length) victory check for Sokoban, switches, and lock-key puzzles.
+IMPLEMENTATION:
+function allGoalsCovered(goals, activeSet) {
+  return goals.length > 0 && goals.every((g) => activeSet.has(g));
+}
+USAGE:
+if (allGoalsCovered(goalKeys, crateSet)) nextLevel();
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Winning a Sokoban level when every crate sits on a target pad.
+VALIDATION:
+PROPOSED TEST: goals=['1,1'] and Set(['1,1']) returns true.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 09_puzzle_and_grid_games.txt
+================================================================================
+swap_grid_cells              | BASIC        | Grid Manipulation     | Swap orthogonally adjacent cells| NONE
+find_match3_runs             | INTERMEDIATE | Match-3 Logic         | Detect 3+ row/col matches       | NONE
+collapse_grid_gravity        | INTERMEDIATE | Match-3 Logic         | Drop tiles & refill empty top   | NONE
+rotate_matrix_cw             | BASIC        | Falling Blocks        | Rotate 2D matrix 90° clockwise  | NONE
+check_piece_fit              | INTERMEDIATE | Falling Blocks        | Test piece fit on board         | NONE
+clear_full_board_lines       | INTERMEDIATE | Falling Blocks        | Clear full rows & shift down    | NONE
+try_sokoban_push             | INTERMEDIATE | Sokoban & Tile Puzzles| Push single crate if clear      | NONE
+count_grid_neighbors_matching| BASIC        | Grid Logic            | Count 8-way matching neighbors  | NONE
+slide_merge_2048_row         | INTERMEDIATE | Number Puzzles        | Slide & merge 2048 row left     | NONE
+check_grid_win_pattern       | BASIC        | Puzzle Win Conditions | Verify all goal cells covered   | NONE
+================================================================================
+END OF FILE: 09_puzzle_and_grid_games.txt
+================================================================================

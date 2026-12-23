@@ -1,0 +1,1085 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 01: CORE ENGINE AND MATH (01_core_engine_and_math.txt)
+VERSION: 1.0
+TOTAL SKILLS: 30
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Load every skill in DEPENDS_ON (and their dependencies) once before the skill
+  that uses them.
+- All code blocks define plain global-scope JavaScript (ES2020) functions for
+  direct browser <script> or Node.js use.
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: VECTOR 2D MATH
+================================================================================
+
+=== SKILL: vec2_create
+NAME: Create 2D Vector
+LEVEL: BASIC
+CATEGORY: Math & Vectors
+PURPOSE: Create a standardized 2D vector object {x, y}.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON: NONE
+INPUTS: x (number), y (number)
+OUTPUTS: {x, y}
+EXPLANATION:
+Returns a plain object representing a position, direction, or velocity in 2D space.
+IMPLEMENTATION:
+function vec2(x = 0, y = 0) {
+  return { x, y };
+}
+USAGE:
+const pos = vec2(100, 50);
+CONFIGURATION:
+Defaults to (0, 0) if omitted.
+LIMITATIONS:
+Plain object; not a class instance.
+EXAMPLE:
+const vel = vec2(5, -2); // vel.x === 5, vel.y === -2
+VALIDATION:
+PROPOSED TEST: Assert vec2(3, 4).x === 3 && vec2(3, 4).y === 4.
+=== END SKILL
+
+=== SKILL: vec2_add
+NAME: Add Two 2D Vectors
+LEVEL: BASIC
+CATEGORY: Math & Vectors
+PURPOSE: Return the sum of two 2D vectors without mutating inputs.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON:
+- vec2_create (provides: vec2)
+INPUTS: a ({x, y}), b ({x, y})
+OUTPUTS: {x, y}
+EXPLANATION:
+Adds corresponding X and Y components. Used for applying velocity or offsets.
+IMPLEMENTATION:
+function vec2Add(a, b) {
+  return vec2(a.x + b.x, a.y + b.y);
+}
+USAGE:
+const nextPos = vec2Add(pos, vel);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Allocates a new object each call.
+EXAMPLE:
+vec2Add({x: 1, y: 2}, {x: 3, y: 4}) -> {x: 4, y: 6}
+VALIDATION:
+PROPOSED TEST: Assert vec2Add({x:1,y:2},{x:3,y:4}).x === 4.
+=== END SKILL
+
+=== SKILL: vec2_sub
+NAME: Subtract Two 2D Vectors
+LEVEL: BASIC
+CATEGORY: Math & Vectors
+PURPOSE: Find the displacement vector from b to a.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON:
+- vec2_create (provides: vec2)
+INPUTS: a ({x, y}), b ({x, y})
+OUTPUTS: {x, y}
+EXPLANATION:
+Subtracts b from a. Useful for finding direction toward a target.
+IMPLEMENTATION:
+function vec2Sub(a, b) {
+  return vec2(a.x - b.x, a.y - b.y);
+}
+USAGE:
+const toTarget = vec2Sub(target, enemy);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+vec2Sub({x: 10, y: 5}, {x: 4, y: 2}) -> {x: 6, y: 3}
+VALIDATION:
+PROPOSED TEST: Assert vec2Sub({x:10,y:5},{x:4,y:2}).y === 3.
+=== END SKILL
+
+=== SKILL: vec2_scale
+NAME: Scale 2D Vector
+LEVEL: BASIC
+CATEGORY: Math & Vectors
+PURPOSE: Multiply a vector's components by a scalar number.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON:
+- vec2_create (provides: vec2)
+INPUTS: v ({x, y}), scalar (number)
+OUTPUTS: {x, y}
+EXPLANATION:
+Used to multiply a direction vector by speed or delta time.
+IMPLEMENTATION:
+function vec2Scale(v, scalar) {
+  return vec2(v.x * scalar, v.y * scalar);
+}
+USAGE:
+const step = vec2Scale(dir, speed * dt);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+vec2Scale({x: 2, y: -3}, 4) -> {x: 8, y: -12}
+VALIDATION:
+PROPOSED TEST: Assert vec2Scale({x:2,y:-3}, 4).y === -12.
+=== END SKILL
+
+=== SKILL: vec2_length
+NAME: Get 2D Vector Magnitude
+LEVEL: BASIC
+CATEGORY: Math & Vectors
+PURPOSE: Compute the length (magnitude) of a 2D vector.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON: NONE
+INPUTS: v ({x, y})
+OUTPUTS: number
+EXPLANATION:
+Uses Math.hypot to avoid overflow and compute Euclidean length.
+IMPLEMENTATION:
+function vec2Length(v) {
+  return Math.hypot(v.x, v.y);
+}
+USAGE:
+const speed = vec2Length(velocity);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+vec2Length({x: 3, y: 4}) -> 5
+VALIDATION:
+PROPOSED TEST: Assert vec2Length({x:3,y:4}) === 5.
+=== END SKILL
+
+=== SKILL: vec2_normalize
+NAME: Normalize 2D Vector
+LEVEL: BASIC
+CATEGORY: Math & Vectors
+PURPOSE: Convert a vector into a unit vector of length 1 (or 0 if zero-length).
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON:
+- vec2_create (provides: vec2)
+- vec2_length (provides: vec2Length)
+INPUTS: v ({x, y})
+OUTPUTS: {x, y}
+EXPLANATION:
+Divides x and y by length; safely returns (0, 0) when magnitude is 0.
+IMPLEMENTATION:
+function vec2Normalize(v) {
+  const len = vec2Length(v);
+  return len === 0 ? vec2(0, 0) : vec2(v.x / len, v.y / len);
+}
+USAGE:
+const dir = vec2Normalize(inputVec);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+vec2Normalize({x: 0, y: 10}) -> {x: 0, y: 1}
+VALIDATION:
+PROPOSED TEST: Assert vec2Normalize({x:0,y:0}).x === 0.
+=== END SKILL
+
+=== SKILL: vec2_dot
+NAME: 2D Vector Dot Product
+LEVEL: INTERMEDIATE
+CATEGORY: Math & Vectors
+PURPOSE: Compute the dot product of two 2D vectors.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON: NONE
+INPUTS: a ({x, y}), b ({x, y})
+OUTPUTS: number
+EXPLANATION:
+Measures alignment between two directions (>0 same way, 0 perpendicular, <0 opposite).
+IMPLEMENTATION:
+function vec2Dot(a, b) {
+  return a.x * b.x + a.y * b.y;
+}
+USAGE:
+const facingTarget = vec2Dot(forward, toTarget) > 0;
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+vec2Dot({x: 1, y: 0}, {x: 0, y: 1}) -> 0
+VALIDATION:
+PROPOSED TEST: Assert vec2Dot({x:1,y:0},{x:-1,y:0}) === -1.
+=== END SKILL
+
+=== SKILL: vec2_perp
+NAME: 2D Perpendicular Vector
+LEVEL: INTERMEDIATE
+CATEGORY: Math & Vectors
+PURPOSE: Rotate a 2D vector by 90 degrees counter-clockwise.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON:
+- vec2_create (provides: vec2)
+INPUTS: v ({x, y})
+OUTPUTS: {x, y}
+EXPLANATION:
+Swaps components and negates the new X. Essential for edge normals and side-stepping.
+IMPLEMENTATION:
+function vec2Perp(v) {
+  return vec2(-v.y, v.x);
+}
+USAGE:
+const rightNormal = vec2Perp(edge);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+vec2Perp({x: 1, y: 0}) -> {x: 0, y: 1}
+VALIDATION:
+PROPOSED TEST: Assert vec2Perp({x:1,y:0}).y === 1.
+=== END SKILL
+
+=== SKILL: vec2_rotate
+NAME: Rotate 2D Vector by Angle
+LEVEL: INTERMEDIATE
+CATEGORY: Math & Vectors
+PURPOSE: Rotate a vector around the origin by radians.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON:
+- vec2_create (provides: vec2)
+INPUTS: v ({x, y}), radians (number)
+OUTPUTS: {x, y}
+EXPLANATION:
+Applies the standard 2D rotation matrix using cosine and sine.
+IMPLEMENTATION:
+function vec2Rotate(v, radians) {
+  const c = Math.cos(radians), s = Math.sin(radians);
+  return vec2(v.x * c - v.y * s, v.x * s + v.y * c);
+}
+USAGE:
+const spreadDir = vec2Rotate(aimDir, 0.2);
+CONFIGURATION:
+radians: positive rotates clockwise in Canvas Y-down space.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Rotating a projectile direction for a shotgun spread.
+VALIDATION:
+PROPOSED TEST: Assert Math.abs(vec2Rotate({x:1,y:0}, Math.PI/2).y - 1) < 1e-6.
+=== END SKILL
+
+=== SKILL: vec2_distance_sq
+NAME: Squared Distance Between Two Points
+LEVEL: BASIC
+CATEGORY: Math & Vectors
+PURPOSE: Compare distances quickly without calling Math.sqrt.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON: NONE
+INPUTS: a ({x, y}), b ({x, y})
+OUTPUTS: number
+EXPLANATION:
+Returns dx*dx + dy*dy. Ideal for hot collision and range checks.
+IMPLEMENTATION:
+function vec2DistSq(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  return dx * dx + dy * dy;
+}
+USAGE:
+if (vec2DistSq(a, b) < radius * radius) hit = true;
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Compare against squared threshold.
+EXAMPLE:
+Checking if two bullets are within 10px: vec2DistSq(a, b) < 100.
+VALIDATION:
+PROPOSED TEST: Assert vec2DistSq({x:0,y:0},{x:3,y:4}) === 25.
+=== END SKILL
+
+================================================================================
+SECTION 2: ANGLES, EASING & INTERPOLATION
+================================================================================
+
+=== SKILL: deg_to_rad
+NAME: Convert Degrees to Radians
+LEVEL: BASIC
+CATEGORY: Math & Angles
+PURPOSE: Convert degree angles into radians for Math.sin/cos and Canvas rotate.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON: NONE
+INPUTS: degrees (number)
+OUTPUTS: number (radians)
+EXPLANATION:
+Multiplies degrees by Math.PI / 180.
+IMPLEMENTATION:
+function degToRad(degrees) {
+  return degrees * (Math.PI / 180);
+}
+USAGE:
+const rad = degToRad(90);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Rotating a turret by 45 degrees.
+VALIDATION:
+PROPOSED TEST: Assert Math.abs(degToRad(180) - Math.PI) < 1e-9.
+=== END SKILL
+
+=== SKILL: rad_to_deg
+NAME: Convert Radians to Degrees
+LEVEL: BASIC
+CATEGORY: Math & Angles
+PURPOSE: Convert radian angles into human-readable degrees.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON: NONE
+INPUTS: radians (number)
+OUTPUTS: number (degrees)
+EXPLANATION:
+Multiplies radians by 180 / Math.PI.
+IMPLEMENTATION:
+function radToDeg(radians) {
+  return radians * (180 / Math.PI);
+}
+USAGE:
+const headingDeg = Math.round(radToDeg(car.angle));
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Displaying a compass heading in a racing or open-world HUD.
+VALIDATION:
+PROPOSED TEST: Assert Math.abs(radToDeg(Math.PI) - 180) < 1e-9.
+=== END SKILL
+
+=== SKILL: wrap_angle
+NAME: Wrap Angle to [-PI, PI]
+LEVEL: INTERMEDIATE
+CATEGORY: Math & Angles
+PURPOSE: Normalize any angle in radians to the shortest signed range [-PI, PI].
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON: NONE
+INPUTS: radians (number)
+OUTPUTS: number in [-PI, PI]
+EXPLANATION:
+Uses Math.atan2(sin, cos) to eliminate multi-turn wrap errors cleanly.
+IMPLEMENTATION:
+function wrapAngle(radians) {
+  return Math.atan2(Math.sin(radians), Math.cos(radians));
+}
+USAGE:
+const diff = wrapAngle(targetAngle - currentAngle);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Preventing a turret from spinning 350 degrees instead of -10 degrees.
+VALIDATION:
+PROPOSED TEST: Assert Math.abs(wrapAngle(Math.PI * 3) - Math.PI) < 1e-6.
+=== END SKILL
+
+=== SKILL: lerp_angle
+NAME: Smoothly Interpolate Between Angles
+LEVEL: INTERMEDIATE
+CATEGORY: Math & Angles
+PURPOSE: Rotate smoothly from angle a toward angle b along the shortest arc.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON:
+- wrap_angle (provides: wrapAngle)
+INPUTS: a (radians), b (radians), t (number 0..1)
+OUTPUTS: number (radians)
+EXPLANATION:
+Wraps the shortest signed difference (b - a) and scales it by t.
+IMPLEMENTATION:
+function lerpAngle(a, b, t) {
+  return a + wrapAngle(b - a) * t;
+}
+USAGE:
+enemy.angle = lerpAngle(enemy.angle, desiredAngle, 0.15);
+CONFIGURATION:
+t: blend factor (0 keeps a, 1 snaps to b).
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Smoothly turning a character toward the player.
+VALIDATION:
+PROPOSED TEST: Assert lerpAngle(0, Math.PI / 2, 0.5) is close to Math.PI / 4.
+=== END SKILL
+
+=== SKILL: smoothstep
+NAME: Smoothstep Interpolation
+LEVEL: INTERMEDIATE
+CATEGORY: Math & Easing
+PURPOSE: Compute a smooth S-curve transition between two edges.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON: NONE
+INPUTS: edge0 (number), edge1 (number), x (number)
+OUTPUTS: number in [0, 1]
+EXPLANATION:
+Clamps normalized progress and applies 3t^2 - 2t^3 for zero slope at both ends.
+IMPLEMENTATION:
+function smoothstep(edge0, edge1, x) {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+USAGE:
+const alpha = smoothstep(0, 1, progress);
+CONFIGURATION:
+edge0 must not equal edge1.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Fading a screen smoothly in or out over 0.5 seconds.
+VALIDATION:
+PROPOSED TEST: Assert smoothstep(0, 1, 0.5) === 0.5.
+=== END SKILL
+
+=== SKILL: ease_out_quad
+NAME: Ease-Out Quadratic Curve
+LEVEL: BASIC
+CATEGORY: Math & Easing
+PURPOSE: Produce a fast-start, slow-finish easing factor for UI and motion.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON: NONE
+INPUTS: t (number 0..1)
+OUTPUTS: number in [0, 1]
+EXPLANATION:
+Formula 1 - (1 - t)^2. Ideal for pop-in UI panels and camera settling.
+IMPLEMENTATION:
+function easeOutQuad(t) {
+  return 1 - (1 - t) * (1 - t);
+}
+USAGE:
+const y = startY + (endY - startY) * easeOutQuad(progress);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Input should be clamped to [0, 1].
+EXAMPLE:
+Animating a score popup floating upward and slowing to a stop.
+VALIDATION:
+PROPOSED TEST: Assert easeOutQuad(0) === 0 && easeOutQuad(1) === 1.
+=== END SKILL
+
+=== SKILL: ease_in_out_cubic
+NAME: Ease-In-Out Cubic Curve
+LEVEL: BASIC
+CATEGORY: Math & Easing
+PURPOSE: Produce a smooth slow-start, fast-middle, slow-finish easing factor.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON: NONE
+INPUTS: t (number 0..1)
+OUTPUTS: number in [0, 1]
+EXPLANATION:
+Piecewise cubic curve giving natural weight to moving platforms and cutscenes.
+IMPLEMENTATION:
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+USAGE:
+const x = startX + (endX - startX) * easeInOutCubic(phase);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Moving an elevator smoothly between two floors.
+VALIDATION:
+PROPOSED TEST: Assert easeInOutCubic(0.5) === 0.5.
+=== END SKILL
+
+=== SKILL: map_range
+NAME: Remap Number Between Ranges
+LEVEL: BASIC
+CATEGORY: Math & Easing
+PURPOSE: Linearly map a value from [inMin, inMax] to [outMin, outMax].
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON: NONE
+INPUTS: value, inMin, inMax, outMin, outMax
+OUTPUTS: number
+EXPLANATION:
+Normalizes value inside the input range and stretches it onto the output range.
+IMPLEMENTATION:
+function mapRange(value, inMin, inMax, outMin, outMax) {
+  return outMin + ((value - inMin) / (inMax - inMin)) * (outMax - outMin);
+}
+USAGE:
+const barWidth = mapRange(hp, 0, maxHp, 0, 200);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+inMin must not equal inMax.
+EXAMPLE:
+Mapping speed 0..300 to engine audio pitch 0.8..2.0.
+VALIDATION:
+PROPOSED TEST: Assert mapRange(5, 0, 10, 0, 100) === 50.
+=== END SKILL
+
+=== SKILL: damp_value
+NAME: Frame-Rate Independent Smoothing
+LEVEL: ADVANCED
+CATEGORY: Math & Easing
+PURPOSE: Smoothly approach a target value consistently regardless of frame rate.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON: NONE
+INPUTS: current, target, lambda (stiffness), delta (seconds)
+OUTPUTS: number
+EXPLANATION:
+Uses exponential decay: 1 - exp(-lambda * delta). Beats naive lerp(a, b, 0.1).
+IMPLEMENTATION:
+function dampValue(current, target, lambda, delta) {
+  return current + (target - current) * (1 - Math.exp(-lambda * delta));
+}
+USAGE:
+cam.x = dampValue(cam.x, player.x, 8, delta);
+CONFIGURATION:
+lambda: 2 (floaty) to 15 (snappy).
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Smoothly trailing a camera behind a fast-moving player.
+VALIDATION:
+PROPOSED TEST: Verify dampValue(0, 100, 10, 0.1) is strictly between 0 and 100.
+=== END SKILL
+
+=== SKILL: seeded_rng_range
+NAME: Seeded Random Float in Range
+LEVEL: INTERMEDIATE
+CATEGORY: Math & Random
+PURPOSE: Return a repeatable floating-point number in [min, max).
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON: NONE
+INPUTS: min, max, random (function returning 0..1)
+OUTPUTS: number
+EXPLANATION:
+Scales any 0..1 PRNG output into the requested range.
+IMPLEMENTATION:
+function randomFloat(min, max, random = Math.random) {
+  return min + random() * (max - min);
+}
+USAGE:
+const size = randomFloat(2, 6, seededRng);
+CONFIGURATION:
+Pass a deterministic PRNG for reproducible worlds.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Randomizing particle lifetimes between 0.2s and 0.6s.
+VALIDATION:
+PROPOSED TEST: Assert randomFloat(10, 20, () => 0.5) === 15.
+=== END SKILL
+
+================================================================================
+SECTION 3: ENGINE TIMING, FIXED TIMESTEP & ARCHITECTURE
+================================================================================
+
+=== SKILL: create_fixed_timestep_loop
+NAME: Fixed-Timestep Game Loop
+LEVEL: ADVANCED
+CATEGORY: Engine Architecture
+PURPOSE: Run physics at a deterministic fixed interval while rendering smoothly.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser with requestAnimationFrame
+FILE: src/core/loop.js
+DEPENDS_ON: NONE
+INPUTS: fixedUpdate(step), render(alpha), stepSec (default 1/60), maxFrameSec (default 0.1)
+OUTPUTS: { start(), stop() }
+EXPLANATION:
+Accumulates elapsed time and drains it in exact stepSec chunks to prevent
+frame-rate-dependent physics or tunneling. Passes interpolation alpha to render.
+IMPLEMENTATION:
+function createFixedTimestepLoop(fixedUpdate, render, stepSec = 1 / 60, maxFrameSec = 0.1) {
+  let running = false, last = null, acc = 0, rafId = 0;
+  function frame(now) {
+    if (!running) return;
+    const dt = last === null ? 0 : Math.min((now - last) / 1000, maxFrameSec);
+    last = now;
+    acc += dt;
+    while (acc >= stepSec) {
+      fixedUpdate(stepSec);
+      acc -= stepSec;
+    }
+    render(acc / stepSec);
+    rafId = requestAnimationFrame(frame);
+  }
+  return {
+    start() { if (!running) { running = true; last = null; rafId = requestAnimationFrame(frame); } },
+    stop() { running = false; cancelAnimationFrame(rafId); }
+  };
+}
+USAGE:
+const loop = createFixedTimestepLoop(updatePhysics, drawScene, 1 / 60);
+loop.start();
+CONFIGURATION:
+stepSec: 1/60 (60Hz) or 1/120 (120Hz).
+LIMITATIONS:
+Uses browser requestAnimationFrame/cancelAnimationFrame.
+EXAMPLE:
+Keeping platformer jump height identical on 60Hz and 144Hz monitors.
+VALIDATION:
+PROPOSED TEST: Verify start() begins scheduling and stop() halts the loop.
+=== END SKILL
+
+=== SKILL: create_timer
+NAME: Reusable One-Shot or Repeating Timer
+LEVEL: BASIC
+CATEGORY: Engine Timing
+PURPOSE: Trigger a callback after a delay in game-time seconds.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/time.js
+DEPENDS_ON: NONE
+INPUTS: duration (seconds), onDone (function), repeat (boolean)
+OUTPUTS: { update(dt), reset(), isDone() }
+EXPLANATION:
+Pauses naturally whenever game delta is paused.
+IMPLEMENTATION:
+function createTimer(duration, onDone, repeat = false) {
+  let elapsed = 0, done = false;
+  return {
+    update(dt) {
+      if (done) return;
+      elapsed += dt;
+      if (elapsed >= duration) {
+        onDone();
+        if (repeat) elapsed -= duration;
+        else done = true;
+      }
+    },
+    reset() { elapsed = 0; done = false; },
+    isDone: () => done
+  };
+}
+USAGE:
+const spawnTimer = createTimer(2.5, spawnEnemy, true);
+CONFIGURATION:
+repeat: true for wave spawners; false for one-shot delays.
+LIMITATIONS:
+Very large dt triggers callback only once per update call.
+EXAMPLE:
+Spawning a new arcade enemy every 2.5 seconds.
+VALIDATION:
+PROPOSED TEST: Calling update(1.0) twice on a 2.0s timer invokes onDone once.
+=== END SKILL
+
+=== SKILL: create_time_scaler
+NAME: Hitstop and Slow-Motion Controller
+LEVEL: INTERMEDIATE
+CATEGORY: Engine Timing
+PURPOSE: Scale delta time for dramatic slow-motion or brief impact freeze frames.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/time.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { setScale(s), hitstop(sec), apply(rawDt) }
+EXPLANATION:
+Returns 0 during active hitstop, otherwise multiplies rawDt by current scale.
+IMPLEMENTATION:
+function createTimeScaler() {
+  let scale = 1, freeze = 0;
+  return {
+    setScale(s) { scale = Math.max(0, s); },
+    hitstop(sec) { freeze = Math.max(freeze, sec); },
+    apply(rawDt) {
+      if (freeze > 0) { freeze = Math.max(0, freeze - rawDt); return 0; }
+      return rawDt * scale;
+    }
+  };
+}
+USAGE:
+const dt = timeScaler.apply(rawDelta);
+CONFIGURATION:
+Typical hitstop: 0.04s to 0.08s on heavy attacks.
+LIMITATIONS:
+Does not pause UI timers that use rawDelta.
+EXAMPLE:
+Adding a punchy 60ms freeze frame when landing a boss hit.
+VALIDATION:
+PROPOSED TEST: After hitstop(0.1), apply(0.05) returns 0.
+=== END SKILL
+
+=== SKILL: create_scene_manager
+NAME: Game Scene / State Stack Manager
+LEVEL: ADVANCED
+CATEGORY: Engine Architecture
+PURPOSE: Manage transitions between Title, Gameplay, Pause, and GameOver scenes.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/scene.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { register(name, scene), switchTo(name, data), update(dt), render(ctx), currentName() }
+EXPLANATION:
+Calls exit() on the outgoing scene and enter(data) on the incoming scene.
+IMPLEMENTATION:
+function createSceneManager() {
+  const scenes = new Map();
+  let active = null, activeName = null;
+  return {
+    register(name, scene) { scenes.set(name, scene); },
+    switchTo(name, data) {
+      if (!scenes.has(name)) throw new Error(`Scene not found: ${name}`);
+      active?.exit?.();
+      active = scenes.get(name);
+      activeName = name;
+      active.enter?.(data);
+    },
+    update(dt) { active?.update?.(dt); },
+    render(ctx) { active?.render?.(ctx); },
+    currentName: () => activeName
+  };
+}
+USAGE:
+manager.switchTo('playing', { level: 1 });
+CONFIGURATION:
+Each scene object can implement optional enter, exit, update, render methods.
+LIMITATIONS:
+Single active scene at a time (no overlay stack).
+EXAMPLE:
+Cleanly switching from Title Screen to Level 1 and then Game Over.
+VALIDATION:
+PROPOSED TEST: Verify switchTo invokes exit on old scene and enter on new scene.
+=== END SKILL
+
+=== SKILL: create_ecs_registry
+NAME: Minimal Entity-Component-System Registry
+LEVEL: ULTRA
+CATEGORY: Engine Architecture
+PURPOSE: Store entities as numeric IDs with decoupled component maps.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/ecs.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { createEntity(), destroyEntity(id), addComponent(id, name, data), getComponent(id, name), query(...names) }
+EXPLANATION:
+Allows systems (physics, rendering, AI) to iterate only over entities holding
+matching component sets without deep inheritance trees.
+IMPLEMENTATION:
+function createEcsRegistry() {
+  let nextId = 1;
+  const entities = new Set();
+  const stores = new Map();
+  function ensureStore(name) {
+    if (!stores.has(name)) stores.set(name, new Map());
+    return stores.get(name);
+  }
+  return {
+    createEntity() { const id = nextId++; entities.add(id); return id; },
+    destroyEntity(id) {
+      entities.delete(id);
+      for (const store of stores.values()) store.delete(id);
+    },
+    addComponent(id, name, data) { ensureStore(name).set(id, data); return data; },
+    getComponent(id, name) { return stores.get(name)?.get(id); },
+    query(...names) {
+      const out = [];
+      for (const id of entities) {
+        if (names.every((n) => stores.get(n)?.has(id))) out.push(id);
+      }
+      return out;
+    }
+  };
+}
+USAGE:
+const movers = ecs.query('pos', 'vel');
+CONFIGURATION:
+Component names are arbitrary strings.
+LIMITATIONS:
+Linear scan on query(); optimize with archetype/dirty sets for 5,000+ entities.
+EXAMPLE:
+Querying every entity that has both 'transform' and 'sprite' components.
+VALIDATION:
+PROPOSED TEST: Add 'pos' and 'vel' to id1, only 'pos' to id2; query('pos','vel') returns [id1].
+=== END SKILL
+
+=== SKILL: create_command_history
+NAME: Undo/Redo Command Stack
+LEVEL: INTERMEDIATE
+CATEGORY: Engine Architecture
+PURPOSE: Record reversible actions for level editors or puzzle games.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/history.js
+DEPENDS_ON: NONE
+INPUTS: maxSize (number)
+OUTPUTS: { execute(cmd), undo(), redo(), canUndo(), canRedo() }
+EXPLANATION:
+Each command object supplies do() and undo() methods. Executing clears redo history.
+IMPLEMENTATION:
+function createCommandHistory(maxSize = 100) {
+  const undoStack = [], redoStack = [];
+  return {
+    execute(cmd) {
+      cmd.do();
+      undoStack.push(cmd);
+      if (undoStack.length > maxSize) undoStack.shift();
+      redoStack.length = 0;
+    },
+    undo() {
+      const cmd = undoStack.pop();
+      if (!cmd) return false;
+      cmd.undo();
+      redoStack.push(cmd);
+      return true;
+    },
+    redo() {
+      const cmd = redoStack.pop();
+      if (!cmd) return false;
+      cmd.do();
+      undoStack.push(cmd);
+      return true;
+    },
+    canUndo: () => undoStack.length > 0,
+    canRedo: () => redoStack.length > 0
+  };
+}
+USAGE:
+history.execute({ do: () => move(1), undo: () => move(-1) });
+CONFIGURATION:
+maxSize bounds memory growth.
+LIMITATIONS:
+Commands must be self-contained.
+EXAMPLE:
+Implementing undo in a Sokoban puzzle game.
+VALIDATION:
+PROPOSED TEST: Execute increments counter to 1, undo restores 0, redo restores 1.
+=== END SKILL
+
+=== SKILL: create_weighted_picker
+NAME: Weighted Random Selection
+LEVEL: INTERMEDIATE
+CATEGORY: Math & Random
+PURPOSE: Pick an item from a list with custom probability weights.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON: NONE
+INPUTS: entries (Array<{item, weight}>), random (function)
+OUTPUTS: selected item
+EXPLANATION:
+Sums all weights, picks a random point in [0, total), and returns the bucket.
+IMPLEMENTATION:
+function pickWeighted(entries, random = Math.random) {
+  const total = entries.reduce((sum, e) => sum + e.weight, 0);
+  let r = random() * total;
+  for (const e of entries) {
+    r -= e.weight;
+    if (r <= 0) return e.item;
+  }
+  return entries[entries.length - 1].item;
+}
+USAGE:
+const loot = pickWeighted([{item:'coin',weight:70},{item:'gem',weight:30}]);
+CONFIGURATION:
+Weights do not need to sum to 100.
+LIMITATIONS:
+Assumes entries array is non-empty with non-negative weights.
+EXAMPLE:
+Rolling rarity tables for RPG treasure chests.
+VALIDATION:
+PROPOSED TEST: With weights [1, 0], always returns first item.
+=== END SKILL
+
+=== SKILL: create_ring_buffer
+NAME: Fixed-Size Ring Buffer
+LEVEL: INTERMEDIATE
+CATEGORY: Engine Architecture
+PURPOSE: Keep the latest N samples (like frame times or trails) with zero shifting.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/buffer.js
+DEPENDS_ON: NONE
+INPUTS: capacity (integer)
+OUTPUTS: { push(val), toArray(), clear() }
+EXPLANATION:
+Overwrites the oldest entry modulo capacity once full.
+IMPLEMENTATION:
+function createRingBuffer(capacity) {
+  const buf = new Array(capacity);
+  let head = 0, count = 0;
+  return {
+    push(val) {
+      buf[head] = val;
+      head = (head + 1) % capacity;
+      if (count < capacity) count++;
+    },
+    toArray() {
+      const out = [];
+      for (let i = 0; i < count; i++) out.push(buf[(head - count + i + capacity) % capacity]);
+      return out;
+    },
+    clear() { head = 0; count = 0; }
+  };
+}
+USAGE:
+const trail = createRingBuffer(12);
+trail.push({ x: player.x, y: player.y });
+CONFIGURATION:
+capacity: number of retained entries.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Storing the last 10 positions of a bullet for a motion trail.
+VALIDATION:
+PROPOSED TEST: Capacity 2 with pushes 1,2,3 yields toArray() === [2,3].
+=== END SKILL
+
+=== SKILL: create_object_id_map
+NAME: Fast Integer-Keyed Entity Map
+LEVEL: BASIC
+CATEGORY: Engine Architecture
+PURPOSE: Store and retrieve game objects by unique numeric ID with O(1) lookup.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/registry.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { add(obj), get(id), remove(id), values() }
+EXPLANATION:
+Assigns an auto-incrementing integer id and keeps entries in a Map.
+IMPLEMENTATION:
+function createIdRegistry() {
+  let next = 1;
+  const map = new Map();
+  return {
+    add(obj) { const id = next++; obj.id = id; map.set(id, obj); return id; },
+    get: (id) => map.get(id) || null,
+    remove: (id) => map.delete(id),
+    values: () => Array.from(map.values())
+  };
+}
+USAGE:
+const enemies = createIdRegistry();
+const id = enemies.add({ x: 10, y: 20 });
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Mutates obj.id on add.
+EXAMPLE:
+Referencing targets by numeric ID inside projectiles and AI.
+VALIDATION:
+PROPOSED TEST: add() returns 1, get(1) retrieves the object, remove(1) deletes it.
+=== END SKILL
+
+=== SKILL: create_safe_loop_guard
+NAME: Runtime Error Boundary Wrapper
+LEVEL: ULTRA
+CATEGORY: Engine Architecture
+PURPOSE: Catch runtime errors inside an update/render callback and report cleanly.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/guard.js
+DEPENDS_ON: NONE
+INPUTS: fn (function), onError (function)
+OUTPUTS: wrapped function
+EXPLANATION:
+Prevents a single buggy entity or frame from freezing the entire game engine.
+IMPLEMENTATION:
+function withErrorGuard(fn, onError = console.error) {
+  let lastError = null;
+  return (...args) => {
+    try {
+      return fn(...args);
+    } catch (err) {
+      if (err.message !== lastError) {
+        lastError = err.message;
+        onError(err);
+      }
+      return undefined;
+    }
+  };
+}
+USAGE:
+const safeUpdate = withErrorGuard(updateWorld);
+CONFIGURATION:
+Suppresses duplicate consecutive error messages to avoid console spam.
+LIMITATIONS:
+May hide bugs during strict testing if onError is silenced.
+EXAMPLE:
+Keeping a live game loop alive while isolating a faulting AI script.
+VALIDATION:
+PROPOSED TEST: Throwing function invokes onError once and does not throw outward.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 01_core_engine_and_math.txt
+================================================================================
+vec2_create              | BASIC        | Math & Vectors      | Create {x,y} vector             | NONE
+vec2_add                 | BASIC        | Math & Vectors      | Add two vectors                 | vec2_create
+vec2_sub                 | BASIC        | Math & Vectors      | Subtract two vectors            | vec2_create
+vec2_scale               | BASIC        | Math & Vectors      | Scale vector by number          | vec2_create
+vec2_length              | BASIC        | Math & Vectors      | Vector magnitude                | NONE
+vec2_normalize           | BASIC        | Math & Vectors      | Unit length vector              | vec2_create, vec2_length
+vec2_dot                 | INTERMEDIATE | Math & Vectors      | Vector dot product              | NONE
+vec2_perp                | INTERMEDIATE | Math & Vectors      | 90-degree perpendicular vector  | vec2_create
+vec2_rotate              | INTERMEDIATE | Math & Vectors      | Rotate vector by radians        | vec2_create
+vec2_distance_sq         | BASIC        | Math & Vectors      | Fast squared distance           | NONE
+deg_to_rad               | BASIC        | Math & Angles       | Degrees to radians              | NONE
+rad_to_deg               | BASIC        | Math & Angles       | Radians to degrees              | NONE
+wrap_angle               | INTERMEDIATE | Math & Angles       | Wrap angle to [-PI, PI]         | NONE
+lerp_angle               | INTERMEDIATE | Math & Angles       | Shortest-arc angle lerp         | wrap_angle
+smoothstep               | INTERMEDIATE | Math & Easing       | Smooth S-curve transition       | NONE
+ease_out_quad            | BASIC        | Math & Easing       | Fast-start slow-finish ease     | NONE
+ease_in_out_cubic        | BASIC        | Math & Easing       | Smooth cubic ease               | NONE
+map_range                | BASIC        | Math & Easing       | Linearly remap range            | NONE
+damp_value               | ADVANCED     | Math & Easing       | Delta-safe smooth damping       | NONE
+seeded_rng_range         | INTERMEDIATE | Math & Random       | Float in [min,max)              | NONE
+create_fixed_timestep_loop | ADVANCED   | Engine Architecture | Deterministic fixed-step loop   | NONE
+create_timer             | BASIC        | Engine Timing       | Game-time countdown timer       | NONE
+create_time_scaler       | INTERMEDIATE | Engine Timing       | Hitstop & slow-motion           | NONE
+create_scene_manager     | ADVANCED     | Engine Architecture | Scene state manager             | NONE
+create_ecs_registry      | ULTRA        | Engine Architecture | Entity-Component-System store   | NONE
+create_command_history   | INTERMEDIATE | Engine Architecture | Undo/redo command stack         | NONE
+create_weighted_picker   | INTERMEDIATE | Math & Random       | Weighted random choice          | NONE
+create_ring_buffer       | INTERMEDIATE | Engine Architecture | Fixed-size circular buffer      | NONE
+create_object_id_map     | BASIC        | Engine Architecture | O(1) integer entity map         | NONE
+create_safe_loop_guard   | ULTRA        | Engine Architecture | Error-isolating wrapper         | NONE
+================================================================================
+END OF FILE: 01_core_engine_and_math.txt
+================================================================================

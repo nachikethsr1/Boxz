@@ -1,0 +1,399 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 11: RACING AND SPORTS 2D (11_racing_and_sports_2d.txt)
+VERSION: 1.0
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Combine with File 01 (vec2 math, wrap_angle) and File 03 (circle_circle_resolve,
+  reflect_velocity).
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: ARCADE DRIFT PHYSICS & SURFACES
+================================================================================
+
+=== SKILL: apply_drift_physics
+NAME: Arcade 2D Drift & Lateral Grip Physics
+LEVEL: ADVANCED
+CATEGORY: Racing Physics
+PURPOSE: Separate car velocity into forward and sideways components so vehicles drift realistically.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/racing/car.js
+DEPENDS_ON: NONE
+INPUTS: car ({x, y, vx, vy, angle}), grip (0..1 per tick damping), dt
+OUTPUTS: number (lateral slip speed for skid marks)
+EXPLANATION:
+Projects velocity onto forward and right unit axes, scales sideways velocity by grip,
+and recombines into (vx, vy). Low grip creates smooth power slides.
+IMPLEMENTATION:
+function applyDriftPhysics(car, grip = 0.88, dt = 1 / 60) {
+  const fx = Math.cos(car.angle), fy = Math.sin(car.angle);
+  const rx = -fy, ry = fx;
+  const forwardVel = car.vx * fx + car.vy * fy;
+  const lateralVel = car.vx * rx + car.vy * ry;
+  const damp = Math.pow(Math.max(0.01, 1 - grip), dt * 60 * 0.15);
+  const newLat = lateralVel * damp;
+  car.vx = fx * forwardVel + rx * newLat;
+  car.vy = fy * forwardVel + ry * newLat;
+  return Math.abs(lateralVel);
+}
+USAGE:
+const slip = applyDriftPhysics(car, handbrakeHeld ? 0.35 : 0.92, dt);
+if (slip > 45) emitTireSkid(car.x, car.y);
+CONFIGURATION:
+High grip (0.92) = tight tarmac; low grip (0.25) = ice or handbrake drift.
+LIMITATIONS:
+Assumes car.vx and car.vy are already integrated externally or via forward thrust.
+EXAMPLE:
+Drifting around hairpin corners in a top-down racer.
+VALIDATION:
+PROPOSED TEST: Pure sideways velocity shrinks toward 0 while forward velocity stays intact.
+=== END SKILL
+
+=== SKILL: apply_car_thrust_steer
+NAME: Top-Down Car Thrust & Steering
+LEVEL: INTERMEDIATE
+CATEGORY: Racing Physics
+PURPOSE: Apply engine force along car heading and steer proportionally to forward speed.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/racing/car.js
+DEPENDS_ON: NONE
+INPUTS: car ({x, y, vx, vy, angle, accel, maxSpeed, turnRate}), throttle (-1..1), steer (-1..1), dt
+OUTPUTS: void
+EXPLANATION:
+Updates velocity along facing vector, caps total speed, and rotates car only when moving.
+IMPLEMENTATION:
+function applyCarThrustSteer(car, throttle, steer, dt) {
+  const fx = Math.cos(car.angle), fy = Math.sin(car.angle);
+  car.vx += fx * throttle * car.accel * dt;
+  car.vy += fy * throttle * car.accel * dt;
+  const speed = Math.hypot(car.vx, car.vy);
+  if (speed > car.maxSpeed) {
+    car.vx = (car.vx / speed) * car.maxSpeed;
+    car.vy = (car.vy / speed) * car.maxSpeed;
+  }
+  if (speed > 10) {
+    const dirSign = (car.vx * fx + car.vy * fy) >= 0 ? 1 : -1;
+    const factor = Math.min(1, speed / 90);
+    car.angle += steer * car.turnRate * factor * dirSign * dt;
+  }
+  car.x += car.vx * dt;
+  car.y += car.vy * dt;
+}
+USAGE:
+applyCarThrustSteer(car, up - down, right - left, dt);
+CONFIGURATION:
+accel ~360, maxSpeed ~340, turnRate ~3.0.
+LIMITATIONS:
+Pair with apply_drift_physics for crisp handling.
+EXAMPLE:
+Responsive arcade racing controls for keyboard or touch.
+VALIDATION:
+PROPOSED TEST: Stationary car (speed=0) does not rotate when steering.
+=== END SKILL
+
+=== SKILL: get_surface_modifier
+NAME: Track Surface Friction & Speed Multiplier
+LEVEL: BASIC
+CATEGORY: Racing Physics
+PURPOSE: Return speed cap and grip modifiers based on the terrain under a vehicle's tires.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/racing/surface.js
+DEPENDS_ON: NONE
+INPUTS: surfaceType ('asphalt'|'dirt'|'grass'|'ice'|'boost')
+OUTPUTS: { speedMult, grip }
+EXPLANATION:
+Clean lookup table enabling off-road slowdowns, icy slides, and turbo boost pads.
+IMPLEMENTATION:
+function getSurfaceModifier(surfaceType) {
+  const table = {
+    asphalt: { speedMult: 1.0, grip: 0.92 },
+    dirt:    { speedMult: 0.78, grip: 0.68 },
+    grass:   { speedMult: 0.62, grip: 0.55 },
+    ice:     { speedMult: 0.95, grip: 0.15 },
+    boost:   { speedMult: 1.35, grip: 0.95 }
+  };
+  return table[surfaceType] || table.asphalt;
+}
+USAGE:
+const mod = getSurfaceModifier(tile.type);
+car.maxSpeed = baseMaxSpeed * mod.speedMult;
+CONFIGURATION:
+Extend table for sand, mud, or oil slicks.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Slowing a kart when cutting corners across grass.
+VALIDATION:
+PROPOSED TEST: 'ice' returns lower grip than 'asphalt'.
+=== END SKILL
+
+================================================================================
+SECTION 2: LAPS, AI RACING & 2D SPORTS
+================================================================================
+
+=== SKILL: create_lap_tracker
+NAME: Ordered Checkpoint & Lap Counter
+LEVEL: INTERMEDIATE
+CATEGORY: Racing Progression
+PURPOSE: Track laps accurately by requiring racers to pass checkpoints in sequential order.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/racing/laps.js
+DEPENDS_ON: NONE
+INPUTS: checkpointCount (number), totalLaps (number)
+OUTPUTS: { hit(index), state() }
+EXPLANATION:
+Prevents reverse-lap cheating by only advancing when index === nextCheckpoint.
+IMPLEMENTATION:
+function createLapTracker(checkpointCount, totalLaps = 3) {
+  let nextCp = 0, lap = 1, finished = false;
+  return {
+    hit(index) {
+      if (finished || index !== nextCp) return false;
+      nextCp += 1;
+      if (nextCp >= checkpointCount) {
+        nextCp = 0;
+        if (lap >= totalLaps) finished = true;
+        else lap += 1;
+      }
+      return true;
+    },
+    state: () => ({ lap, nextCp, finished })
+  };
+}
+USAGE:
+laps.hit(cpIndex);
+CONFIGURATION:
+checkpointCount >= 2 recommended.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Verifying a 3-lap circuit race before declaring a winner.
+VALIDATION:
+PROPOSED TEST: Hitting checkpoint 1 before 0 returns false.
+=== END SKILL
+
+=== SKILL: compute_rubber_band_speed
+NAME: AI Rubber-Banding Speed Adjustment
+LEVEL: INTERMEDIATE
+CATEGORY: Racing AI
+PURPOSE: Keep races exciting by gently speeding up trailing AI or easing leading AI.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/racing/ai.js
+DEPENDS_ON: NONE
+INPUTS: baseSpeed, aiProgress, playerProgress, strength (0..0.3)
+OUTPUTS: number (adjusted AI target speed)
+EXPLANATION:
+Clamps the progress gap smoothly so AI never teleports or becomes unfairly slow.
+IMPLEMENTATION:
+function computeRubberBandSpeed(baseSpeed, aiProgress, playerProgress, strength = 0.15) {
+  const diff = Math.max(-1, Math.min(1, (playerProgress - aiProgress) / 500));
+  return baseSpeed * (1 + diff * strength);
+}
+USAGE:
+aiCar.maxSpeed = computeRubberBandSpeed(280, ai.progress, player.progress, 0.15);
+CONFIGURATION:
+strength: 0 = disabled, 0.15 = subtle classic arcade feel.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Preventing the player from falling hopelessly behind after one crash.
+VALIDATION:
+PROPOSED TEST: Trailing AI (aiProgress < playerProgress) returns > baseSpeed.
+=== END SKILL
+
+=== SKILL: steer_ai_racing_line
+NAME: Follow Racing Line Waypoints
+LEVEL: INTERMEDIATE
+CATEGORY: Racing AI
+PURPOSE: Compute normalized steering (-1..1) for an AI car aimed at a track waypoint.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/racing/ai.js
+DEPENDS_ON: NONE
+INPUTS: car ({x, y, angle}), target ({x, y}), gain (default 2.5)
+OUTPUTS: number (-1..1)
+EXPLANATION:
+Proportional controller mapping wrapped heading error into a smooth steering command.
+IMPLEMENTATION:
+function steerTowardWaypoint(car, target, gain = 2.5) {
+  const desired = Math.atan2(target.y - car.y, target.x - car.x);
+  const diff = Math.atan2(Math.sin(desired - car.angle), Math.cos(desired - car.angle));
+  return Math.max(-1, Math.min(1, diff * gain));
+}
+USAGE:
+const steer = steerTowardWaypoint(aiCar, trackPoints[aiCar.wpIdx]);
+CONFIGURATION:
+Higher gain turns sharper on tight circuits.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Driving rival karts smoothly around a looped racetrack.
+VALIDATION:
+PROPOSED TEST: Target straight ahead returns 0 steering.
+=== END SKILL
+
+=== SKILL: apply_ball_spin_magnus
+NAME: Apply Ball Curve / Spin (Magnus Effect)
+LEVEL: INTERMEDIATE
+CATEGORY: Sports Physics
+PURPOSE: Curve a spinning ball's trajectory perpendicular to its motion in air.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/sports/ball.js
+DEPENDS_ON: NONE
+INPUTS: ball ({vx, vy, spin}), strength (number), dt
+OUTPUTS: void
+EXPLANATION:
+Applies perpendicular acceleration proportional to spin and decays spin gradually.
+IMPLEMENTATION:
+function applyBallSpin(ball, strength = 0.8, dt = 1 / 60) {
+  if (!ball.spin) return;
+  ball.vx += -ball.vy * ball.spin * strength * dt;
+  ball.vy += ball.vx * ball.spin * strength * dt;
+  ball.spin *= Math.pow(0.45, dt);
+}
+USAGE:
+applyBallSpin(soccerBall, 0.9, dt);
+CONFIGURATION:
+Positive spin curves one way; negative curves the other.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Bending free kicks in 2D soccer or spin shots in table tennis.
+VALIDATION:
+PROPOSED TEST: Moving ball with non-zero spin alters its perpendicular velocity.
+=== END SKILL
+
+=== SKILL: compute_paddle_deflection
+NAME: Pong/Breakout Paddle Bounce Angle
+LEVEL: BASIC
+CATEGORY: Sports Physics
+PURPOSE: Compute ball bounce direction based on where it struck a paddle's surface.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/sports/paddle.js
+DEPENDS_ON: NONE
+INPUTS: ballX, paddleX, paddleWidth, speed, maxAngleRad
+OUTPUTS: {vx, vy}
+EXPLANATION:
+Center hits bounce straight up; edge hits deflect sharply up to maxAngleRad.
+IMPLEMENTATION:
+function computePaddleBounce(ballX, paddleX, paddleWidth, speed = 360, maxAngleRad = Math.PI / 3) {
+  const center = paddleX + paddleWidth / 2;
+  const rel = Math.max(-1, Math.min(1, (ballX - center) / (paddleWidth / 2)));
+  const angle = -Math.PI / 2 + rel * maxAngleRad;
+  return { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed };
+}
+USAGE:
+const vel = computePaddleBounce(ball.x, paddle.x, paddle.width, 400);
+ball.vx = vel.vx; ball.vy = vel.vy;
+CONFIGURATION:
+Assumes paddle faces upward (-Y). Negate vy for downward-facing paddles.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Giving players precise aim control in Breakout or Pong.
+VALIDATION:
+PROPOSED TEST: Dead-center hit produces vx close to 0 and vy === -speed.
+=== END SKILL
+
+=== SKILL: check_goal_scored
+NAME: Sports Goal Zone Detection
+LEVEL: BASIC
+CATEGORY: Sports Rules
+PURPOSE: Detect when a ball enters a rectangular goal zone and identify which team scored.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/sports/rules.js
+DEPENDS_ON: NONE
+INPUTS: ball ({x, y}), goalRect ({x, y, width, height, awardTo})
+OUTPUTS: string | null (team ID that scored, or null)
+EXPLANATION:
+Simple point-in-rectangle check returning the scoring side's label.
+IMPLEMENTATION:
+function checkGoalScored(ball, goalRect) {
+  const inside = ball.x >= goalRect.x &&
+                 ball.x <= goalRect.x + goalRect.width &&
+                 ball.y >= goalRect.y &&
+                 ball.y <= goalRect.y + goalRect.height;
+  return inside ? goalRect.awardTo : null;
+}
+USAGE:
+const scorer = checkGoalScored(ball, leftGoal);
+if (scorer) addScore(scorer);
+CONFIGURATION:
+Set awardTo to the opposite team's ID.
+LIMITATIONS:
+Checks ball center point only.
+EXAMPLE:
+Detecting goals in 2D air hockey or top-down soccer.
+VALIDATION:
+PROPOSED TEST: Ball inside goalRect returns goalRect.awardTo; outside returns null.
+=== END SKILL
+
+=== SKILL: create_match_timer
+NAME: Sports Match Countdown Clock
+LEVEL: BASIC
+CATEGORY: Sports Rules
+PURPOSE: Count down match time in seconds, format as MM:SS, and signal full-time.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/sports/rules.js
+DEPENDS_ON: NONE
+INPUTS: totalSeconds (number)
+OUTPUTS: { update(dt), formatted(), isOver(), reset() }
+EXPLANATION:
+Clamps at zero and pads minutes/seconds cleanly for HUD scoreboards.
+IMPLEMENTATION:
+function createMatchClock(totalSeconds = 120) {
+  let left = totalSeconds;
+  return {
+    update(dt) { left = Math.max(0, left - dt); },
+    formatted() {
+      const s = Math.ceil(left);
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${String(r).padStart(2, '0')}`;
+    },
+    isOver: () => left <= 0,
+    reset() { left = totalSeconds; }
+  };
+}
+USAGE:
+clock.update(dt);
+drawText(ctx, clock.formatted(), w / 2, 24);
+CONFIGURATION:
+totalSeconds: match length (e.g. 90, 120, 180).
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Rendering a crisp 2:00 countdown clock in a 2D soccer game.
+VALIDATION:
+PROPOSED TEST: 65 seconds formats as '1:05'.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 11_racing_and_sports_2d.txt
+================================================================================
+apply_drift_physics      | ADVANCED     | Racing Physics     | Forward/lateral drift damping   | NONE
+apply_car_thrust_steer   | INTERMEDIATE | Racing Physics     | Engine thrust & speed steering  | NONE
+get_surface_modifier     | BASIC        | Racing Physics     | Asphalt/dirt/ice/boost mods     | NONE
+create_lap_tracker       | INTERMEDIATE | Racing Progression | Sequential checkpoint lap count | NONE
+compute_rubber_band_speed| INTERMEDIATE | Racing AI          | Dynamic AI catch-up scaling     | NONE
+steer_ai_racing_line     | INTERMEDIATE | Racing AI          | Proportional waypoint steering  | NONE
+apply_ball_spin_magnus   | INTERMEDIATE | Sports Physics     | Curved spinning ball physics    | NONE
+compute_paddle_deflection| BASIC        | Sports Physics     | Position-based paddle bounce    | NONE
+check_goal_scored        | BASIC        | Sports Rules       | Goal rectangle score trigger    | NONE
+create_match_timer       | BASIC        | Sports Rules       | MM:SS countdown match clock     | NONE
+================================================================================
+END OF FILE: 11_racing_and_sports_2d.txt
+================================================================================

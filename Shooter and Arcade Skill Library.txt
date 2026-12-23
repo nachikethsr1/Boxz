@@ -1,0 +1,444 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 08: SHOOTER AND ARCADE (08_shooter_and_arcade.txt)
+VERSION: 1.0
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Pair with File 01 (vec2 math, timers), File 02 (particles, screen shake,
+  motion trails), and File 03 (aabb_overlap, circle_circle_resolve, spatial grid).
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: PROJECTILES & BULLET PATTERNS
+================================================================================
+
+=== SKILL: spawn_spread_bullets
+NAME: Spawn Fan / Spread Bullet Pattern
+LEVEL: INTERMEDIATE
+CATEGORY: Projectile Patterns
+PURPOSE: Fire multiple projectiles in an even angular fan around an aim direction.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/shooter/patterns.js
+DEPENDS_ON: NONE
+INPUTS: x, y, baseAngle, count, spreadRad, speed, damage
+OUTPUTS: Array<Bullet>
+EXPLANATION:
+Centers the fan around baseAngle; handles count === 1 by firing straight ahead.
+IMPLEMENTATION:
+function spawnSpreadBullets(x, y, baseAngle, count = 3, spreadRad = 0.45, speed = 480, damage = 10) {
+  const bullets = [];
+  for (let i = 0; i < count; i++) {
+    const offset = count === 1 ? 0 : -spreadRad / 2 + (spreadRad * i) / (count - 1);
+    const angle = baseAngle + offset;
+    bullets.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      angle, speed, damage, radius: 4, life: 2.0
+    });
+  }
+  return bullets;
+}
+USAGE:
+bullets.push(...spawnSpreadBullets(player.x, player.y, aimAngle, 5, 0.6, 500, 12));
+CONFIGURATION:
+Adjust count and spreadRad for shotguns vs twin-blasters.
+LIMITATIONS:
+Allocates new objects; reuse via object pool for dense bullet hells.
+EXAMPLE:
+Firing a 5-shot plasma fan in a top-down arena shooter.
+VALIDATION:
+PROPOSED TEST: count=3, baseAngle=0 produces middle bullet with vy === 0.
+=== END SKILL
+
+=== SKILL: spawn_radial_burst
+NAME: Spawn 360-Degree Radial Bullet Ring
+LEVEL: INTERMEDIATE
+CATEGORY: Projectile Patterns
+PURPOSE: Emit evenly spaced projectiles in a full circle for boss attacks or nova blasts.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/shooter/patterns.js
+DEPENDS_ON: NONE
+INPUTS: x, y, count, speed, startAngle (radians), damage
+OUTPUTS: Array<Bullet>
+EXPLANATION:
+Divides 2*PI by count and offsets by startAngle so rotating spirals are easy.
+IMPLEMENTATION:
+function spawnRadialBurst(x, y, count = 12, speed = 220, startAngle = 0, damage = 8) {
+  const out = [];
+  const step = (Math.PI * 2) / count;
+  for (let i = 0; i < count; i++) {
+    const a = startAngle + i * step;
+    out.push({
+      x, y,
+      vx: Math.cos(a) * speed,
+      vy: Math.sin(a) * speed,
+      angle: a, speed, damage, radius: 5, life: 3.5
+    });
+  }
+  return out;
+}
+USAGE:
+enemyBullets.push(...spawnRadialBurst(boss.x, boss.y, 16, 190, boss.phaseAngle));
+CONFIGURATION:
+Increment startAngle each volley to create classic spiral bullet hells.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+A boss releasing a rotating ring of energy orbs.
+VALIDATION:
+PROPOSED TEST: count=4, startAngle=0 creates 4 bullets separated by 90 degrees.
+=== END SKILL
+
+=== SKILL: update_homing_missile
+NAME: Steer Homing Projectile Toward Target
+LEVEL: ADVANCED
+CATEGORY: Projectile Patterns
+PURPOSE: Smoothly curve a missile toward a target capped by a maximum turn rate.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/shooter/patterns.js
+DEPENDS_ON: NONE
+INPUTS: missile ({x, y, vx, vy, angle, speed}), target ({x, y}), turnRate (rad/s), dt
+OUTPUTS: void
+EXPLANATION:
+Wraps the shortest angle delta to target, clamps turn by turnRate * dt, and updates velocity.
+IMPLEMENTATION:
+function updateHomingMissile(m, target, turnRate = 3.5, dt = 1 / 60) {
+  const desired = Math.atan2(target.y - m.y, target.x - m.x);
+  const diff = Math.atan2(Math.sin(desired - m.angle), Math.cos(desired - m.angle));
+  const maxTurn = turnRate * dt;
+  m.angle += Math.max(-maxTurn, Math.min(maxTurn, diff));
+  m.vx = Math.cos(m.angle) * m.speed;
+  m.vy = Math.sin(m.angle) * m.speed;
+  m.x += m.vx * dt;
+  m.y += m.vy * dt;
+}
+USAGE:
+updateHomingMissile(rocket, nearestEnemy, 4.0, dt);
+CONFIGURATION:
+Lower turnRate makes missiles dodgeable; higher makes them locked-on.
+LIMITATIONS:
+Assumes m.angle matches initial heading.
+EXAMPLE:
+Lock-on missiles curving after fast-moving space fighters.
+VALIDATION:
+PROPOSED TEST: Missile pointing right steers slightly downward when target is below.
+=== END SKILL
+
+=== SKILL: create_weapon_fire_control
+NAME: Weapon Fire Rate, Ammo & Reload Controller
+LEVEL: INTERMEDIATE
+CATEGORY: Weapons
+PURPOSE: Manage fire cooldown, magazine ammo, and timed reloads for any weapon.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/shooter/weapons.js
+DEPENDS_ON: NONE
+INPUTS: cfg ({fireRate, magSize, reloadSec})
+OUTPUTS: { update(dt), tryFire(), startReload(), state() }
+EXPLANATION:
+Prevents firing during cooldown or reload and refills ammo automatically on reload completion.
+IMPLEMENTATION:
+function createWeaponController(cfg = {}) {
+  const interval = 1 / (cfg.fireRate ?? 6);
+  const magSize = cfg.magSize ?? 12;
+  const reloadSec = cfg.reloadSec ?? 1.2;
+  let ammo = magSize, cooldown = 0, reloadTimer = 0;
+  return {
+    update(dt) {
+      if (cooldown > 0) cooldown = Math.max(0, cooldown - dt);
+      if (reloadTimer > 0) {
+        reloadTimer = Math.max(0, reloadTimer - dt);
+        if (reloadTimer === 0) ammo = magSize;
+      }
+    },
+    tryFire() {
+      if (cooldown > 0 || reloadTimer > 0) return false;
+      if (ammo <= 0) { reloadTimer = reloadSec; return false; }
+      ammo -= 1;
+      cooldown = interval;
+      return true;
+    },
+    startReload() {
+      if (reloadTimer === 0 && ammo < magSize) reloadTimer = reloadSec;
+    },
+    state: () => ({ ammo, magSize, reloading: reloadTimer > 0 })
+  };
+}
+USAGE:
+if (fireHeld && gun.tryFire()) spawnBullet();
+CONFIGURATION:
+fireRate in shots per second.
+LIMITATIONS:
+Unlimited reserve ammo; track reserve separately if needed.
+EXAMPLE:
+A crisp rifle with 12-round magazine and 1.2s reload.
+VALIDATION:
+PROPOSED TEST: tryFire() returns true on first call, false immediately after during cooldown.
+=== END SKILL
+
+=== SKILL: check_hit_invulnerability
+NAME: Hurtbox Invulnerability Frames (i-frames)
+LEVEL: BASIC
+CATEGORY: Combat
+PURPOSE: Prevent taking damage every single frame after being hit.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/shooter/combat.js
+DEPENDS_ON: NONE
+INPUTS: durationSec (default 1.0)
+OUTPUTS: { update(dt), trigger(), isInvulnerable(), shouldBlink() }
+EXPLANATION:
+Returns a blink boolean (~10Hz) so the sprite flashes visually while invincible.
+IMPLEMENTATION:
+function createInvulnTimer(durationSec = 1.0) {
+  let remaining = 0;
+  return {
+    update(dt) { remaining = Math.max(0, remaining - dt); },
+    trigger() { remaining = durationSec; },
+    isInvulnerable: () => remaining > 0,
+    shouldBlink: () => remaining > 0 && Math.floor(remaining * 16) % 2 === 0
+  };
+}
+USAGE:
+if (!invuln.isInvulnerable()) { player.hp -= dmg; invuln.trigger(); }
+CONFIGURATION:
+durationSec: 0.6s to 1.5s.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Classic arcade flashing invincibility after taking a hit.
+VALIDATION:
+PROPOSED TEST: trigger() sets isInvulnerable()=true until update(dt) expires it.
+=== END SKILL
+
+================================================================================
+SECTION 2: WAVES, BOSS PHASES, COMBOS & ARCADE SCORE
+================================================================================
+
+=== SKILL: create_wave_spawner
+NAME: Progressive Arcade Wave Spawner
+LEVEL: INTERMEDIATE
+CATEGORY: Arcade Progression
+PURPOSE: Escalate enemy waves with increasing counts and pause gaps between waves.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/shooter/waves.js
+DEPENDS_ON: NONE
+INPUTS: baseCount, growth, spawnFn(waveNum), breakSec
+OUTPUTS: { update(activeEnemies, dt), wave(), isBreak() }
+EXPLANATION:
+Starts the next wave after breakSec once activeEnemies reaches 0.
+IMPLEMENTATION:
+function createWaveSpawner(baseCount = 5, growth = 2, spawnFn = () => {}, breakSec = 2.0) {
+  let wave = 0, breakTimer = 0.5;
+  return {
+    update(activeEnemies, dt) {
+      if (activeEnemies > 0) return false;
+      breakTimer -= dt;
+      if (breakTimer <= 0) {
+        wave += 1;
+        const count = baseCount + (wave - 1) * growth;
+        for (let i = 0; i < count; i++) spawnFn(wave, i, count);
+        breakTimer = breakSec;
+        return true;
+      }
+      return false;
+    },
+    wave: () => wave,
+    isBreak: () => breakTimer > 0
+  };
+}
+USAGE:
+waveSpawner.update(enemies.length, dt);
+CONFIGURATION:
+baseCount: wave 1 enemy count; growth: extra enemies per wave.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Endless zombie or alien invader waves.
+VALIDATION:
+PROPOSED TEST: With activeEnemies=0 and dt > 0.5, wave advances to 1.
+=== END SKILL
+
+=== SKILL: create_combo_multiplier
+NAME: Score Combo Multiplier With Decay
+LEVEL: BASIC
+CATEGORY: Arcade Progression
+PURPOSE: Reward rapid consecutive hits/kills with escalating score multipliers.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/shooter/score.js
+DEPENDS_ON: NONE
+INPUTS: windowSec (default 2.5), maxMult (default 8)
+OUTPUTS: { registerHit(basePoints), update(dt), multiplier(), score(), reset() }
+EXPLANATION:
+Each hit extends the combo window and increments the multiplier up to maxMult.
+IMPLEMENTATION:
+function createComboSystem(windowSec = 2.5, maxMult = 8) {
+  let score = 0, mult = 1, timer = 0;
+  return {
+    registerHit(basePoints = 100) {
+      score += basePoints * mult;
+      mult = Math.min(maxMult, mult + 1);
+      timer = windowSec;
+      return score;
+    },
+    update(dt) {
+      if (timer <= 0) return;
+      timer -= dt;
+      if (timer <= 0) { mult = 1; timer = 0; }
+    },
+    multiplier: () => mult,
+    score: () => score,
+    reset() { score = 0; mult = 1; timer = 0; }
+  };
+}
+USAGE:
+combo.registerHit(100);
+CONFIGURATION:
+windowSec controls how fast players must chain kills.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Arcade combo chains like x1 -> x2 -> x4 -> x8.
+VALIDATION:
+PROPOSED TEST: Second hit within windowSec awards 2x basePoints.
+=== END SKILL
+
+=== SKILL: create_boss_phase_controller
+NAME: Health-Threshold Boss Phase Controller
+LEVEL: ADVANCED
+CATEGORY: Boss AI
+PURPOSE: Switch boss attack phases automatically as its HP drops past thresholds.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/shooter/boss.js
+DEPENDS_ON: NONE
+INPUTS: thresholds (descending HP ratios, e.g. [0.66, 0.33])
+OUTPUTS: { evaluate(hpRatio), phase() }
+EXPLANATION:
+Returns { phase, changed } so you can trigger roar VFX or pattern changes once per phase.
+IMPLEMENTATION:
+function createBossPhaseController(thresholds = [0.66, 0.33]) {
+  let phase = 1;
+  return {
+    evaluate(hpRatio) {
+      let next = 1;
+      for (const th of thresholds) {
+        if (hpRatio <= th) next += 1;
+      }
+      const changed = next > phase;
+      if (changed) phase = next;
+      return { phase, changed };
+    },
+    phase: () => phase
+  };
+}
+USAGE:
+const res = bossPhases.evaluate(boss.hp / boss.maxHp);
+if (res.changed) triggerPhaseTransition(res.phase);
+CONFIGURATION:
+thresholds: array of ratios in descending order (0..1).
+LIMITATIONS:
+Monotonically advances (does not regress if boss heals).
+EXAMPLE:
+Switching a boss from single shots to spiral bullet hell at 33% HP.
+VALIDATION:
+PROPOSED TEST: evaluate(0.5) with [0.66, 0.33] returns { phase: 2, changed: true }.
+=== END SKILL
+
+=== SKILL: create_powerup_timer
+NAME: Active Power-Up Effect Timer
+LEVEL: BASIC
+CATEGORY: Arcade Mechanics
+PURPOSE: Track active temporary power-ups (rapid fire, shield, double score).
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/shooter/powerups.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { activate(name, durationSec), update(dt), isActive(name), remaining(name) }
+EXPLANATION:
+Refreshes the timer cleanly when picking up a duplicate power-up.
+IMPLEMENTATION:
+function createPowerupManager() {
+  const active = new Map();
+  return {
+    activate(name, durationSec = 8) { active.set(name, durationSec); },
+    update(dt) {
+      for (const [k, t] of active.entries()) {
+        if (t - dt <= 0) active.delete(k);
+        else active.set(k, t - dt);
+      }
+    },
+    isActive: (name) => active.has(name),
+    remaining: (name) => active.get(name) || 0
+  };
+}
+USAGE:
+powerups.activate('shield', 10);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Granting 8 seconds of rapid-fire laser in a space shooter.
+VALIDATION:
+PROPOSED TEST: activate('rapid', 5) is inactive after update(6).
+=== END SKILL
+
+=== SKILL: update_screen_wrap
+NAME: Asteroids-Style Screen Edge Wrapping
+LEVEL: BASIC
+CATEGORY: Arcade Physics
+PURPOSE: Wrap entities seamlessly from one edge of the screen to the opposite edge.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/shooter/physics.js
+DEPENDS_ON: NONE
+INPUTS: entity ({x, y}), viewW, viewH, margin (number)
+OUTPUTS: void
+EXPLANATION:
+Adds margin so sprites exit completely before reappearing on the opposite side.
+IMPLEMENTATION:
+function wrapScreenBounds(entity, viewW, viewH, margin = 16) {
+  if (entity.x < -margin) entity.x = viewW + margin;
+  else if (entity.x > viewW + margin) entity.x = -margin;
+  if (entity.y < -margin) entity.y = viewH + margin;
+  else if (entity.y > viewH + margin) entity.y = -margin;
+}
+USAGE:
+wrapScreenBounds(ship, canvas.width, canvas.height, 20);
+CONFIGURATION:
+margin should match half the sprite's width/height.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Classic Asteroids or Pac-Man tunnel wrap-around.
+VALIDATION:
+PROPOSED TEST: Entity at x=-20 with margin=16 wraps to viewW + 16.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 08_shooter_and_arcade.txt
+================================================================================
+spawn_spread_bullets        | INTERMEDIATE | Projectile Patterns | Even angular bullet fan        | NONE
+spawn_radial_burst          | INTERMEDIATE | Projectile Patterns | 360-degree radial bullet ring  | NONE
+update_homing_missile       | ADVANCED     | Projectile Patterns | Turn-capped homing missile     | NONE
+create_weapon_fire_control  | INTERMEDIATE | Weapons             | Fire rate, ammo & reload       | NONE
+check_hit_invulnerability   | BASIC        | Combat              | Hurtbox i-frames & blink       | NONE
+create_wave_spawner         | INTERMEDIATE | Arcade Progression  | Escalating enemy wave spawner  | NONE
+create_combo_multiplier     | BASIC        | Arcade Progression  | Decaying combo score multiplier| NONE
+create_boss_phase_controller| ADVANCED     | Boss AI             | HP-threshold boss phases       | NONE
+create_powerup_timer        | BASIC        | Arcade Mechanics    | Timed power-up manager         | NONE
+update_screen_wrap          | BASIC        | Arcade Physics      | Edge-to-edge screen wrapping   | NONE
+================================================================================
+END OF FILE: 08_shooter_and_arcade.txt
+================================================================================

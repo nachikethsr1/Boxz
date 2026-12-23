@@ -1,0 +1,443 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 15: VISUAL POLISH AND JUICE (15_visual_polish_and_juice.txt)
+VERSION: 1.0
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Combine with File 01 (clamp_delta_time, timers) and File 02 (particles,
+  screen shake, trails).
+- Keeps consistent entity fields ({ x, y, vx, vy, width, height, radius, angle }).
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: TACTILE FEEL, MOTION & IMPACT JUICE
+================================================================================
+
+=== SKILL: create_hitstop_freeze
+NAME: Impact Hitstop Freeze Timer
+LEVEL: BASIC
+CATEGORY: Game Juice
+PURPOSE: Pause simulation motion briefly on heavy impacts for punchy arcade weight.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/juice/hitstop.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { trigger(durationSec), update(dt), isFrozen() }
+EXPLANATION:
+Counts down freeze time so gameplay updates skip during heavy hits while visuals stay sharp.
+IMPLEMENTATION:
+function createHitstop() {
+  let left = 0;
+  return {
+    trigger(durationSec = 0.045) {
+      left = Math.max(left, durationSec);
+    },
+    update(dt) {
+      if (left <= 0) return false;
+      left = Math.max(0, left - dt);
+      return true;
+    },
+    isFrozen: () => left > 0
+  };
+}
+USAGE:
+hitstop.trigger(0.05);
+if (!hitstop.update(dt)) stepWorld(dt);
+CONFIGURATION:
+durationSec: 0.03s (subtle) to 0.08s (heavy melee/explosion).
+LIMITATIONS:
+Does not freeze audio unless handled separately.
+EXAMPLE:
+Brief impact freeze when a dash strike or rocket hits an enemy.
+VALIDATION:
+PROPOSED TEST: trigger(0.05) makes isFrozen() true until update(0.05) finishes.
+=== END SKILL
+
+=== SKILL: create_squash_stretch
+NAME: Squash and Stretch Spring Scale
+LEVEL: INTERMEDIATE
+CATEGORY: Game Juice
+PURPOSE: Apply springy scaleX and scaleY deformation on jumps, landings, or hits.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/juice/squash.js
+DEPENDS_ON: NONE
+INPUTS: stiffness (default 180), damping (default 14)
+OUTPUTS: { setImpulse(sx, sy), update(dt), scale() }
+EXPLANATION:
+Springs scaleX and scaleY smoothly back toward (1, 1) while preserving volume feel.
+IMPLEMENTATION:
+function createSquashStretch(stiffness = 180, damping = 14) {
+  let sx = 1, sy = 1, vx = 0, vy = 0;
+  return {
+    setImpulse(targetSx, targetSy) {
+      sx = targetSx;
+      sy = targetSy;
+    },
+    update(dt) {
+      const ax = (1 - sx) * stiffness - vx * damping;
+      const ay = (1 - sy) * stiffness - vy * damping;
+      vx += ax * dt;
+      vy += ay * dt;
+      sx += vx * dt;
+      sy += vy * dt;
+    },
+    scale: () => ({ scaleX: sx, scaleY: sy })
+  };
+}
+USAGE:
+squash.setImpulse(0.75, 1.3); // stretch tall on jump
+squash.update(dt);
+CONFIGURATION:
+Tune stiffness and damping for snappy vs bouncy spring recovery.
+LIMITATIONS:
+Render code must apply scale around entity anchor/base.
+EXAMPLE:
+Stretching a character on jump takeoff and squashing wide on landing.
+VALIDATION:
+PROPOSED TEST: setImpulse(0.8, 1.2) updates scale() away from (1, 1) immediately.
+=== END SKILL
+
+=== SKILL: create_hit_flash
+NAME: Damage Hit Flash Timer
+LEVEL: BASIC
+CATEGORY: Game Juice
+PURPOSE: Trigger a brief white/bright flash state when an entity takes damage.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/juice/flash.js
+DEPENDS_ON: NONE
+INPUTS: durationSec (default 0.09)
+OUTPUTS: { trigger(), update(dt), isFlashing() }
+EXPLANATION:
+Tracks a short flash timer so renderers can draw a bright highlight overlay.
+IMPLEMENTATION:
+function createHitFlash(durationSec = 0.09) {
+  let left = 0;
+  return {
+    trigger() { left = durationSec; },
+    update(dt) { left = Math.max(0, left - dt); },
+    isFlashing: () => left > 0
+  };
+}
+USAGE:
+flash.trigger();
+if (flash.isFlashing()) drawWhiteFlashOverlay(ctx, entity);
+CONFIGURATION:
+durationSec: 0.06s to 0.14s.
+LIMITATIONS:
+Visual state only; does not grant invulnerability.
+EXAMPLE:
+Flashing enemies bright white when struck by bullets or sword swings.
+VALIDATION:
+PROPOSED TEST: trigger() sets isFlashing() true; update(0.2) clears it.
+=== END SKILL
+
+=== SKILL: ease_cubic_inout
+NAME: Smooth Cubic Ease-In-Out Curve
+LEVEL: BASIC
+CATEGORY: Motion Curves
+PURPOSE: Map normalized progress t in [0, 1] onto a smooth accelerating and decelerating curve.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/juice/easing.js
+DEPENDS_ON: NONE
+INPUTS: t (number)
+OUTPUTS: number
+EXPLANATION:
+Clamps t to [0, 1] and applies symmetric cubic easing for natural transitions.
+IMPLEMENTATION:
+function easeCubicInOut(t) {
+  const x = Math.max(0, Math.min(1, t));
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+USAGE:
+const p = easeCubicInOut(elapsed / duration);
+x = startX + (endX - startX) * p;
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Sliding menus, smooth camera pans, or animated doors.
+VALIDATION:
+PROPOSED TEST: easeCubicInOut(0) === 0, easeCubicInOut(0.5) === 0.5, easeCubicInOut(1) === 1.
+=== END SKILL
+
+=== SKILL: add_micro_shake
+NAME: Decaying Micro Screen Shake
+LEVEL: BASIC
+CATEGORY: Camera Juice
+PURPOSE: Add directional or radial camera shake impulse that decays smoothly to zero.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/juice/shake.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { add(amount), update(dt), offset(random) }
+EXPLANATION:
+Stores current shake strength and decays exponentially per second.
+IMPLEMENTATION:
+function createScreenShake() {
+  let mag = 0;
+  return {
+    add(amount = 6) {
+      mag = Math.min(28, mag + amount);
+    },
+    update(dt) {
+      mag *= Math.pow(0.015, dt);
+      if (mag < 0.05) mag = 0;
+    },
+    offset(random = Math.random) {
+      if (mag <= 0) return { x: 0, y: 0 };
+      return {
+        x: (random() * 2 - 1) * mag,
+        y: (random() * 2 - 1) * mag
+      };
+    }
+  };
+}
+USAGE:
+shake.add(8);
+const camShake = shake.offset();
+CONFIGURATION:
+Cap is set at 28px to avoid disorienting camera jitter.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Subtle rumble when firing heavy cannons or landing from high falls.
+VALIDATION:
+PROPOSED TEST: After add(10) and update(2), offset is near { x: 0, y: 0 }.
+=== END SKILL
+
+================================================================================
+SECTION 2: FLOATING TEXT, DUST, SHADOWS & SILHOUETTES
+================================================================================
+
+=== SKILL: create_floating_popups
+NAME: Floating Damage & Pickup Text Manager
+LEVEL: INTERMEDIATE
+CATEGORY: Visual Feedback
+PURPOSE: Spawn rising, fading text popups like "-25", "+100", or "CRIT!" in world space.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/juice/popups.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { spawn(x, y, text, color, vy), update(dt), draw(ctx, camX, camY) }
+EXPLANATION:
+Updates vertical drift and alpha fade per popup and removes expired items cleanly.
+IMPLEMENTATION:
+function createFloatingPopups() {
+  const list = [];
+  return {
+    spawn(x, y, text, color = '#ffffff', vy = -55) {
+      list.push({ x, y, text: String(text), color, vy, life: 0.75, maxLife: 0.75 });
+    },
+    update(dt) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        const p = list[i];
+        p.life -= dt;
+        p.y += p.vy * dt;
+        p.vy *= Math.pow(0.25, dt);
+        if (p.life <= 0) list.splice(i, 1);
+      }
+    },
+    draw(ctx, camX = 0, camY = 0) {
+      ctx.save();
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      for (const p of list) {
+        const alpha = Math.max(0, p.life / p.maxLife);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#000000';
+        ctx.fillText(p.text, p.x - camX + 1, p.y - camY + 1);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, p.x - camX, p.y - camY);
+      }
+      ctx.restore();
+    }
+  };
+}
+USAGE:
+popups.spawn(enemy.x, enemy.y - 12, '-18', '#fde047');
+CONFIGURATION:
+Customize text, color, and initial upward speed vy.
+LIMITATIONS:
+Uses basic canvas text stroke/shadow offset.
+EXAMPLE:
+Showing damage numbers, XP gains, or coin pickups above entities.
+VALIDATION:
+PROPOSED TEST: spawn() adds an item; update(1.0) removes expired items.
+=== END SKILL
+
+=== SKILL: spawn_dust_puffs
+NAME: Spawn Ground & Movement Dust Puffs
+LEVEL: BASIC
+CATEGORY: Visual Polish
+PURPOSE: Generate soft expanding dust circles for footsteps, skids, or jumps.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/juice/dust.js
+DEPENDS_ON: NONE
+INPUTS: x, y, count (default 5), spreadVx (default 40), random
+OUTPUTS: Array<DustPuff>
+EXPLANATION:
+Creates lightweight circle puffs with upward/sideward drift and radius expansion.
+IMPLEMENTATION:
+function spawnDustPuffs(x, y, count = 5, spreadVx = 40, random = Math.random) {
+  const puffs = [];
+  for (let i = 0; i < count; i++) {
+    puffs.push({
+      x: x + (random() * 2 - 1) * 6,
+      y: y + (random() * 2 - 1) * 3,
+      vx: (random() * 2 - 1) * spreadVx,
+      vy: -12 - random() * 24,
+      radius: 3 + random() * 3,
+      growth: 8 + random() * 6,
+      life: 0.35 + random() * 0.2,
+      maxLife: 0.55
+    });
+  }
+  return puffs;
+}
+USAGE:
+dustList.push(...spawnDustPuffs(player.x, player.y + player.height / 2, 6, 50));
+CONFIGURATION:
+Adjust count and spreadVx for subtle footsteps vs big jump bursts.
+LIMITATIONS:
+Caller updates and renders returned puff objects.
+EXAMPLE:
+Kicking up dust behind a running character or drifting tire.
+VALIDATION:
+PROPOSED TEST: spawnDustPuffs(10, 20, 4) returns array of length 4.
+=== END SKILL
+
+=== SKILL: draw_contact_shadow
+NAME: Draw Grounded Contact Shadow Ellipse
+LEVEL: BASIC
+CATEGORY: Visual Polish
+PURPOSE: Anchor characters, props, or vehicles onto the ground with a soft shadow oval.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/juice/shadows.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x, y, radiusX, radiusY, alpha (default 0.32)
+OUTPUTS: void
+EXPLANATION:
+Draws a semi-transparent dark ellipse beneath entities to ground them in 2D space.
+IMPLEMENTATION:
+function drawContactShadow(ctx, x, y, radiusX = 16, radiusY = 6, alpha = 0.32) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = '#090d16';
+  ctx.beginPath();
+  ctx.ellipse(x, y, Math.max(1, radiusX), Math.max(1, radiusY), 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+USAGE:
+drawContactShadow(ctx, entity.x - camX, entity.y + 14 - camY, 18, 6);
+CONFIGURATION:
+Scale radiusX/radiusY inversely with jump height for aerial depth cues.
+LIMITATIONS:
+Assumes CanvasRenderingContext2D.
+EXAMPLE:
+Placing grounded shadows under runners, crates, or top-down cars.
+VALIDATION:
+PROPOSED TEST: Runs without throwing on a mock 2D context.
+=== END SKILL
+
+=== SKILL: draw_outlined_rect
+NAME: Draw Crisp Outlined Shape With Highlight
+LEVEL: BASIC
+CATEGORY: Visual Polish
+PURPOSE: Render clean 2D shapes with an outer border and subtle top highlight strip.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/juice/shapes.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x, y, w, h, fillColor, strokeColor, highlightAlpha
+OUTPUTS: void
+EXPLANATION:
+Gives flat rectangles crisp figure-ground separation against busy backgrounds.
+IMPLEMENTATION:
+function drawStyledBox(ctx, x, y, w, h, fillColor = '#38bdf8', strokeColor = '#0f172a', highlightAlpha = 0.25) {
+  ctx.save();
+  ctx.fillStyle = fillColor;
+  ctx.fillRect(x, y, w, h);
+  if (highlightAlpha > 0 && h > 4) {
+    ctx.globalAlpha = highlightAlpha;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x + 1, y + 1, Math.max(0, w - 2), Math.min(4, Math.floor(h * 0.25)));
+    ctx.globalAlpha = 1;
+  }
+  if (strokeColor) {
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+  }
+  ctx.restore();
+}
+USAGE:
+drawStyledBox(ctx, box.x - camX, box.y - camY, box.width, box.height, '#f97316', '#1e293b');
+CONFIGURATION:
+Customize fillColor, strokeColor, and highlightAlpha.
+LIMITATIONS:
+Assumes CanvasRenderingContext2D.
+EXAMPLE:
+Making platforms, crates, and pickups pop clearly against dark backgrounds.
+VALIDATION:
+PROPOSED TEST: Runs cleanly with default and custom parameters.
+=== END SKILL
+
+=== SKILL: pulse_sine_value
+NAME: Smooth Oscillating Sine Pulse
+LEVEL: BASIC
+CATEGORY: Visual Polish
+PURPOSE: Compute a smooth 0..1 or min..max wave value over elapsed time for glows and bobbing.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/juice/pulse.js
+DEPENDS_ON: NONE
+INPUTS: timeSec, freqHz (default 2), minVal (default 0), maxVal (default 1)
+OUTPUTS: number
+EXPLANATION:
+Converts a sine wave from [-1, 1] into [minVal, maxVal] for breathing glows or hover bobbing.
+IMPLEMENTATION:
+function pulseValue(timeSec, freqHz = 2, minVal = 0, maxVal = 1) {
+  const norm = (Math.sin(timeSec * Math.PI * 2 * freqHz) + 1) * 0.5;
+  return minVal + (maxVal - minVal) * norm;
+}
+USAGE:
+const bobY = baseY + pulseValue(elapsed, 2.5, -4, 4);
+CONFIGURATION:
+freqHz: cycles per second.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Bobbing collectible items or pulsing danger highlights.
+VALIDATION:
+PROPOSED TEST: Returned value always stays within [minVal, maxVal].
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 15_visual_polish_and_juice.txt
+================================================================================
+create_hitstop_freeze | BASIC        | Game Juice      | Brief impact freeze timer     | NONE
+create_squash_stretch | INTERMEDIATE | Game Juice      | Springy squash/stretch scale  | NONE
+create_hit_flash      | BASIC        | Game Juice      | Short damage white-flash      | NONE
+ease_cubic_inout      | BASIC        | Motion Curves   | Smooth cubic ease curve       | NONE
+add_micro_shake       | BASIC        | Camera Juice    | Decaying camera shake         | NONE
+create_floating_popups| INTERMEDIATE | Visual Feedback | Rising/fading damage popups   | NONE
+spawn_dust_puffs      | BASIC        | Visual Polish   | Footstep/jump dust puffs      | NONE
+draw_contact_shadow   | BASIC        | Visual Polish   | Grounded shadow ellipse       | NONE
+draw_outlined_rect    | BASIC        | Visual Polish   | Bordered box w/ top highlight | NONE
+pulse_sine_value      | BASIC        | Visual Polish   | Smooth sine oscillation range | NONE
+================================================================================
+END OF FILE: 15_visual_polish_and_juice.txt
+================================================================================

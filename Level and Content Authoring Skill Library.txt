@@ -1,0 +1,441 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 20: LEVEL AND CONTENT AUTHORING (20_level_and_content_authoring.txt)
+VERSION: 1.0
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Combine with File 01 (seeded RNG, grids), File 13 (BSP, caves, room carving),
+  and File 18 (entity factory, encounter director).
+- Keeps consistent entity and tile fields ({ x, y, width, height }).
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: DATA-DRIVEN LEVELS, VALIDATION & WAVE SPECS
+================================================================================
+
+=== SKILL: parse_ascii_tilemap
+NAME: Parse ASCII Legend Into 2D Tile Grid
+LEVEL: BASIC
+CATEGORY: Level Authoring
+PURPOSE: Convert multi-line ASCII level strings into a 2D tile grid using a symbol legend.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/authoring/ascii_map.js
+DEPENDS_ON: NONE
+INPUTS: asciiLines (Array<string> or newline string), legend ({ [char]: tileValue }), fallbackValue (default 0)
+OUTPUTS: 2D array of mapped values
+EXPLANATION:
+Turns readable text level layouts like "####\n#..#\n####" into numeric or object grids.
+IMPLEMENTATION:
+function parseAsciiGrid(asciiInput, legend = {}, fallbackValue = 0) {
+  const lines = Array.isArray(asciiInput)
+    ? asciiInput
+    : String(asciiInput).trim().split(/\r?\n/).filter((l) => l.length > 0);
+  return lines.map((line) =>
+    Array.from(line).map((ch) => (ch in legend ? legend[ch] : fallbackValue))
+  );
+}
+USAGE:
+const grid = parseAsciiGrid(['###', '#.#', '###'], { '#': 1, '.': 0 });
+CONFIGURATION:
+Define any characters in legend; unmapped characters use fallbackValue.
+LIMITATIONS:
+Assumes rows have consistent width or caller checks row lengths.
+EXAMPLE:
+Authoring handcrafted puzzle rooms, platformer screens, or arenas in text.
+VALIDATION:
+PROPOSED TEST: parseAsciiGrid(['#.', '..'], { '#': 1, '.': 0 }) returns [[1,0],[0,0]].
+=== END SKILL
+
+=== SKILL: validate_level_schema
+NAME: Validate Level Definition Fields
+LEVEL: BASIC
+CATEGORY: Content Validation
+PURPOSE: Check that a level object contains required fields and valid dimensions before loading.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/authoring/validate.js
+DEPENDS_ON: NONE
+INPUTS: levelDef (object), requiredKeys (Array<string>)
+OUTPUTS: { valid: boolean, errors: Array<string> }
+EXPLANATION:
+Catches missing spawns, bad grids, or invalid dimensions early so level bugs are obvious.
+IMPLEMENTATION:
+function validateLevelDef(levelDef, requiredKeys = ['id', 'grid']) {
+  const errors = [];
+  if (!levelDef || typeof levelDef !== 'object') {
+    return { valid: false, errors: ['Level definition must be an object'] };
+  }
+  for (const key of requiredKeys) {
+    if (!(key in levelDef) || levelDef[key] === undefined || levelDef[key] === null) {
+      errors.push(`Missing required field: ${key}`);
+    }
+  }
+  if (Array.isArray(levelDef.grid)) {
+    if (levelDef.grid.length === 0 || !Array.isArray(levelDef.grid[0]) || levelDef.grid[0].length === 0) {
+      errors.push('Grid must be a non-empty 2D array');
+    }
+  }
+  return { valid: errors.length === 0, errors };
+}
+USAGE:
+const check = validateLevelDef(levelData, ['id', 'grid', 'spawn']);
+CONFIGURATION:
+Pass custom requiredKeys per game genre.
+LIMITATIONS:
+Checks structure and presence rather than deep gameplay reachability.
+EXAMPLE:
+Validating handcrafted or procedural levels before starting a stage.
+VALIDATION:
+PROPOSED TEST: Empty object returns valid: false with missing field errors.
+=== END SKILL
+
+=== SKILL: build_wave_schedule
+NAME: Expand Wave Spec Into Timed Spawn Entries
+LEVEL: INTERMEDIATE
+CATEGORY: Wave Authoring
+PURPOSE: Convert compact wave definitions into flat timed spawn events for a level runner.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/authoring/waves.js
+DEPENDS_ON: NONE
+INPUTS: waveSpec ({ enemyType, count, intervalSec, startDelaySec })
+OUTPUTS: Array<{ delaySec: number, enemyType: string, index: number }>
+EXPLANATION:
+Turns concise data specs into scheduled spawn steps with cumulative delay intervals.
+IMPLEMENTATION:
+function buildWaveSchedule(spec = {}) {
+  const count = Math.max(0, Math.floor(spec.count ?? 1));
+  const intervalSec = Math.max(0, spec.intervalSec ?? 0.6);
+  const startDelaySec = Math.max(0, spec.startDelaySec ?? 0);
+  const enemyType = spec.enemyType || 'grunt';
+  const schedule = [];
+  for (let i = 0; i < count; i++) {
+    schedule.push({
+      delaySec: i === 0 ? startDelaySec : intervalSec,
+      enemyType,
+      index: i
+    });
+  }
+  return schedule;
+}
+USAGE:
+const events = buildWaveSchedule({ enemyType: 'runner', count: 4, intervalSec: 0.5, startDelaySec: 1.0 });
+CONFIGURATION:
+Combine multiple specs per wave for mixed enemy squads.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Defining waves as clean JSON data instead of hardcoding spawn loops.
+VALIDATION:
+PROPOSED TEST: count=3, startDelaySec=1, intervalSec=0.5 gives delays [1, 0.5, 0.5].
+=== END SKILL
+
+=== SKILL: pick_weighted_entry
+NAME: Weighted Random Table Picker
+LEVEL: BASIC
+CATEGORY: Content Generation
+PURPOSE: Select one item from a weighted list (e.g. enemy archetypes, rooms, rewards).
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/authoring/weighted.js
+DEPENDS_ON: NONE
+INPUTS: entries (Array<{ id, weight }>), random
+OUTPUTS: entry | null
+EXPLANATION:
+Sums positive weights and picks a matching entry using a single random roll.
+IMPLEMENTATION:
+function pickWeightedEntry(entries = [], random = Math.random) {
+  const valid = entries.filter((e) => e && (e.weight || 0) > 0);
+  const total = valid.reduce((sum, e) => sum + e.weight, 0);
+  if (total <= 0) return null;
+  let roll = random() * total;
+  for (const e of valid) {
+    roll -= e.weight;
+    if (roll <= 0) return e;
+  }
+  return valid[valid.length - 1] || null;
+}
+USAGE:
+const chosen = pickWeightedEntry([{ id: 'common', weight: 70 }, { id: 'rare', weight: 30 }]);
+CONFIGURATION:
+Weights can be any positive numbers (percentages, ratios, or counts).
+LIMITATIONS:
+Returns null when total weight is <= 0.
+EXAMPLE:
+Choosing room themes, enemy spawns, or item rarities from data tables.
+VALIDATION:
+PROPOSED TEST: Single entry with weight 10 always returns that entry.
+=== END SKILL
+
+=== SKILL: create_level_registry
+NAME: Ordered Level Progression Registry
+LEVEL: BASIC
+CATEGORY: Level Authoring
+PURPOSE: Store levels by ID or index and advance cleanly from one stage to the next.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/authoring/registry.js
+DEPENDS_ON: NONE
+INPUTS: levels (Array<object>)
+OUTPUTS: { current(), next(), goTo(index), index(), count() }
+EXPLANATION:
+Tracks current level index and signals completion when advancing past the last level.
+IMPLEMENTATION:
+function createLevelRegistry(levels = []) {
+  const list = Array.isArray(levels) ? [...levels] : [];
+  let idx = 0;
+  return {
+    current: () => (idx >= 0 && idx < list.length ? list[idx] : null),
+    next() {
+      if (idx + 1 < list.length) {
+        idx += 1;
+        return list[idx];
+      }
+      idx = list.length;
+      return null;
+    },
+    goTo(targetIdx) {
+      if (targetIdx >= 0 && targetIdx < list.length) {
+        idx = targetIdx;
+        return list[idx];
+      }
+      return null;
+    },
+    index: () => idx,
+    count: () => list.length
+  };
+}
+USAGE:
+const levels = createLevelRegistry([lvl1, lvl2, lvl3]);
+const nextStage = levels.next();
+CONFIGURATION:
+Pass any ordered array of level objects.
+LIMITATIONS:
+Linear progression; use goTo(index) for stage select screens.
+EXAMPLE:
+Stepping through Campaign Level 1 -> Level 2 -> Level 3 -> Victory.
+VALIDATION:
+PROPOSED TEST: next() advances index from 0 to 1 and returns second level.
+=== END SKILL
+
+================================================================================
+SECTION 2: ROOM CONNECTORS, SPANS & REPLAYABLE SEEDS
+================================================================================
+
+=== SKILL: carve_corridor_l
+NAME: Carve L-Shaped Corridor Between Two Points
+LEVEL: INTERMEDIATE
+CATEGORY: Map Authoring
+PURPOSE: Carve a horizontal-then-vertical (or vertical-then-horizontal) path between two cells.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/authoring/corridor.js
+DEPENDS_ON: NONE
+INPUTS: grid, x1, y1, x2, y2, tileValue (default 0), horizFirst (default true)
+OUTPUTS: void
+EXPLANATION:
+Steps along X and Y cleanly inside bounds so separate rooms connect without gaps.
+IMPLEMENTATION:
+function carveCorridorL(grid, x1, y1, x2, y2, tileValue = 0, horizFirst = true) {
+  const rows = grid.length, cols = grid[0].length;
+  const setTile = (c, r) => {
+    if (r >= 0 && r < rows && c >= 0 && c < cols) grid[r][c] = tileValue;
+  };
+  const walkX = (fromX, toX, row) => {
+    const step = toX >= fromX ? 1 : -1;
+    for (let c = fromX; c !== toX + step; c += step) setTile(c, row);
+  };
+  const walkY = (fromY, toY, col) => {
+    const step = toY >= fromY ? 1 : -1;
+    for (let r = fromY; r !== toY + step; r += step) setTile(col, r);
+  };
+  if (horizFirst) {
+    walkX(x1, x2, y1);
+    walkY(y1, y2, x2);
+  } else {
+    walkY(y1, y2, x1);
+    walkX(x1, x2, y2);
+  }
+}
+USAGE:
+carveCorridorL(dungeonGrid, roomA.cx, roomA.cy, roomB.cx, roomB.cy, 0, true);
+CONFIGURATION:
+Toggle horizFirst for varied hallway corners.
+LIMITATIONS:
+1-tile wide corridor; carve adjacent cells if wider hallways are needed.
+EXAMPLE:
+Connecting rooms generated in a dungeon or rogue-lite level.
+VALIDATION:
+PROPOSED TEST: Connects (0, 0) to (2, 2) by setting floor tiles along path.
+=== END SKILL
+
+=== SKILL: extract_spawn_markers
+NAME: Extract Spawn & Marker Coordinates From Grid
+LEVEL: BASIC
+CATEGORY: Level Authoring
+PURPOSE: Scan a grid for marker symbols/values (player spawn, exit, enemies, chests) and return positions.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/authoring/markers.js
+DEPENDS_ON: NONE
+INPUTS: grid, markerMap ({ [cellVal]: typeName }), tileSize (default 32), clearToVal (optional)
+OUTPUTS: Array<{ type, col, row, x, y }>
+EXPLANATION:
+Collects marker coordinates in world pixel centers and optionally clears marker cells to floor.
+IMPLEMENTATION:
+function extractGridMarkers(grid, markerMap = {}, tileSize = 32, clearToVal = undefined) {
+  const out = [];
+  for (let r = 0; r < grid.length; r++) {
+    for (let c = 0; c < grid[r].length; c++) {
+      const val = grid[r][c];
+      if (val in markerMap) {
+        out.push({
+          type: markerMap[val],
+          col: c,
+          row: r,
+          x: c * tileSize + tileSize * 0.5,
+          y: r * tileSize + tileSize * 0.5
+        });
+        if (clearToVal !== undefined) grid[r][c] = clearToVal;
+      }
+    }
+  }
+  return out;
+}
+USAGE:
+const markers = extractGridMarkers(grid, { 'P': 'player', 'E': 'enemy' }, 32, '.');
+CONFIGURATION:
+Pass clearToVal (e.g. '.' or 0) so markers become walkable floor after extraction.
+LIMITATIONS:
+Scans full grid once per call.
+EXAMPLE:
+Placing player start, doors, enemies, and pickups from ASCII or tile maps.
+VALIDATION:
+PROPOSED TEST: Finds matching marker cells and clears them when clearToVal is provided.
+=== END SKILL
+
+=== SKILL: create_seed_generator
+NAME: Deterministic String-to-Seed PRNG
+LEVEL: BASIC
+CATEGORY: Replayability
+PURPOSE: Turn any text or number seed into a repeatable pseudo-random generator in [0, 1).
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/authoring/seed.js
+DEPENDS_ON: NONE
+INPUTS: seedInput (string | number)
+OUTPUTS: function rng() returning float in [0, 1)
+EXPLANATION:
+Hashes string/number inputs via Mulberry32 so players can share and replay exact level seeds.
+IMPLEMENTATION:
+function createSeededRng(seedInput = 'boxz-seed') {
+  const str = String(seedInput);
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  let state = h >>> 0;
+  return function rng() {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+USAGE:
+const rng = createSeededRng('level-42-night');
+CONFIGURATION:
+Any string or number seed works.
+LIMITATIONS:
+Deterministic non-cryptographic PRNG suited for games and procedural maps.
+EXAMPLE:
+Daily challenge seeds or repeatable procedural dungeon runs.
+VALIDATION:
+PROPOSED TEST: Two generators with same seed produce identical first 5 numbers.
+=== END SKILL
+
+=== SKILL: compute_difficulty_scalar
+NAME: Stage / Wave Difficulty Scaling Curve
+LEVEL: BASIC
+CATEGORY: Balancing
+PURPOSE: Compute smooth stat multipliers (HP, speed, count) as stage or wave increases.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/authoring/scaling.js
+DEPENDS_ON: NONE
+INPUTS: stage (number >= 1), perStageGain (default 0.15), maxMult (default 3.0)
+OUTPUTS: number (multiplier >= 1)
+EXPLANATION:
+Scales enemy/reward difficulty smoothly with a safety cap so late stages stay playable.
+IMPLEMENTATION:
+function computeDifficultyMult(stage = 1, perStageGain = 0.15, maxMult = 3.0) {
+  const s = Math.max(1, Math.floor(stage));
+  const raw = 1 + (s - 1) * Math.max(0, perStageGain);
+  return Number(Math.min(Math.max(1, maxMult), raw).toFixed(3));
+}
+USAGE:
+enemy.maxHp = Math.round(baseHp * computeDifficultyMult(wave, 0.2, 3.5));
+CONFIGURATION:
+Tune perStageGain and maxMult per game pacing.
+LIMITATIONS:
+Linear scaling up to maxMult.
+EXAMPLE:
+Scaling enemy health and spawn rates gently from Wave 1 to Wave 15.
+VALIDATION:
+PROPOSED TEST: stage=1 returns 1; stage=3 with gain=0.15 returns 1.3.
+=== END SKILL
+
+=== SKILL: check_room_overlap
+NAME: Rectangular Room Clearance Check With Padding
+LEVEL: BASIC
+CATEGORY: Map Authoring
+PURPOSE: Test whether two candidate rooms overlap after adding a buffer gap around each.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/authoring/rooms.js
+DEPENDS_ON: NONE
+INPUTS: a ({x, y, width, height}), b ({x, y, width, height}), pad (default 1)
+OUTPUTS: boolean (true if overlapping including padding)
+EXPLANATION:
+Expands both rectangles by pad on all sides to ensure hallways or walls fit between rooms.
+IMPLEMENTATION:
+function doRoomsOverlap(a, b, pad = 1) {
+  const ax1 = a.x - pad, ay1 = a.y - pad;
+  const ax2 = a.x + a.width + pad, ay2 = a.y + a.height + pad;
+  const bx1 = b.x - pad, by1 = b.y - pad;
+  const bx2 = b.x + b.width + pad, by2 = b.y + b.height + pad;
+  return ax1 < bx2 && ax2 > bx1 && ay1 < by2 && ay2 > by1;
+}
+USAGE:
+if (!rooms.some((r) => doRoomsOverlap(r, candidate, 2))) rooms.push(candidate);
+CONFIGURATION:
+pad: margin in tiles/pixels between rooms.
+LIMITATIONS:
+Axis-aligned rectangles only.
+EXAMPLE:
+Placing non-overlapping rooms in a dungeon or city district layout.
+VALIDATION:
+PROPOSED TEST: Adjacent rooms with pad=1 return true; distant rooms return false.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 20_level_and_content_authoring.txt
+================================================================================
+parse_ascii_tilemap     | BASIC        | Level Authoring   | ASCII legend to 2D grid       | NONE
+validate_level_schema   | BASIC        | Content Validation| Check required level fields   | NONE
+build_wave_schedule     | INTERMEDIATE | Wave Authoring    | Timed enemy wave events       | NONE
+pick_weighted_entry     | BASIC        | Content Gen.      | Weighted random table pick    | NONE
+create_level_registry   | BASIC        | Level Authoring   | Ordered stage progression     | NONE
+carve_corridor_l        | INTERMEDIATE | Map Authoring     | L-shaped room connector       | NONE
+extract_spawn_markers   | BASIC        | Level Authoring   | Extract grid spawn markers    | NONE
+create_seed_generator   | BASIC        | Replayability     | Deterministic seed PRNG       | NONE
+compute_difficulty_scalar| BASIC       | Balancing         | Capped stage difficulty mult  | NONE
+check_room_overlap      | BASIC        | Map Authoring     | Padded room overlap check     | NONE
+================================================================================
+END OF FILE: 20_level_and_content_authoring.txt
+================================================================================

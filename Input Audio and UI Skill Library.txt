@@ -1,0 +1,297 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 04: INPUT, AUDIO AND UI (04_input_audio_and_ui.txt)
+VERSION: 1.0
+TOTAL SKILLS: 12
+================================================================================
+
+HOW TO COMBINE SKILLS
+- All Audio skills use the built-in browser Web Audio API (zero external MP3s).
+- Load every skill in DEPENDS_ON (and their dependencies) once before use.
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: ADVANCED INPUT & CONTROLS
+================================================================================
+
+=== SKILL: create_input_mapper
+NAME: Unified Action Input Mapper
+LEVEL: INTERMEDIATE
+CATEGORY: Input Management
+PURPOSE: Map multiple keys (WASD, Arrows, Space) to named game actions.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser DOM
+FILE: src/input/mapper.js
+DEPENDS_ON: NONE
+INPUTS: bindings ({actionName: Array<keyCode>})
+OUTPUTS: { isHeld(action), justPressed(action), endFrame(), destroy() }
+EXPLANATION:
+Tracks both continuous held state and single-frame edge presses (justPressed).
+IMPLEMENTATION:
+function createInputMapper(bindings) {
+  const held = new Set(), pressed = new Set();
+  const keyToActions = new Map();
+  for (const [action, keys] of Object.entries(bindings)) {
+    for (const k of keys) {
+      if (!keyToActions.has(k)) keyToActions.set(k, []);
+      keyToActions.get(k).push(action);
+    }
+  }
+  const onDown = (e) => {
+    const acts = keyToActions.get(e.code);
+    if (!acts) return;
+    if (!e.repeat) acts.forEach((a) => pressed.add(a));
+    acts.forEach((a) => held.add(a));
+  };
+  const onUp = (e) => {
+    const acts = keyToActions.get(e.code);
+    if (!acts) return;
+    acts.forEach((a) => held.delete(a));
+  };
+  const onBlur = () => { held.clear(); pressed.clear(); };
+  window.addEventListener('keydown', onDown);
+  window.addEventListener('keyup', onUp);
+  window.addEventListener('blur', onBlur);
+  return {
+    isHeld: (a) => held.has(a),
+    justPressed: (a) => pressed.has(a),
+    endFrame() { pressed.clear(); },
+    destroy() {
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+      window.removeEventListener('blur', onBlur);
+    }
+  };
+}
+USAGE:
+const input = createInputMapper({ jump: ['Space', 'KeyW', 'ArrowUp'] });
+CONFIGURATION:
+Pass any key code arrays per action name.
+LIMITATIONS:
+Call endFrame() at the end of every fixed update tick.
+EXAMPLE:
+Triggering a single jump even while the player holds the Space key.
+VALIDATION:
+PROPOSED TEST: keydown fires justPressed once; endFrame clears justPressed.
+=== END SKILL
+
+=== SKILL: read_gamepad_state
+NAME: Poll Connected Gamepad Input
+LEVEL: INTERMEDIATE
+CATEGORY: Input Management
+PURPOSE: Read analog stick axes and primary buttons from the first connected gamepad.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Gamepad API
+FILE: src/input/gamepad.js
+DEPENDS_ON: NONE
+INPUTS: deadzone (number 0..0.5)
+OUTPUTS: { lx, ly, jump, action } | null
+EXPLANATION:
+Applies a circular deadzone filter to prevent stick drift on idle controllers.
+IMPLEMENTATION:
+function readGamepadState(deadzone = 0.15) {
+  if (!navigator.getGamepads) return null;
+  const gp = navigator.getGamepads()[0];
+  if (!gp) return null;
+  const dz = (v) => (Math.abs(v) < deadzone ? 0 : v);
+  return {
+    lx: dz(gp.axes[0] || 0),
+    ly: dz(gp.axes[1] || 0),
+    jump: !!gp.buttons[0]?.pressed,
+    action: !!gp.buttons[1]?.pressed
+  };
+}
+USAGE:
+const pad = readGamepadState(0.18);
+if (pad) moveX = pad.lx;
+CONFIGURATION:
+deadzone: 0.12 to 0.25 recommended.
+LIMITATIONS:
+Returns null when no controller is connected or API is unsupported.
+EXAMPLE:
+Adding Xbox/PlayStation controller support to any 2D web game.
+VALIDATION:
+PROPOSED TEST: Returns null safely when navigator.getGamepads is absent.
+=== END SKILL
+
+=== SKILL: create_touch_button
+NAME: Mobile On-Screen Touch Action Button
+LEVEL: BASIC
+CATEGORY: Mobile Controls
+PURPOSE: Create a responsive touch/pointer button that tracks pressed state cleanly.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser DOM
+FILE: src/input/touch.js
+DEPENDS_ON: NONE
+INPUTS: parent, label, cssPos ({right, bottom, size})
+OUTPUTS: { element, isDown() }
+EXPLANATION:
+Uses pointerdown/up/cancel with touch-action: none so rapid taps never zoom the page.
+IMPLEMENTATION:
+function createTouchButton(parent, label, cssPos = { right: '20px', bottom: '20px', size: '64px' }) {
+  let down = false;
+  const btn = document.createElement('button');
+  btn.textContent = label;
+  Object.assign(btn.style, {
+    position: 'fixed', right: cssPos.right, bottom: cssPos.bottom,
+    width: cssPos.size, height: cssPos.size, borderRadius: '50%',
+    border: '2px solid rgba(255,255,255,0.6)', background: 'rgba(15,23,42,0.65)',
+    color: '#fff', fontWeight: 'bold', touchAction: 'none', userSelect: 'none'
+  });
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); down = true; });
+  const up = () => { down = false; };
+  btn.addEventListener('pointerup', up);
+  btn.addEventListener('pointercancel', up);
+  parent.appendChild(btn);
+  return { element: btn, isDown: () => down };
+}
+USAGE:
+const jumpBtn = createTouchButton(document.body, 'A');
+CONFIGURATION:
+Customize right/bottom/size for portrait or landscape phones.
+LIMITATIONS:
+Overlay uses position: fixed.
+EXAMPLE:
+Adding Jump and Attack buttons for mobile browser play.
+VALIDATION:
+PROPOSED TEST: pointerdown sets isDown()=true; pointerup resets to false.
+=== END SKILL
+
+================================================================================
+SECTION 2: PROCEDURAL WEB AUDIO SYNTHESIS (ZERO EXTERNAL ASSETS)
+================================================================================
+
+=== SKILL: create_audio_context
+NAME: Initialize & Unlock Web Audio Context
+LEVEL: BASIC
+CATEGORY: Audio
+PURPOSE: Create a Web Audio context and resume it cleanly on first user gesture.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Web Audio API
+FILE: src/audio/synth.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { ctx, unlock() }
+EXPLANATION:
+Modern browsers suspend audio until a click/keydown; unlock() resumes safely.
+IMPLEMENTATION:
+function createAudioEngine() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const ctx = AudioCtx ? new AudioCtx() : null;
+  return {
+    ctx,
+    unlock() {
+      if (ctx && ctx.state === 'suspended') ctx.resume();
+    }
+  };
+}
+USAGE:
+const audio = createAudioEngine();
+window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+ctx is null in non-browser environments.
+EXAMPLE:
+Unlocking game sound effects on the first Play button tap.
+VALIDATION:
+PROPOSED TEST: Verify unlock() calls resume() when state === 'suspended'.
+=== END SKILL
+
+=== SKILL: play_tone_sfx
+NAME: Procedural Sound Effect Oscillator
+LEVEL: INTERMEDIATE
+CATEGORY: Audio
+PURPOSE: Play retro beeps, jumps, coins, or lasers using Web Audio oscillators.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Web Audio API
+FILE: src/audio/synth.js
+DEPENDS_ON: NONE
+INPUTS: audioCtx, opts ({type, startFreq, endFreq, duration, volume})
+OUTPUTS: void
+EXPLANATION:
+Ramps frequency and gain exponentially to eliminate harsh speaker pops.
+IMPLEMENTATION:
+function playToneSfx(audioCtx, opts = {}) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = opts.type || 'square';
+  osc.frequency.setValueAtTime(opts.startFreq ?? 440, now);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, opts.endFreq ?? 880), now + (opts.duration ?? 0.12));
+  gain.gain.setValueAtTime(opts.volume ?? 0.15, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + (opts.duration ?? 0.12));
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + (opts.duration ?? 0.12));
+}
+USAGE:
+// Jump sound:
+playToneSfx(audio.ctx, { type: 'sine', startFreq: 220, endFreq: 560, duration: 0.14 });
+CONFIGURATION:
+type: 'sine' | 'square' | 'sawtooth' | 'triangle'.
+LIMITATIONS:
+audioCtx must be resumed first.
+EXAMPLE:
+Synthesizing coin pickups, jumps, and laser zaps with zero audio files.
+VALIDATION:
+PROPOSED TEST: Returns safely without throwing when audioCtx is null.
+=== END SKILL
+
+=== SKILL: play_noise_burst
+NAME: Procedural Explosion / Impact Noise
+LEVEL: INTERMEDIATE
+CATEGORY: Audio
+PURPOSE: Generate filtered white-noise bursts for footsteps, hits, or explosions.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Web Audio API
+FILE: src/audio/synth.js
+DEPENDS_ON: NONE
+INPUTS: audioCtx, duration (sec), volume (0..1)
+OUTPUTS: void
+EXPLANATION:
+Fills a short AudioBuffer with random samples and fades gain out smoothly.
+IMPLEMENTATION:
+function playNoiseBurst(audioCtx, duration = 0.25, volume = 0.2) {
+  if (!audioCtx) return;
+  const length = Math.floor(audioCtx.sampleRate * duration);
+  const buffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+  const src = audioCtx.createBufferSource();
+  src.buffer = buffer;
+  const gain = audioCtx.createGain();
+  const now = audioCtx.currentTime;
+  gain.gain.setValueAtTime(volume, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+  src.connect(gain);
+  gain.connect(audioCtx.destination);
+  src.start(now);
+}
+USAGE:
+playNoiseBurst(audio.ctx, 0.35, 0.22);
+CONFIGURATION:
+duration: 0.05s for footsteps, 0.4s for explosions.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Playing a punchy crash sound when a car hits a building.
+VALIDATION:
+PROPOSED TEST: Returns safely when audioCtx is null.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 04_input_audio_and_ui.txt
+================================================================================
+create_input_mapper    | INTERMEDIATE | Input Management | Multi-key action & edge mapper | NONE
+read_gamepad_state     | INTERMEDIATE | Input Management | Poll gamepad w/ deadzone       | NONE
+create_touch_button    | BASIC        | Mobile Controls  | Responsive touch action button | NONE
+create_audio_context   | BASIC        | Audio            | Unlock Web Audio API context   | NONE
+play_tone_sfx          | INTERMEDIATE | Audio            | Synth oscillator sound effect  | NONE
+play_noise_burst       | INTERMEDIATE | Audio            | White-noise explosion/impact   | NONE
+================================================================================
+END OF FILE: 04_input_audio_and_ui.txt
+================================================================================

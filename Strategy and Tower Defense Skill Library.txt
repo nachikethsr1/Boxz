@@ -1,0 +1,413 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 10: STRATEGY AND TOWER DEFENSE (10_strategy_and_tower_defense.txt)
+VERSION: 1.0
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Combine with File 01 (vec2 math, timers), File 03 (point_in_circle,
+  aabb_overlap), and File 08 (create_wave_spawner).
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: GRID PLACEMENT, TARGETING & BALLISTICS
+================================================================================
+
+=== SKILL: can_place_tower_on_tile
+NAME: Validate Tower Grid Placement
+LEVEL: BASIC
+CATEGORY: Grid Placement
+PURPOSE: Check if a grid cell is inside bounds, buildable, and unoccupied before placing a tower.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/strategy/placement.js
+DEPENDS_ON: NONE
+INPUTS: grid (0=buildable, 1=path, 2=occupied, 3=blocked), col, row
+OUTPUTS: boolean
+EXPLANATION:
+Guards against out-of-bounds indices and ensures only empty buildable tiles (0) accept structures.
+IMPLEMENTATION:
+function canPlaceTower(grid, col, row) {
+  if (row < 0 || row >= grid.length) return false;
+  if (col < 0 || col >= grid[0].length) return false;
+  return grid[row][col] === 0;
+}
+USAGE:
+if (canPlaceTower(map, col, row) && player.gold >= cost) placeTower(col, row);
+CONFIGURATION:
+0=buildable, 1=enemy path, 2=tower placed, 3=obstacle.
+LIMITATIONS:
+Does not check whether placing a tower blocks mazing paths.
+EXAMPLE:
+Highlighting a green valid tile or red invalid tile under the player's cursor.
+VALIDATION:
+PROPOSED TEST: Tile with value 1 (path) or out-of-bounds returns false; 0 returns true.
+=== END SKILL
+
+=== SKILL: occupy_grid_tile
+NAME: Occupy or Clear Grid Tile
+LEVEL: BASIC
+CATEGORY: Grid Placement
+PURPOSE: Mark a tile as occupied when building or free it when selling a structure.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/strategy/placement.js
+DEPENDS_ON: NONE
+INPUTS: grid, col, row, value (2=occupied, 0=buildable)
+OUTPUTS: boolean (true if updated)
+EXPLANATION:
+Safely mutates a single cell after verifying bounds.
+IMPLEMENTATION:
+function setTileOccupancy(grid, col, row, value = 2) {
+  if (row < 0 || row >= grid.length || col < 0 || col >= grid[0].length) return false;
+  grid[row][col] = value;
+  return true;
+}
+USAGE:
+setTileOccupancy(map, col, row, 2);
+CONFIGURATION:
+Pass 0 when selling/demolishing a tower.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Preventing two towers from being stacked on the same cell.
+VALIDATION:
+PROPOSED TEST: setTileOccupancy(grid, 1, 1, 2) sets grid[1][1] === 2.
+=== END SKILL
+
+=== SKILL: select_tower_target
+NAME: Priority Tower Target Selector
+LEVEL: INTERMEDIATE
+CATEGORY: Tower Targeting
+PURPOSE: Pick the best enemy in range using 'first', 'closest', 'strongest', or 'weakest' priority.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/strategy/targeting.js
+DEPENDS_ON: NONE
+INPUTS: tower ({x, y, range}), enemies (Array<{x, y, hp, progress}>), mode (string)
+OUTPUTS: Enemy | null
+EXPLANATION:
+Filters enemies inside tower.range using squared distance, then scores candidates by mode.
+IMPLEMENTATION:
+function selectTowerTarget(tower, enemies, mode = 'first') {
+  const rSq = tower.range * tower.range;
+  let best = null, bestScore = -Infinity;
+  for (const e of enemies) {
+    if (e.hp <= 0) continue;
+    const dx = e.x - tower.x, dy = e.y - tower.y;
+    const dSq = dx * dx + dy * dy;
+    if (dSq > rSq) continue;
+    let score = 0;
+    if (mode === 'first') score = e.progress || 0;
+    else if (mode === 'closest') score = -dSq;
+    else if (mode === 'strongest') score = e.hp;
+    else if (mode === 'weakest') score = -e.hp;
+    if (score > bestScore) { bestScore = score; best = e; }
+  }
+  return best;
+}
+USAGE:
+const target = selectTowerTarget(turret, enemies, 'first');
+CONFIGURATION:
+mode: 'first' | 'closest' | 'strongest' | 'weakest'.
+LIMITATIONS:
+Requires enemies to track numeric progress along the path for 'first' mode.
+EXAMPLE:
+Sniper towers using 'strongest' while miniguns use 'first'.
+VALIDATION:
+PROPOSED TEST: Out-of-range enemy is ignored and returns null.
+=== END SKILL
+
+=== SKILL: rotate_turret_toward
+NAME: Smooth Turret Aim Rotation
+LEVEL: BASIC
+CATEGORY: Tower Targeting
+PURPOSE: Turn a turret smoothly toward a target angle capped by turn speed.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/strategy/targeting.js
+DEPENDS_ON: NONE
+INPUTS: turret ({x, y, angle}), target ({x, y}), turnSpeed (rad/s), dt
+OUTPUTS: boolean (true if roughly aimed within 0.08 rad)
+EXPLANATION:
+Wraps angle difference to [-PI, PI] and steps by at most turnSpeed * dt.
+IMPLEMENTATION:
+function rotateTurretToward(turret, target, turnSpeed = 6, dt = 1 / 60) {
+  const desired = Math.atan2(target.y - turret.y, target.x - turret.x);
+  const diff = Math.atan2(Math.sin(desired - turret.angle), Math.cos(desired - turret.angle));
+  const step = turnSpeed * dt;
+  if (Math.abs(diff) <= step) { turret.angle = desired; return true; }
+  turret.angle += Math.sign(diff) * step;
+  return Math.abs(diff) < 0.08;
+}
+USAGE:
+if (rotateTurretToward(cannon, target, 5, dt)) fireCannon();
+CONFIGURATION:
+turnSpeed in radians per second.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Heavy artillery rotating slower than a light laser turret.
+VALIDATION:
+PROPOSED TEST: Small angle delta snaps cleanly and returns true.
+=== END SKILL
+
+=== SKILL: predict_lead_position
+NAME: Ballistic Projectile Lead Prediction
+LEVEL: ADVANCED
+CATEGORY: Tower Targeting
+PURPOSE: Estimate where a moving target will be so a projectile can intercept it.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/strategy/targeting.js
+DEPENDS_ON: NONE
+INPUTS: shooter ({x, y}), target ({x, y, vx, vy}), projectileSpeed
+OUTPUTS: {x, y}
+EXPLANATION:
+Uses a fast two-iteration time-of-flight refinement to predict intercept coordinates.
+IMPLEMENTATION:
+function predictLeadPosition(shooter, target, projectileSpeed) {
+  let tx = target.x, ty = target.y;
+  for (let i = 0; i < 2; i++) {
+    const dist = Math.hypot(tx - shooter.x, ty - shooter.y);
+    const t = dist / Math.max(1, projectileSpeed);
+    tx = target.x + (target.vx || 0) * t;
+    ty = target.y + (target.vy || 0) * t;
+  }
+  return { x: tx, y: ty };
+}
+USAGE:
+const aimAt = predictLeadPosition(tower, runner, 420);
+CONFIGURATION:
+Two iterations handle most steady-speed targets accurately.
+LIMITATIONS:
+Does not account for sudden acceleration or turning.
+EXAMPLE:
+An archer tower leading fast goblins crossing a bridge.
+VALIDATION:
+PROPOSED TEST: Stationary target (vx=0, vy=0) returns exact target {x, y}.
+=== END SKILL
+
+================================================================================
+SECTION 2: PATH FOLLOWING, ECONOMY & FOG OF WAR
+================================================================================
+
+=== SKILL: follow_lane_waypoints
+NAME: Advance Creep Along Lane Waypoints
+LEVEL: INTERMEDIATE
+CATEGORY: Tower Defense Movement
+PURPOSE: Move an enemy smoothly along an ordered list of lane waypoints and track progress.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/strategy/path.js
+DEPENDS_ON: NONE
+INPUTS: creep ({x, y, waypointIdx, speed, progress}), waypoints (Array<{x, y}>), dt
+OUTPUTS: boolean (true when end of path reached)
+EXPLANATION:
+Increments waypointIdx on arrival and adds distance moved to progress for 'first' targeting.
+IMPLEMENTATION:
+function followLaneWaypoints(creep, waypoints, dt) {
+  const idx = creep.waypointIdx || 0;
+  if (idx >= waypoints.length) return true;
+  const wp = waypoints[idx];
+  const dx = wp.x - creep.x, dy = wp.y - creep.y;
+  const dist = Math.hypot(dx, dy);
+  const step = creep.speed * dt;
+  if (dist <= step) {
+    creep.x = wp.x; creep.y = wp.y;
+    creep.progress = (creep.progress || 0) + dist;
+    creep.waypointIdx = idx + 1;
+    return creep.waypointIdx >= waypoints.length;
+  }
+  creep.x += (dx / dist) * step;
+  creep.y += (dy / dist) * step;
+  creep.progress = (creep.progress || 0) + step;
+  return false;
+}
+USAGE:
+if (followLaneWaypoints(enemy, lanePoints, dt)) loseBaseLife();
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Linear movement between waypoints.
+EXAMPLE:
+Enemies marching along a winding canyon road toward the player's castle.
+VALIDATION:
+PROPOSED TEST: Reaching the final waypoint returns true.
+=== END SKILL
+
+=== SKILL: apply_splash_damage
+NAME: Area-of-Effect Splash Damage
+LEVEL: BASIC
+CATEGORY: Combat
+PURPOSE: Damage all enemies inside an explosion radius with optional distance falloff.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/strategy/combat.js
+DEPENDS_ON: NONE
+INPUTS: cx, cy, radius, baseDamage, enemies (Array<{x, y, hp}>)
+OUTPUTS: number (count of enemies hit)
+EXPLANATION:
+Applies damage scaled linearly from 100% at center down to 35% at the outer edge.
+IMPLEMENTATION:
+function applySplashDamage(cx, cy, radius, baseDamage, enemies) {
+  let hits = 0;
+  for (const e of enemies) {
+    const d = Math.hypot(e.x - cx, e.y - cy);
+    if (d <= radius) {
+      const falloff = 1 - 0.65 * (d / Math.max(1, radius));
+      e.hp -= Math.round(baseDamage * falloff);
+      hits++;
+    }
+  }
+  return hits;
+}
+USAGE:
+applySplashDamage(missile.x, missile.y, 64, 40, enemies);
+CONFIGURATION:
+radius in pixels, baseDamage at epicenter.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Mortar shells damaging a cluster of marching creeps.
+VALIDATION:
+PROPOSED TEST: Enemy at epicenter takes full baseDamage; enemy outside radius takes 0.
+=== END SKILL
+
+=== SKILL: create_resource_economy
+NAME: Strategy Resource Harvester & Wallet
+LEVEL: BASIC
+CATEGORY: Economy
+PURPOSE: Manage gold/mana/wood with passive income per second and atomic spending.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/strategy/economy.js
+DEPENDS_ON: NONE
+INPUTS: startAmount (number), incomePerSec (number)
+OUTPUTS: { update(dt), add(amount), spend(cost), balance() }
+EXPLANATION:
+Accumulates fractional passive income smoothly while exposing clean integer balance.
+IMPLEMENTATION:
+function createResourceEconomy(startAmount = 100, incomePerSec = 5) {
+  let amount = startAmount;
+  return {
+    update(dt) { amount += incomePerSec * dt; },
+    add(val) { amount += val; },
+    spend(cost) {
+      if (amount < cost) return false;
+      amount -= cost;
+      return true;
+    },
+    balance: () => Math.floor(amount)
+  };
+}
+USAGE:
+if (gold.spend(50)) buildTower();
+CONFIGURATION:
+incomePerSec: 0 for kill-only rewards; >0 for passive generation.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Generating energy continuously in an RTS or tower defense game.
+VALIDATION:
+PROPOSED TEST: spend(200) with balance 100 returns false and keeps balance 100.
+=== END SKILL
+
+=== SKILL: update_fog_of_war
+NAME: Reveal Tile Fog of War Radius
+LEVEL: INTERMEDIATE
+CATEGORY: Strategy Visibility
+PURPOSE: Update a 2D visibility grid (0=unseen, 1=explored, 2=visible) around friendly units.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/strategy/fog.js
+DEPENDS_ON: NONE
+INPUTS: fogGrid, units (Array<{col, row, vision}>)
+OUTPUTS: void
+EXPLANATION:
+Demotes currently visible tiles (2) to explored shroud (1), then reveals circles around units.
+IMPLEMENTATION:
+function updateFogOfWar(fogGrid, units) {
+  const rows = fogGrid.length, cols = fogGrid[0].length;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (fogGrid[r][c] === 2) fogGrid[r][c] = 1;
+    }
+  }
+  for (const u of units) {
+    const rad = u.vision || 3;
+    const rSq = rad * rad;
+    const minR = Math.max(0, u.row - rad), maxR = Math.min(rows - 1, u.row + rad);
+    const minC = Math.max(0, u.col - rad), maxC = Math.min(cols - 1, u.col + rad);
+    for (let r = minR; r <= maxR; r++) {
+      for (let c = minC; c <= maxC; c++) {
+        const dr = r - u.row, dc = c - u.col;
+        if (dr * dr + dc * dc <= rSq) fogGrid[r][c] = 2;
+      }
+    }
+  }
+}
+USAGE:
+updateFogOfWar(fog, playerUnits);
+CONFIGURATION:
+0=black unseen, 1=dim explored, 2=bright active vision.
+LIMITATIONS:
+Radial vision without line-of-sight wall occlusion.
+EXAMPLE:
+Classic RTS fog-of-war shrouding unexplored map corners.
+VALIDATION:
+PROPOSED TEST: Previously visible tile outside current unit range drops from 2 to 1.
+=== END SKILL
+
+=== SKILL: upgrade_tower_stats
+NAME: Upgrade Tower Level & Stats
+LEVEL: BASIC
+CATEGORY: Tower Defense Progression
+PURPOSE: Level up a tower with scaling damage, range, and fire rate while updating sell value.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/strategy/placement.js
+DEPENDS_ON: NONE
+INPUTS: tower ({level, damage, range, fireRate, value}), upgradeCost
+OUTPUTS: number (new level)
+EXPLANATION:
+Applies deterministic multipliers per upgrade tier and banks 70% of upgradeCost into value.
+IMPLEMENTATION:
+function upgradeTower(tower, upgradeCost = 50) {
+  tower.level = (tower.level || 1) + 1;
+  tower.damage = Math.round(tower.damage * 1.35);
+  tower.range = Math.round(tower.range * 1.12);
+  tower.fireRate = Number((tower.fireRate * 1.15).toFixed(2));
+  tower.value = (tower.value || 0) + Math.round(upgradeCost * 0.7);
+  return tower.level;
+}
+USAGE:
+if (gold.spend(cost)) upgradeTower(selectedTower, cost);
+CONFIGURATION:
+Adjust multipliers to tune balance.
+LIMITATIONS:
+No built-in max level cap; enforce in caller.
+EXAMPLE:
+Upgrading a Level 1 Archer Tower into a Level 2 Longbow Tower.
+VALIDATION:
+PROPOSED TEST: Level 1 tower with damage=10 upgrades to level 2 with damage=14.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 10_strategy_and_tower_defense.txt
+================================================================================
+can_place_tower_on_tile | BASIC        | Grid Placement   | Validate empty buildable tile   | NONE
+occupy_grid_tile        | BASIC        | Grid Placement   | Mark tile occupied/free         | NONE
+select_tower_target     | INTERMEDIATE | Tower Targeting  | First/closest/strongest target  | NONE
+rotate_turret_toward    | BASIC        | Tower Targeting  | Turn-capped smooth turret aim   | NONE
+predict_lead_position   | ADVANCED     | Tower Targeting  | Ballistic target lead solver    | NONE
+follow_lane_waypoints   | INTERMEDIATE | TD Movement      | Advance creep along waypoints   | NONE
+apply_splash_damage     | BASIC        | Combat           | Radial AoE damage with falloff  | NONE
+create_resource_economy | BASIC        | Economy          | Passive income & spend wallet   | NONE
+update_fog_of_war       | INTERMEDIATE | Visibility       | 3-state fog-of-war grid update  | NONE
+upgrade_tower_stats     | BASIC        | TD Progression   | Scale tower stats on level-up   | NONE
+================================================================================
+END OF FILE: 10_strategy_and_tower_defense.txt
+================================================================================

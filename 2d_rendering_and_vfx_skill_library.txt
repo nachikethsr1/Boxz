@@ -1,0 +1,976 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 02: 2D RENDERING AND VFX (02_2d_rendering_and_vfx.txt)
+VERSION: 1.0
+TOTAL SKILLS: 25
+================================================================================
+
+HOW TO COMBINE SKILLS
+- All Canvas skills accept a valid CanvasRenderingContext2D (ctx).
+- Load every skill in DEPENDS_ON (and their dependencies) once before the skill
+  that uses them.
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: CAMERA, LAYERS & PARALLAX
+================================================================================
+
+=== SKILL: apply_camera_transform
+NAME: Apply 2D Camera Transform
+LEVEL: BASIC
+CATEGORY: Camera & Transforms
+PURPOSE: Translate, zoom, and shake the Canvas context for world-space drawing.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/camera.js
+DEPENDS_ON: NONE
+INPUTS: ctx, viewW, viewH, cam ({x, y, zoom, shakeX, shakeY})
+OUTPUTS: void
+EXPLANATION:
+Saves the context, centers the viewport, applies zoom, and offsets by camera world
+position plus any active screen shake. Always pair with ctx.restore().
+IMPLEMENTATION:
+function applyCameraTransform(ctx, viewW, viewH, cam) {
+  ctx.save();
+  ctx.translate(viewW / 2 + (cam.shakeX || 0), viewH / 2 + (cam.shakeY || 0));
+  const z = cam.zoom || 1;
+  ctx.scale(z, z);
+  ctx.translate(-cam.x, -cam.y);
+}
+USAGE:
+applyCameraTransform(ctx, w, h, camera);
+// draw world entities here
+ctx.restore();
+CONFIGURATION:
+zoom: 1 = normal, >1 = zoomed in, <1 = zoomed out.
+LIMITATIONS:
+Assumes cam (x, y) is the world point shown at the center of the screen.
+EXAMPLE:
+Zooming smoothly in on a boss fight with impact shake.
+VALIDATION:
+PROPOSED TEST: Verify save, translate, scale, translate are called in sequence.
+=== END SKILL
+
+=== SKILL: screen_to_world
+NAME: Convert Screen Coordinates to World Coordinates
+LEVEL: INTERMEDIATE
+CATEGORY: Camera & Transforms
+PURPOSE: Turn a mouse or touch position into exact world coordinates under a camera.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/camera.js
+DEPENDS_ON: NONE
+INPUTS: screenX, screenY, viewW, viewH, cam ({x, y, zoom})
+OUTPUTS: {x, y}
+EXPLANATION:
+Inverts apply_camera_transform so clicking on a zoomed/scrolled canvas hits the right object.
+IMPLEMENTATION:
+function screenToWorld(screenX, screenY, viewW, viewH, cam) {
+  const z = cam.zoom || 1;
+  return {
+    x: (screenX - viewW / 2) / z + cam.x,
+    y: (screenY - viewH / 2) / z + cam.y
+  };
+}
+USAGE:
+const aimPos = screenToWorld(mouse.x, mouse.y, w, h, camera);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Ignores transient shake offsets to keep aiming stable.
+EXAMPLE:
+Aiming a top-down shooter weapon at the cursor inside a huge map.
+VALIDATION:
+PROPOSED TEST: Screen center (viewW/2, viewH/2) returns {x: cam.x, y: cam.y}.
+=== END SKILL
+
+=== SKILL: create_screen_shake
+NAME: Screen Shake Decay Controller
+LEVEL: INTERMEDIATE
+CATEGORY: VFX & Juice
+PURPOSE: Generate decaying camera shake offsets on explosions or heavy hits.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/render/vfx.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { add(amount), update(dt), x(), y() }
+EXPLANATION:
+Stores intensity in pixels, decays exponentially, and produces random X/Y offsets.
+IMPLEMENTATION:
+function createScreenShake() {
+  let trauma = 0, ox = 0, oy = 0;
+  return {
+    add(amount) { trauma = Math.min(24, trauma + amount); },
+    update(dt) {
+      if (trauma <= 0.1) { trauma = 0; ox = 0; oy = 0; return; }
+      ox = (Math.random() * 2 - 1) * trauma;
+      oy = (Math.random() * 2 - 1) * trauma;
+      trauma *= Math.exp(-10 * dt);
+    },
+    x: () => ox,
+    y: () => oy
+  };
+}
+USAGE:
+shake.add(8);
+shake.update(dt);
+camera.shakeX = shake.x();
+camera.shakeY = shake.y();
+CONFIGURATION:
+Max cap is 24px; decay rate is 10.
+LIMITATIONS:
+Purely visual; do not use for physics.
+EXAMPLE:
+Shaking the screen briefly when a rocket explodes.
+VALIDATION:
+PROPOSED TEST: After add(10) and update(0.016), offsets remain within [-10, 10].
+=== END SKILL
+
+=== SKILL: draw_parallax_layer
+NAME: Draw Infinite Horizontal Parallax Layer
+LEVEL: INTERMEDIATE
+CATEGORY: Camera & Backgrounds
+PURPOSE: Scroll background layers (mountains, clouds, city skylines) slower than camera.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/parallax.js
+DEPENDS_ON: NONE
+INPUTS: ctx, image, camX, factor (0..1), y, drawWidth, viewW
+OUTPUTS: void
+EXPLANATION:
+Tiles an image horizontally using modulo wrap scaled by parallax factor.
+IMPLEMENTATION:
+function drawParallaxLayer(ctx, image, camX, factor, y, drawWidth, viewW) {
+  let offset = -(camX * factor) % drawWidth;
+  if (offset > 0) offset -= drawWidth;
+  for (let x = offset; x < viewW; x += drawWidth) {
+    ctx.drawImage(image, x, y, drawWidth, image.height);
+  }
+}
+USAGE:
+drawParallaxLayer(ctx, mountainsImg, cam.x, 0.25, 120, 512, viewW);
+CONFIGURATION:
+factor: 0 = fixed sky, 0.2 = distant hills, 0.6 = midground trees.
+LIMITATIONS:
+Image must be seamless horizontally and already loaded.
+EXAMPLE:
+Creating deep atmospheric backgrounds for a 2D platformer.
+VALIDATION:
+PROPOSED TEST: Verify multiple drawImage calls tile seamlessly across viewW.
+=== END SKILL
+
+================================================================================
+SECTION 2: SPRITE & FRAME ANIMATION
+================================================================================
+
+=== SKILL: load_image_async
+NAME: Load Image With Promise
+LEVEL: BASIC
+CATEGORY: Assets & Sprites
+PURPOSE: Load a sprite sheet or texture asynchronously and wait until ready.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser DOM
+FILE: src/render/assets.js
+DEPENDS_ON: NONE
+INPUTS: src (string URL)
+OUTPUTS: Promise<HTMLImageElement>
+EXPLANATION:
+Wraps Image onload/onerror callbacks in a clean Promise for asset preloading.
+IMPLEMENTATION:
+function loadImageAsync(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Failed to load image: ${src}`));
+    img.src = src;
+  });
+}
+USAGE:
+const heroSheet = await loadImageAsync('assets/hero.png');
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Browser environment only.
+EXAMPLE:
+Preloading all sprites before starting the game loop.
+VALIDATION:
+PROPOSED TEST: Rejects with clear error when src is invalid.
+=== END SKILL
+
+=== SKILL: create_sprite_animator
+NAME: Named State Sprite Animator
+LEVEL: INTERMEDIATE
+CATEGORY: Animation
+PURPOSE: Manage multiple animations (idle, run, jump) with FPS and loop control.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/render/animator.js
+DEPENDS_ON: NONE
+INPUTS: clips ({name: {row, frames, fps, loop}})
+OUTPUTS: { play(name), update(dt), frame() }
+EXPLANATION:
+Resets frame time when switching clips and holds the last frame if loop is false.
+IMPLEMENTATION:
+function createSpriteAnimator(clips) {
+  let current = Object.keys(clips)[0], time = 0, index = 0;
+  return {
+    play(name) {
+      if (name === current || !clips[name]) return;
+      current = name; time = 0; index = 0;
+    },
+    update(dt) {
+      const clip = clips[current];
+      time += dt;
+      const raw = Math.floor(time * clip.fps);
+      index = clip.loop === false ? Math.min(raw, clip.frames - 1) : raw % clip.frames;
+    },
+    frame: () => ({ name: current, row: clips[current].row, col: index })
+  };
+}
+USAGE:
+anim.play(player.onGround ? 'run' : 'jump');
+anim.update(dt);
+CONFIGURATION:
+loop defaults to true; set loop: false for attack or death animations.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Driving a 2D character's idle, walk, and jump sprite sheet rows.
+VALIDATION:
+PROPOSED TEST: Non-looping 3-frame clip clamps at col === 2 after long update.
+=== END SKILL
+
+=== SKILL: draw_sprite_flipped
+NAME: Draw Horizontally Flipped Sprite
+LEVEL: BASIC
+CATEGORY: Assets & Sprites
+PURPOSE: Draw a sprite facing left or right without storing duplicate mirror art.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/sprites.js
+DEPENDS_ON: NONE
+INPUTS: ctx, img, sx, sy, sw, sh, dx, dy, dw, dh, flipX (boolean)
+OUTPUTS: void
+EXPLANATION:
+When flipX is true, translates to the right edge and scales X by -1.
+IMPLEMENTATION:
+function drawSpriteFlipped(ctx, img, sx, sy, sw, sh, dx, dy, dw, dh, flipX = false) {
+  if (!flipX) { ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh); return; }
+  ctx.save();
+  ctx.translate(dx + dw, dy);
+  ctx.scale(-1, 1);
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
+  ctx.restore();
+}
+USAGE:
+drawSpriteFlipped(ctx, sheet, col*32, row*32, 32, 32, x, y, 32, 32, facing < 0);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Mirroring a platformer hero when running left.
+VALIDATION:
+PROPOSED TEST: flipX=true invokes scale(-1, 1) and restores context.
+=== END SKILL
+
+=== SKILL: draw_rounded_rect
+NAME: Draw Rounded Rectangle
+LEVEL: BASIC
+CATEGORY: Primitives
+PURPOSE: Draw a smooth rounded box for UI buttons, health bars, or sci-fi props.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/primitives.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x, y, w, h, radius, fillColor, strokeColor
+OUTPUTS: void
+EXPLANATION:
+Uses quadratic curves at all four corners for crisp rounded styling.
+IMPLEMENTATION:
+function drawRoundedRect(ctx, x, y, w, h, r = 6, fillColor = '#fff', strokeColor = null) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+  if (fillColor) { ctx.fillStyle = fillColor; ctx.fill(); }
+  if (strokeColor) { ctx.strokeStyle = strokeColor; ctx.stroke(); }
+}
+USAGE:
+drawRoundedRect(ctx, 16, 16, 180, 48, 10, '#0f172a', '#38bdf8');
+CONFIGURATION:
+radius automatically clamps to half of width/height.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Drawing a polished HUD panel on canvas.
+VALIDATION:
+PROPOSED TEST: Verify closePath and fill are called without errors.
+=== END SKILL
+
+=== SKILL: draw_ring_outline
+NAME: Draw Circle Outline / Ring
+LEVEL: BASIC
+CATEGORY: Primitives
+PURPOSE: Render radar pulses, selection rings, or objective zones.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/primitives.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x, y, radius, color, lineWidth
+OUTPUTS: void
+EXPLANATION:
+Strokes a full 2*PI arc centered at (x, y).
+IMPLEMENTATION:
+function drawRing(ctx, x, y, radius, color = '#22c55e', lineWidth = 2) {
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.stroke();
+}
+USAGE:
+drawRing(ctx, mission.targetX, mission.targetY, mission.radius, '#22c55e', 3);
+CONFIGURATION:
+lineWidth, color.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Highlighting a mission destination ring on the ground.
+VALIDATION:
+PROPOSED TEST: Verify arc and stroke are invoked.
+=== END SKILL
+
+================================================================================
+SECTION 3: PARTICLES, LIGHTING, FLASHES & TRAILS
+================================================================================
+
+=== SKILL: create_particle_emitter
+NAME: Configurable Particle Emitter
+LEVEL: ADVANCED
+CATEGORY: VFX & Particles
+PURPOSE: Spawn bursts or streams of shrinking, fading particles with gravity.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/particles.js
+DEPENDS_ON: NONE
+INPUTS: maxParticles (number)
+OUTPUTS: { emit(x, y, count, opts), update(dt), render(ctx) }
+EXPLANATION:
+Supports custom speed range, spread angle, color, size, lifetime, and gravity.
+IMPLEMENTATION:
+function createParticleEmitter(maxParticles = 300) {
+  const list = [];
+  return {
+    emit(x, y, count = 12, opts = {}) {
+      const color = opts.color || '#facc15';
+      const minSpd = opts.minSpeed ?? 40, maxSpd = opts.maxSpeed ?? 160;
+      const baseAngle = opts.angle ?? 0, spread = opts.spread ?? Math.PI * 2;
+      const minLife = opts.minLife ?? 0.25, maxLife = opts.maxLife ?? 0.7;
+      const size = opts.size ?? 4, gravity = opts.gravity ?? 0;
+      for (let i = 0; i < count && list.length < maxParticles; i++) {
+        const a = baseAngle + (Math.random() - 0.5) * spread;
+        const spd = minSpd + Math.random() * (maxSpd - minSpd);
+        const life = minLife + Math.random() * (maxLife - minLife);
+        list.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life, maxLife: life, size, color, gravity });
+      }
+    },
+    update(dt) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        const p = list[i];
+        p.vy += p.gravity * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) list.splice(i, 1);
+      }
+    },
+    render(ctx) {
+      ctx.save();
+      for (const p of list) {
+        const t = Math.max(0, p.life / p.maxLife);
+        ctx.globalAlpha = t;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(0.5, p.size * t), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  };
+}
+USAGE:
+emitter.emit(x, y, 20, { color: '#fb923c', gravity: 240 });
+CONFIGURATION:
+Set spread < Math.PI/2 for directional sparks or smoke plumes.
+LIMITATIONS:
+Allocates particle objects; pair with object pooling for massive bullet hells.
+EXAMPLE:
+Sparks flying off metal on collision or dust puffs when landing a jump.
+VALIDATION:
+PROPOSED TEST: emit() adds particles; update() beyond maxLife removes them.
+=== END SKILL
+
+=== SKILL: draw_floating_text
+NAME: Floating Damage / Score Popup
+LEVEL: INTERMEDIATE
+CATEGORY: VFX & Juice
+PURPOSE: Manage and render rising text popups (e.g. "+100", "-25 HP").
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/vfx.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { spawn(x, y, text, color, life), update(dt), render(ctx) }
+EXPLANATION:
+Floats text upward while fading globalAlpha from 1 to 0.
+IMPLEMENTATION:
+function createFloatingTextSystem() {
+  const items = [];
+  return {
+    spawn(x, y, text, color = '#facc15', life = 0.9) {
+      items.push({ x, y, text, color, life, maxLife: life, vy: -48 });
+    },
+    update(dt) {
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        it.y += it.vy * dt;
+        it.life -= dt;
+        if (it.life <= 0) items.splice(i, 1);
+      }
+    },
+    render(ctx) {
+      ctx.save();
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      for (const it of items) {
+        ctx.globalAlpha = Math.max(0, it.life / it.maxLife);
+        ctx.fillStyle = it.color;
+        ctx.fillText(it.text, it.x, it.y);
+      }
+      ctx.restore();
+    }
+  };
+}
+USAGE:
+popups.spawn(enemy.x, enemy.y - 12, '-18', '#ef4444');
+CONFIGURATION:
+Adjust vy (-48) to change rise speed.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Showing RPG damage numbers or coin pickups.
+VALIDATION:
+PROPOSED TEST: Popup fades out and is removed after life expires.
+=== END SKILL
+
+=== SKILL: draw_radial_glow
+NAME: Additive Radial Glow Effect
+LEVEL: INTERMEDIATE
+CATEGORY: VFX & Lighting
+PURPOSE: Draw a soft glowing halo for lamps, explosions, or power-ups.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/lighting.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x, y, radius, innerColor, outerColor
+OUTPUTS: void
+EXPLANATION:
+Uses createRadialGradient with 'lighter' additive composite blending.
+IMPLEMENTATION:
+function drawRadialGlow(ctx, x, y, radius, innerColor = 'rgba(255,220,120,0.65)', outerColor = 'rgba(255,220,120,0)') {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+  grad.addColorStop(0, innerColor);
+  grad.addColorStop(1, outerColor);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+USAGE:
+drawRadialGlow(ctx, lamp.x, lamp.y, 90);
+CONFIGURATION:
+Match innerColor RGBA alpha to adjust brightness.
+LIMITATIONS:
+Many large gradients per frame can slow low-end mobile GPUs.
+EXAMPLE:
+Warm streetlight pools during night driving.
+VALIDATION:
+PROPOSED TEST: Verify createRadialGradient and restore are called.
+=== END SKILL
+
+=== SKILL: draw_motion_trail
+NAME: Draw Tapered Motion Trail
+LEVEL: INTERMEDIATE
+CATEGORY: VFX & Juice
+PURPOSE: Draw a fading ribbon connecting an object's recent positions.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/vfx.js
+DEPENDS_ON: NONE
+INPUTS: ctx, points (Array<{x, y}>), color, maxWidth
+OUTPUTS: void
+EXPLANATION:
+Connects oldest to newest point with increasing lineWidth and alpha.
+IMPLEMENTATION:
+function drawMotionTrail(ctx, points, color = '#38bdf8', maxWidth = 8) {
+  if (points.length < 2) return;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = color;
+  for (let i = 1; i < points.length; i++) {
+    const t = i / (points.length - 1);
+    ctx.globalAlpha = t * 0.8;
+    ctx.lineWidth = Math.max(1, maxWidth * t);
+    ctx.beginPath();
+    ctx.moveTo(points[i - 1].x, points[i - 1].y);
+    ctx.lineTo(points[i].x, points[i].y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+USAGE:
+drawMotionTrail(ctx, trailRingBuffer.toArray(), '#f472b6', 10);
+CONFIGURATION:
+color, maxWidth.
+LIMITATIONS:
+Pair with create_ring_buffer from File 01.
+EXAMPLE:
+Sword slash arcs or high-speed rocket trails.
+VALIDATION:
+PROPOSED TEST: With <2 points, exits immediately without drawing.
+=== END SKILL
+
+=== SKILL: draw_screen_flash
+NAME: Fullscreen Impact or Fade Overlay
+LEVEL: BASIC
+CATEGORY: VFX & Juice
+PURPOSE: Draw a translucent color wash over the screen for damage flashes or fades.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/vfx.js
+DEPENDS_ON: NONE
+INPUTS: ctx, viewW, viewH, color, alpha (0..1)
+OUTPUTS: void
+EXPLANATION:
+Draws a single screen-space rectangle with clamped globalAlpha.
+IMPLEMENTATION:
+function drawScreenFlash(ctx, viewW, viewH, color = '#ffffff', alpha = 0.5) {
+  if (alpha <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, alpha);
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, viewW, viewH);
+  ctx.restore();
+}
+USAGE:
+drawScreenFlash(ctx, w, h, '#ef4444', damageFlashAlpha);
+CONFIGURATION:
+Use '#000000' for fade-to-black transitions, '#ef4444' for hurt flashes.
+LIMITATIONS:
+Draw after restoring camera transform.
+EXAMPLE:
+Flashing red briefly when the player takes damage.
+VALIDATION:
+PROPOSED TEST: alpha=0 does not invoke fillRect.
+=== END SKILL
+
+=== SKILL: draw_vignette
+NAME: Draw Atmospheric Vignette
+LEVEL: BASIC
+CATEGORY: VFX & Lighting
+PURPOSE: Darken screen edges softly to focus the player's eye on the center.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/lighting.js
+DEPENDS_ON: NONE
+INPUTS: ctx, viewW, viewH, strength (0..1)
+OUTPUTS: void
+EXPLANATION:
+Draws a radial gradient transparent in the center and dark at the corners.
+IMPLEMENTATION:
+function drawVignette(ctx, viewW, viewH, strength = 0.45) {
+  const cx = viewW / 2, cy = viewH / 2;
+  const r = Math.hypot(cx, cy);
+  const grad = ctx.createRadialGradient(cx, cy, r * 0.45, cx, cy, r);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(1, `rgba(0,0,0,${strength})`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, viewW, viewH);
+}
+USAGE:
+drawVignette(ctx, w, h, 0.5);
+CONFIGURATION:
+strength: 0.2 (subtle) to 0.8 (horror/noir).
+LIMITATIONS:
+Call in screen space after camera restore.
+EXAMPLE:
+Adding moody lighting to a dungeon crawler or night city.
+VALIDATION:
+PROPOSED TEST: Verifies gradient fill covers (0, 0, viewW, viewH).
+=== END SKILL
+
+=== SKILL: draw_health_pip_row
+NAME: Draw Discrete Heart/Shield Pips
+LEVEL: BASIC
+CATEGORY: HUD & UI Rendering
+PURPOSE: Render health as a row of filled and empty circles/pips.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/hud.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x, y, current, max, radius, gap, activeColor, emptyColor
+OUTPUTS: void
+EXPLANATION:
+Simple visual alternative to continuous bars for platformers and arcade games.
+IMPLEMENTATION:
+function drawHealthPips(ctx, x, y, current, max, radius = 7, gap = 20, activeColor = '#ef4444', emptyColor = '#334155') {
+  for (let i = 0; i < max; i++) {
+    ctx.beginPath();
+    ctx.arc(x + i * gap, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = i < current ? activeColor : emptyColor;
+    ctx.fill();
+  }
+}
+USAGE:
+drawHealthPips(ctx, 24, 24, player.hearts, player.maxHearts);
+CONFIGURATION:
+Adjust radius and gap for mobile legibility.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Showing 3 of 5 remaining lives in an arcade shooter.
+VALIDATION:
+PROPOSED TEST: current=2, max=4 draws 2 active and 2 empty arcs.
+=== END SKILL
+
+=== SKILL: draw_drop_shadow
+NAME: Draw Soft Elliptical Drop Shadow
+LEVEL: BASIC
+CATEGORY: VFX & Juice
+PURPOSE: Ground floating characters, items, and vehicles with a contact shadow.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/vfx.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x, y, radiusX, radiusY, alpha
+OUTPUTS: void
+EXPLANATION:
+Draws a translucent dark ellipse beneath an entity to convey height off the ground.
+IMPLEMENTATION:
+function drawDropShadow(ctx, x, y, radiusX = 14, radiusY = 6, alpha = 0.35) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = '#000000';
+  ctx.beginPath();
+  ctx.ellipse(x, y, radiusX, radiusY, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+USAGE:
+drawDropShadow(ctx, player.x, groundY, 14, 5, 0.35);
+CONFIGURATION:
+Shrink radiusX slightly as jump height increases.
+LIMITATIONS:
+Requires CanvasRenderingContext2D.ellipse.
+EXAMPLE:
+Showing how high a platformer character is above a ledge.
+VALIDATION:
+PROPOSED TEST: Verifies ellipse and fill are invoked.
+=== END SKILL
+
+=== SKILL: render_offscreen_cache
+NAME: Pre-Render Static Scene to Offscreen Canvas
+LEVEL: ADVANCED
+CATEGORY: Optimization
+PURPOSE: Bake complex static tiles or backgrounds once into an offscreen buffer.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser DOM with HTML5 Canvas
+FILE: src/render/cache.js
+DEPENDS_ON: NONE
+INPUTS: width, height, drawFn(ctx)
+OUTPUTS: HTMLCanvasElement
+EXPLANATION:
+Avoids redrawing hundreds of static shapes every frame; blit the cache with one drawImage.
+IMPLEMENTATION:
+function bakeToOffscreenCanvas(width, height, drawFn) {
+  const off = document.createElement('canvas');
+  off.width = width;
+  off.height = height;
+  const octx = off.getContext('2d');
+  drawFn(octx);
+  return off;
+}
+USAGE:
+const mapImg = bakeToOffscreenCanvas(1024, 1024, drawStaticMap);
+// per frame: ctx.drawImage(mapImg, 0, 0);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Max canvas size depends on browser/GPU limits (typically 4096–16384px).
+EXAMPLE:
+Baking an entire city block's sidewalks and road markings once at load time.
+VALIDATION:
+PROPOSED TEST: Verify returned canvas matches requested width/height.
+=== END SKILL
+
+=== SKILL: draw_tilemap_visible
+NAME: Render Only Visible Tilemap Cells
+LEVEL: ADVANCED
+CATEGORY: Optimization
+PURPOSE: Draw only tiles inside the camera view rectangle for smooth large worlds.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/tilemap.js
+DEPENDS_ON: NONE
+INPUTS: ctx, grid, tileSize, camX, camY, viewW, viewH, drawTileFn(ctx, tile, x, y)
+OUTPUTS: void
+EXPLANATION:
+Computes min/max visible column and row indices so offscreen tiles are skipped completely.
+IMPLEMENTATION:
+function drawVisibleTilemap(ctx, grid, tileSize, camX, camY, viewW, viewH, drawTileFn) {
+  const rows = grid.length, cols = grid[0].length;
+  const startC = Math.max(0, Math.floor((camX - viewW / 2) / tileSize));
+  const endC = Math.min(cols - 1, Math.floor((camX + viewW / 2) / tileSize));
+  const startR = Math.max(0, Math.floor((camY - viewH / 2) / tileSize));
+  const endR = Math.min(rows - 1, Math.floor((camY + viewH / 2) / tileSize));
+  for (let r = startR; r <= endR; r++) {
+    for (let c = startC; c <= endC; c++) {
+      drawTileFn(ctx, grid[r][c], c * tileSize, r * tileSize);
+    }
+  }
+}
+USAGE:
+drawVisibleTilemap(ctx, map, 32, cam.x, cam.y, w, h, myDrawTile);
+CONFIGURATION:
+Works with any grid[row][col] format.
+LIMITATIONS:
+Assumes camX/camY is camera center at zoom=1.
+EXAMPLE:
+Rendering a 200x200 tile RPG world at a steady 60 FPS.
+VALIDATION:
+PROPOSED TEST: Camera far away calls drawTileFn zero times.
+=== END SKILL
+
+=== SKILL: draw_pixel_grid_overlay
+NAME: Draw Debug Tile/World Grid
+LEVEL: BASIC
+CATEGORY: Debug Rendering
+PURPOSE: Overlay a subtle coordinate grid for aligning levels and collisions.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/debug.js
+DEPENDS_ON: NONE
+INPUTS: ctx, width, height, cellSize, color
+OUTPUTS: void
+EXPLANATION:
+Draws vertical and horizontal hairlines every cellSize pixels.
+IMPLEMENTATION:
+function drawDebugGrid(ctx, width, height, cellSize = 32, color = 'rgba(255,255,255,0.12)') {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = 0; x <= width; x += cellSize) { ctx.moveTo(x, 0); ctx.lineTo(x, height); }
+  for (let y = 0; y <= height; y += cellSize) { ctx.moveTo(0, y); ctx.lineTo(width, y); }
+  ctx.stroke();
+  ctx.restore();
+}
+USAGE:
+if (debug) drawDebugGrid(ctx, worldW, worldH, 64);
+CONFIGURATION:
+cellSize, color.
+LIMITATIONS:
+Keep disabled in release builds.
+EXAMPLE:
+Aligning platformer jump gaps during level design.
+VALIDATION:
+PROPOSED TEST: Verifies stroke is called once per grid pass.
+=== END SKILL
+
+=== SKILL: draw_directional_arrow
+NAME: Draw Directional Indicator Arrow
+LEVEL: BASIC
+CATEGORY: Primitives & HUD
+PURPOSE: Draw a rotated triangle arrow pointing toward a target or objective.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/hud.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x, y, angle, size, color
+OUTPUTS: void
+EXPLANATION:
+Translates and rotates locally, then fills a crisp forward-pointing chevron/triangle.
+IMPLEMENTATION:
+function drawArrow(ctx, x, y, angle, size = 12, color = '#facc15') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(size, 0);
+  ctx.lineTo(-size * 0.7, -size * 0.55);
+  ctx.lineTo(-size * 0.7, size * 0.55);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+USAGE:
+drawArrow(ctx, player.x, player.y - 36, angleToMission, 12, '#facc15');
+CONFIGURATION:
+size, color.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Pointing toward an offscreen objective in an open-world game.
+VALIDATION:
+PROPOSED TEST: Verify translate, rotate, fill, and restore execute cleanly.
+=== END SKILL
+
+=== SKILL: draw_line_of_sight_cone
+NAME: Draw Translucent Vision Cone
+LEVEL: INTERMEDIATE
+CATEGORY: Debug & Stealth VFX
+PURPOSE: Visualize an enemy or guard's detection cone on the canvas.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/lighting.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x, y, facing, range, fovRadians, color
+OUTPUTS: void
+EXPLANATION:
+Draws a filled pie slice centered on facing angle.
+IMPLEMENTATION:
+function drawVisionCone(ctx, x, y, facing, range = 160, fovRadians = Math.PI / 3, color = 'rgba(239,68,68,0.22)') {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.arc(x, y, range, facing - fovRadians / 2, facing + fovRadians / 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+USAGE:
+drawVisionCone(ctx, guard.x, guard.y, guard.angle, 180, Math.PI / 3);
+CONFIGURATION:
+Change color to yellow/red when alert state rises.
+LIMITATIONS:
+Does not clip against walls (purely radial sector).
+EXAMPLE:
+Stealth-game guard search cones or security cameras.
+VALIDATION:
+PROPOSED TEST: Verifies arc and closePath are called.
+=== END SKILL
+
+=== SKILL: draw_progress_arc
+NAME: Draw Circular Cooldown / Progress Ring
+LEVEL: INTERMEDIATE
+CATEGORY: HUD & UI Rendering
+PURPOSE: Render a radial fill arc showing cooldown, stamina, or capture progress.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/hud.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x, y, radius, progress (0..1), color, lineWidth
+OUTPUTS: void
+EXPLANATION:
+Starts at -PI/2 (12 o'clock) and sweeps clockwise proportional to progress.
+IMPLEMENTATION:
+function drawProgressArc(ctx, x, y, radius, progress, color = '#38bdf8', lineWidth = 4) {
+  const p = Math.max(0, Math.min(1, progress));
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = lineWidth;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
+  ctx.stroke();
+  ctx.restore();
+}
+USAGE:
+drawProgressArc(ctx, 64, 64, 22, dashReadyRatio);
+CONFIGURATION:
+progress clamped to [0, 1].
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Showing dash ability recharge around a player or HUD button.
+VALIDATION:
+PROPOSED TEST: progress=0.5 sweeps exactly Math.PI radians.
+=== END SKILL
+
+=== SKILL: set_pixel_art_smoothing
+NAME: Toggle Crisp Pixel-Art Scaling
+LEVEL: BASIC
+CATEGORY: Assets & Sprites
+PURPOSE: Disable blurry bilinear interpolation when scaling retro pixel art.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: HTML Canvas 2D in a browser
+FILE: src/render/sprites.js
+DEPENDS_ON: NONE
+INPUTS: ctx, crisp (boolean)
+OUTPUTS: void
+EXPLANATION:
+Sets ctx.imageSmoothingEnabled to false for crisp pixels or true for smooth art.
+IMPLEMENTATION:
+function setCrispPixelArt(ctx, crisp = true) {
+  ctx.imageSmoothingEnabled = !crisp;
+}
+USAGE:
+setCrispPixelArt(ctx, true);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Call again after resizing a canvas element.
+EXAMPLE:
+Scaling 16x16 retro sprites up to 48x48 cleanly.
+VALIDATION:
+PROPOSED TEST: setCrispPixelArt(ctx, true) sets ctx.imageSmoothingEnabled === false.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 02_2d_rendering_and_vfx.txt
+================================================================================
+apply_camera_transform  | BASIC        | Camera & Transforms | Apply zoom, pan & shake        | NONE
+screen_to_world         | INTERMEDIATE | Camera & Transforms | Invert screen pos to world     | NONE
+create_screen_shake     | INTERMEDIATE | VFX & Juice         | Decaying trauma shake          | NONE
+draw_parallax_layer     | INTERMEDIATE | Camera & Backgrounds| Infinite scrolling parallax    | NONE
+load_image_async        | BASIC        | Assets & Sprites    | Promise image loader           | NONE
+create_sprite_animator  | INTERMEDIATE | Animation           | Named clip frame animator      | NONE
+draw_sprite_flipped     | BASIC        | Assets & Sprites    | Horizontal mirror sprite draw  | NONE
+draw_rounded_rect       | BASIC        | Primitives          | Rounded box shape              | NONE
+draw_ring_outline       | BASIC        | Primitives          | Stroked circle ring            | NONE
+create_particle_emitter | ADVANCED     | VFX & Particles     | Full burst/stream emitter      | NONE
+draw_floating_text      | INTERMEDIATE | VFX & Juice         | Rising damage/score popups     | NONE
+draw_radial_glow        | INTERMEDIATE | VFX & Lighting      | Additive radial light halo     | NONE
+draw_motion_trail       | INTERMEDIATE | VFX & Juice         | Fading position ribbon         | NONE
+draw_screen_flash       | BASIC        | VFX & Juice         | Hurt/fade screen wash          | NONE
+draw_vignette           | BASIC        | VFX & Lighting      | Corner-darkening vignette      | NONE
+draw_health_pip_row     | BASIC        | HUD & UI Rendering  | Discrete heart/shield pips     | NONE
+draw_drop_shadow        | BASIC        | VFX & Juice         | Elliptical contact shadow      | NONE
+render_offscreen_cache  | ADVANCED     | Optimization        | Bake static art to offscreen   | NONE
+draw_tilemap_visible    | ADVANCED     | Optimization        | Viewport-culled tilemap draw   | NONE
+draw_pixel_grid_overlay | BASIC        | Debug Rendering     | Debug coordinate grid          | NONE
+draw_directional_arrow  | BASIC        | Primitives & HUD    | Rotated target arrow           | NONE
+draw_line_of_sight_cone | INTERMEDIATE | Debug & Stealth VFX | Vision cone sector             | NONE
+draw_progress_arc       | INTERMEDIATE | HUD & UI Rendering  | Circular cooldown ring         | NONE
+set_pixel_art_smoothing | BASIC        | Assets & Sprites    | Toggle crisp pixel scaling     | NONE
+================================================================================
+END OF FILE: 02_2d_rendering_and_vfx.txt
+================================================================================

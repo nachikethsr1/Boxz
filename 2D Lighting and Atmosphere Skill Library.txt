@@ -1,0 +1,450 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 16: 2D LIGHTING AND ATMOSPHERE (16_2d_lighting_and_atmosphere.txt)
+VERSION: 1.0
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Combine with File 02 (offscreen canvas cache, particles) and File 15
+  (pulse_sine_value, draw_contact_shadow).
+- Keeps consistent entity fields ({ x, y, vx, vy, width, height, radius, angle }).
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: DARKNESS OVERLAYS, RADIAL LIGHTS & CONES
+================================================================================
+
+=== SKILL: create_darkness_layer
+NAME: Offscreen Darkness & Light Cutout Layer
+LEVEL: INTERMEDIATE
+CATEGORY: 2D Lighting
+PURPOSE: Render an ambient darkness mask and punch radial light holes using destination-out.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/lighting/darkness.js
+DEPENDS_ON: NONE
+INPUTS: width, height
+OUTPUTS: { resize(w, h), render(targetCtx, ambientColor, lights) }
+EXPLANATION:
+Uses an offscreen canvas so darkness and radial light gradients composite cleanly over the scene.
+IMPLEMENTATION:
+function createDarknessLayer(width = 800, height = 600) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const lctx = canvas.getContext('2d');
+  return {
+    resize(w, h) {
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+    },
+    render(targetCtx, ambientColor = 'rgba(6, 10, 24, 0.78)', lights = []) {
+      lctx.globalCompositeOperation = 'source-over';
+      lctx.clearRect(0, 0, canvas.width, canvas.height);
+      lctx.fillStyle = ambientColor;
+      lctx.fillRect(0, 0, canvas.width, canvas.height);
+      lctx.globalCompositeOperation = 'destination-out';
+      for (const l of lights) {
+        const r = Math.max(4, l.radius || 90);
+        const grad = lctx.createRadialGradient(l.x, l.y, r * 0.1, l.x, l.y, r);
+        grad.addColorStop(0, `rgba(0,0,0,${l.strength ?? 1})`);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        lctx.fillStyle = grad;
+        lctx.beginPath();
+        lctx.arc(l.x, l.y, r, 0, Math.PI * 2);
+        lctx.fill();
+      }
+      targetCtx.drawImage(canvas, 0, 0);
+    }
+  };
+}
+USAGE:
+darkness.render(ctx, 'rgba(8, 12, 28, 0.82)', [{ x: px - camX, y: py - camY, radius: 130 }]);
+CONFIGURATION:
+Adjust ambientColor alpha for dusk, night, or deep caves.
+LIMITATIONS:
+Requires browser Canvas 2D and offscreen element.
+EXAMPLE:
+Illuminating a player lantern and torches inside a dark dungeon.
+VALIDATION:
+PROPOSED TEST: resize(640, 480) updates offscreen dimensions cleanly.
+=== END SKILL
+
+=== SKILL: draw_flashlight_cone
+NAME: Directional Flashlight / Headlight Beam
+LEVEL: INTERMEDIATE
+CATEGORY: 2D Lighting
+PURPOSE: Draw a soft angled spotlight cone from an origin along a heading angle.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/lighting/cone.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x, y, angle, length, spreadRad, color
+OUTPUTS: void
+EXPLANATION:
+Clips or fills a wedge sector with a radial gradient fading toward the beam tip.
+IMPLEMENTATION:
+function drawLightCone(ctx, x, y, angle = 0, length = 220, spreadRad = 0.55, color = 'rgba(254, 240, 138, 0.24)') {
+  ctx.save();
+  const grad = ctx.createRadialGradient(x, y, 6, x, y, length);
+  grad.addColorStop(0, color);
+  grad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.arc(x, y, length, angle - spreadRad / 2, angle + spreadRad / 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+USAGE:
+drawLightCone(ctx, car.x - camX, car.y - camY, car.angle, 240, 0.6);
+CONFIGURATION:
+Tune length, spreadRad, and rgba color tint.
+LIMITATIONS:
+Does not occlude against walls automatically.
+EXAMPLE:
+Vehicle headlights at night or a stealth guard's flashlight beam.
+VALIDATION:
+PROPOSED TEST: Runs without throwing on a mock 2D context.
+=== END SKILL
+
+=== SKILL: draw_radial_glow
+NAME: Additive Radial Light Halo
+LEVEL: BASIC
+CATEGORY: 2D Lighting
+PURPOSE: Draw a warm glowing orb behind lamps, explosions, lava, or magic pickups.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/lighting/glow.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x, y, radius, innerColor, outerColor
+OUTPUTS: void
+EXPLANATION:
+Uses lighter blend mode with a radial gradient for vibrant light bloom.
+IMPLEMENTATION:
+function drawRadialGlow(ctx, x, y, radius = 64, innerColor = 'rgba(251, 191, 36, 0.45)', outerColor = 'rgba(251, 191, 36, 0)') {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const grad = ctx.createRadialGradient(x, y, 1, x, y, Math.max(2, radius));
+  grad.addColorStop(0, innerColor);
+  grad.addColorStop(1, outerColor);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(2, radius), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+USAGE:
+drawRadialGlow(ctx, lantern.x - camX, lantern.y - camY, 72);
+CONFIGURATION:
+Customize radius and rgba stops.
+LIMITATIONS:
+Assumes CanvasRenderingContext2D.
+EXAMPLE:
+Adding warm light bloom around streetlamps, fires, or power orbs.
+VALIDATION:
+PROPOSED TEST: Runs cleanly with default parameters.
+=== END SKILL
+
+=== SKILL: compute_day_night_tint
+NAME: Day-Night Cycle Ambient Color
+LEVEL: INTERMEDIATE
+CATEGORY: Atmosphere
+PURPOSE: Interpolate sky/ambient rgba colors across a 0..1 day-night time cycle.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/lighting/cycle.js
+DEPENDS_ON: NONE
+INPUTS: phase01 (number in [0, 1])
+OUTPUTS: { rgba: string, darknessAlpha: number }
+EXPLANATION:
+Smoothly cycles through morning/day, sunset/dusk, and midnight darkness.
+IMPLEMENTATION:
+function getDayNightAmbient(phase01 = 0) {
+  const p = ((phase01 % 1) + 1) % 1;
+  const nightWave = Math.pow(Math.max(0, -Math.cos(p * Math.PI * 2)), 1.5);
+  const duskWave = Math.exp(-Math.pow((p - 0.72) / 0.1, 2));
+  const alpha = Number((0.08 + nightWave * 0.68 + duskWave * 0.18).toFixed(2));
+  const r = Math.round(12 + duskWave * 95);
+  const g = Math.round(18 + duskWave * 45);
+  const b = Math.round(42 + nightWave * 28);
+  return {
+    rgba: `rgba(${r}, ${g}, ${b}, ${Math.min(0.85, alpha)})`,
+    darknessAlpha: Math.min(0.85, alpha)
+  };
+}
+USAGE:
+const amb = getDayNightAmbient(clock01);
+CONFIGURATION:
+phase01: 0 = noon, ~0.72 = sunset, 0.5 = midnight.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Shifting a top-down town or open world from bright day to warm sunset and night.
+VALIDATION:
+PROPOSED TEST: Returns valid rgba string and darknessAlpha in [0, 0.85].
+=== END SKILL
+
+=== SKILL: draw_screen_vignette
+NAME: Subtle Edge Screen Vignette
+LEVEL: BASIC
+CATEGORY: Atmosphere
+PURPOSE: Frame the viewport with soft darkened corners to focus attention on the center.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/lighting/vignette.js
+DEPENDS_ON: NONE
+INPUTS: ctx, width, height, strength (0..1)
+OUTPUTS: void
+EXPLANATION:
+Draws a full-screen radial gradient from transparent center to soft dark corners.
+IMPLEMENTATION:
+function drawVignette(ctx, width, height, strength = 0.35) {
+  ctx.save();
+  const cx = width * 0.5, cy = height * 0.5;
+  const innerR = Math.min(width, height) * 0.35;
+  const outerR = Math.hypot(cx, cy);
+  const grad = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+  grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  grad.addColorStop(1, `rgba(0, 0, 0, ${Math.max(0, Math.min(0.9, strength))})`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+USAGE:
+drawVignette(ctx, canvas.width, canvas.height, 0.3);
+CONFIGURATION:
+strength: 0.2 (subtle) to 0.65 (moody/low-HP tension).
+LIMITATIONS:
+Assumes CanvasRenderingContext2D.
+EXAMPLE:
+Adding cinematic depth to adventure, horror, or arena games.
+VALIDATION:
+PROPOSED TEST: Runs cleanly for standard viewport dimensions.
+=== END SKILL
+
+================================================================================
+SECTION 2: WEATHER PARTICLES & ATMOSPHERIC LAYERS
+================================================================================
+
+=== SKILL: create_weather_system
+NAME: Weather Particle Emitter (Rain, Snow, Embers)
+LEVEL: INTERMEDIATE
+CATEGORY: Atmosphere
+PURPOSE: Simulate continuous falling rain, drifting snow, or rising embers across the screen.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/lighting/weather.js
+DEPENDS_ON: NONE
+INPUTS: mode ('rain'|'snow'|'ember'), count, width, height, random
+OUTPUTS: { resize(w, h), update(dt), draw(ctx) }
+EXPLANATION:
+Recycles particles across viewport bounds so weather runs at constant memory cost.
+IMPLEMENTATION:
+function createWeatherSystem(mode = 'rain', count = 90, width = 800, height = 600, random = Math.random) {
+  let w = width, h = height;
+  function makeParticle(spawnAnywhere = true) {
+    const x = random() * w;
+    const y = spawnAnywhere ? random() * h : (mode === 'ember' ? h + 8 : -8);
+    if (mode === 'snow') {
+      return { x, y, vx: -15 + random() * 30, vy: 28 + random() * 35, size: 2 + random() * 2.5, phase: random() * 6.28 };
+    }
+    if (mode === 'ember') {
+      return { x, y, vx: -18 + random() * 36, vy: -(35 + random() * 45), size: 2 + random() * 2, phase: random() * 6.28 };
+    }
+    return { x, y, vx: -75, vy: 420 + random() * 140, len: 10 + random() * 8 };
+  }
+  const drops = Array.from({ length: count }, () => makeParticle(true));
+  return {
+    resize(nw, nh) { w = nw; h = nh; },
+    update(dt) {
+      for (let i = 0; i < drops.length; i++) {
+        const p = drops[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (mode === 'snow' || mode === 'ember') {
+          p.phase += dt * 3;
+          p.x += Math.sin(p.phase) * 14 * dt;
+        }
+        if (p.y > h + 16 || p.y < -24 || p.x < -24 || p.x > w + 24) {
+          drops[i] = makeParticle(false);
+        }
+      }
+    },
+    draw(ctx) {
+      ctx.save();
+      for (const p of drops) {
+        if (mode === 'rain') {
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x + p.vx * 0.025, p.y + p.len);
+          ctx.stroke();
+        } else if (mode === 'ember') {
+          ctx.fillStyle = 'rgba(251, 146, 60, 0.75)';
+          ctx.fillRect(p.x, p.y, p.size, p.size);
+        } else {
+          ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+  };
+}
+USAGE:
+const weather = createWeatherSystem('rain', 110, canvas.width, canvas.height);
+weather.update(dt);
+weather.draw(ctx);
+CONFIGURATION:
+mode: 'rain' | 'snow' | 'ember'.
+LIMITATIONS:
+Screen-space particles; pair with camera offset if world-locked motion is desired.
+EXAMPLE:
+Adding rainy nights, snowy peaks, or volcanic ash embers.
+VALIDATION:
+PROPOSED TEST: update(0.1) advances particle positions without throwing.
+=== END SKILL
+
+=== SKILL: create_fog_drift_layer
+NAME: Drifting Mist & Fog Bands
+LEVEL: BASIC
+CATEGORY: Atmosphere
+PURPOSE: Render soft drifting mist bands that scroll gently across a scene.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/lighting/fog.js
+DEPENDS_ON: NONE
+INPUTS: bandCount (default 4), speedPxPerSec (default 14)
+OUTPUTS: { update(dt), draw(ctx, width, height, color) }
+EXPLANATION:
+Moves horizontal mist bands with wrapped phase offsets so fog feels alive and layered.
+IMPLEMENTATION:
+function createFogBands(bandCount = 4, speedPxPerSec = 14) {
+  const bands = Array.from({ length: bandCount }, (_, i) => ({
+    yRatio: (i + 0.5) / bandCount,
+    hRatio: 0.14 + (i % 2) * 0.06,
+    offset: i * 180,
+    speed: speedPxPerSec * (0.7 + (i % 3) * 0.25)
+  }));
+  return {
+    update(dt) {
+      for (const b of bands) b.offset += b.speed * dt;
+    },
+    draw(ctx, width, height, color = 'rgba(226, 232, 240, 0.08)') {
+      ctx.save();
+      ctx.fillStyle = color;
+      for (const b of bands) {
+        const bh = Math.max(8, height * b.hRatio);
+        const by = height * b.yRatio - bh * 0.5;
+        const shift = ((b.offset % width) + width) % width;
+        ctx.fillRect(-shift, by, width, bh);
+        ctx.fillRect(width - shift, by, width, bh);
+      }
+      ctx.restore();
+    }
+  };
+}
+USAGE:
+fog.update(dt);
+fog.draw(ctx, canvas.width, canvas.height);
+CONFIGURATION:
+Adjust bandCount, speedPxPerSec, and soft rgba color.
+LIMITATIONS:
+Assumes CanvasRenderingContext2D.
+EXAMPLE:
+Drifting valley mist, swamp fog, or moody atmospheric haze.
+VALIDATION:
+PROPOSED TEST: update(1) advances band offsets smoothly.
+=== END SKILL
+
+=== SKILL: draw_light_shafts
+NAME: Diagonal Sun / God-Ray Shafts
+LEVEL: BASIC
+CATEGORY: 2D Lighting
+PURPOSE: Draw angled translucent light beams across forest canopies or windows.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/lighting/shafts.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x, y, width, height, angleDeg, color
+OUTPUTS: void
+EXPLANATION:
+Rotates a soft gradient rectangle to cast slanted light shafts across the view.
+IMPLEMENTATION:
+function drawLightShaft(ctx, x, y, width = 90, height = 360, angleDeg = 22, color = 'rgba(254, 249, 195, 0.12)') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((angleDeg * Math.PI) / 180);
+  const grad = ctx.createLinearGradient(0, 0, 0, height);
+  grad.addColorStop(0, color);
+  grad.addColorStop(1, 'rgba(254, 249, 195, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(-width / 2, 0, width, height);
+  ctx.restore();
+}
+USAGE:
+drawLightShaft(ctx, 240, 0, 110, 420, 24);
+CONFIGURATION:
+Customize position, dimensions, angleDeg, and rgba tint.
+LIMITATIONS:
+Assumes CanvasRenderingContext2D.
+EXAMPLE:
+Sunlight filtering through trees or dungeon skylights.
+VALIDATION:
+PROPOSED TEST: Runs without throwing on a mock 2D context.
+=== END SKILL
+
+=== SKILL: create_ambient_pulse_light
+NAME: Flickering Torch / Lantern Light Radius
+LEVEL: BASIC
+CATEGORY: 2D Lighting
+PURPOSE: Modulate a point light's radius gently to simulate a live flame or lantern.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/lighting/flicker.js
+DEPENDS_ON: NONE
+INPUTS: baseRadius (default 95), jitter (default 8), timeSec
+OUTPUTS: number (current radius)
+EXPLANATION:
+Combines two sine frequencies so torch flicker feels organic rather than mechanical.
+IMPLEMENTATION:
+function computeFlickerRadius(baseRadius = 95, jitter = 8, timeSec = 0) {
+  const wave = Math.sin(timeSec * 11) * 0.65 + Math.sin(timeSec * 23) * 0.35;
+  return Math.max(8, baseRadius + wave * jitter);
+}
+USAGE:
+const r = computeFlickerRadius(100, 9, elapsed);
+CONFIGURATION:
+baseRadius and jitter in pixels.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Giving wall torches, campfires, and street lanterns subtle living flicker.
+VALIDATION:
+PROPOSED TEST: Always returns >= 8 and stays near baseRadius +/- jitter.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 16_2d_lighting_and_atmosphere.txt
+================================================================================
+create_darkness_layer   | INTERMEDIATE | 2D Lighting | Offscreen darkness & cutouts  | NONE
+draw_flashlight_cone    | INTERMEDIATE | 2D Lighting | Angled spotlight cone beam    | NONE
+draw_radial_glow        | BASIC        | 2D Lighting | Additive warm light halo      | NONE
+compute_day_night_tint  | INTERMEDIATE | Atmosphere  | Day/dusk/night ambient tint   | NONE
+draw_screen_vignette    | BASIC        | Atmosphere  | Soft darkened viewport edges  | NONE
+create_weather_system   | INTERMEDIATE | Atmosphere  | Rain, snow & ember particles  | NONE
+create_fog_drift_layer  | BASIC        | Atmosphere  | Scrolling horizontal fog bands| NONE
+draw_light_shafts       | BASIC        | 2D Lighting | Diagonal sunbeam shafts       | NONE
+create_ambient_pulse_light| BASIC      | 2D Lighting | Organic flame radius flicker  | NONE
+================================================================================
+END OF FILE: 16_2d_lighting_and_atmosphere.txt
+================================================================================

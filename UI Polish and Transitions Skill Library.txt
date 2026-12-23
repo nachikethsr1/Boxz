@@ -1,0 +1,523 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 17: UI POLISH AND TRANSITIONS (17_ui_polish_and_transitions.txt)
+VERSION: 1.0
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Combine with File 14 (state machine, event bus) and File 15 (easing, pulse).
+- Keeps consistent entity and HUD fields ({ x, y, width, height }).
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: BARS, COUNTERS & FEEDBACK INDICATORS
+================================================================================
+
+=== SKILL: create_smooth_bar
+NAME: Lagging Delayed Health / Energy Bar
+LEVEL: INTERMEDIATE
+CATEGORY: HUD & Meters
+PURPOSE: Render a primary bar plus a trailing damage/drain bar for crisp arcade feedback.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ui/bar.js
+DEPENDS_ON: NONE
+INPUTS: initialRatio (0..1, default 1), lagSpeed (default 1.4)
+OUTPUTS: { update(targetRatio, dt), draw(ctx, x, y, w, h, opts) }
+EXPLANATION:
+Immediate fill tracks targetRatio while a trailing bar eases down smoothly behind it.
+IMPLEMENTATION:
+function createSmoothBar(initialRatio = 1, lagSpeed = 1.4) {
+  let trail = Math.max(0, Math.min(1, initialRatio));
+  let current = trail;
+  return {
+    update(targetRatio, dt) {
+      current = Math.max(0, Math.min(1, targetRatio));
+      if (trail > current) {
+        trail = Math.max(current, trail - lagSpeed * dt);
+      } else {
+        trail = current;
+      }
+    },
+    draw(ctx, x, y, w, h, opts = {}) {
+      const bg = opts.bg || '#1e293b';
+      const trailColor = opts.trailColor || '#f97316';
+      const fillColor = opts.fillColor || '#22c55e';
+      const border = opts.border || '#f8fafc';
+      ctx.save();
+      ctx.fillStyle = bg;
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = trailColor;
+      ctx.fillRect(x, y, w * trail, h);
+      ctx.fillStyle = fillColor;
+      ctx.fillRect(x, y, w * current, h);
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, w, h);
+      ctx.restore();
+    }
+  };
+}
+USAGE:
+hpBar.update(player.hp / player.maxHp, dt);
+hpBar.draw(ctx, 16, 16, 180, 16);
+CONFIGURATION:
+Customize bg, trailColor, fillColor, and lagSpeed.
+LIMITATIONS:
+Assumes CanvasRenderingContext2D.
+EXAMPLE:
+Fighter/RPG health bars where lost HP shows a bright orange drain trail.
+VALIDATION:
+PROPOSED TEST: update(0.5, 0.1) lowers trail toward 0.5 without going below it.
+=== END SKILL
+
+=== SKILL: create_score_ticker
+NAME: Animated Rolling Score Counter
+LEVEL: BASIC
+CATEGORY: HUD & Meters
+PURPOSE: Roll displayed score smoothly toward actual score instead of snapping abruptly.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ui/ticker.js
+DEPENDS_ON: NONE
+INPUTS: ratePerSec (default 600)
+OUTPUTS: { setTarget(val), update(dt), value() }
+EXPLANATION:
+Advances displayed value toward target score at a steady rate plus proportional catch-up.
+IMPLEMENTATION:
+function createScoreTicker(ratePerSec = 600) {
+  let shown = 0, target = 0;
+  return {
+    setTarget(val) { target = Math.max(0, Math.round(val)); },
+    update(dt) {
+      if (shown === target) return shown;
+      const diff = target - shown;
+      const step = Math.max(ratePerSec * dt, Math.abs(diff) * Math.min(1, 10 * dt));
+      if (Math.abs(diff) <= step) shown = target;
+      else shown += Math.sign(diff) * step;
+      return Math.round(shown);
+    },
+    value: () => Math.round(shown)
+  };
+}
+USAGE:
+ticker.setTarget(player.score);
+const displayScore = ticker.update(dt);
+CONFIGURATION:
+Increase ratePerSec for fast arcade point cascades.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Rolling score counters when collecting coins or defeating enemies.
+VALIDATION:
+PROPOSED TEST: setTarget(500) then update(2) reaches value() === 500.
+=== END SKILL
+
+=== SKILL: draw_damage_directional_arc
+NAME: Directional Hit Indicator Arc
+LEVEL: INTERMEDIATE
+CATEGORY: HUD & Feedback
+PURPOSE: Show a brief screen-edge arc pointing toward where damage came from.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ui/hit_arc.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { trigger(angleRad), update(dt), draw(ctx, width, height) }
+EXPLANATION:
+Stores incoming hit angle and renders a fading red arc around screen center.
+IMPLEMENTATION:
+function createHitIndicator() {
+  let angle = 0, life = 0, maxLife = 0.6;
+  return {
+    trigger(angleRad) {
+      angle = angleRad;
+      life = maxLife;
+    },
+    update(dt) {
+      life = Math.max(0, life - dt);
+    },
+    draw(ctx, width, height) {
+      if (life <= 0) return;
+      const alpha = (life / maxLife) * 0.75;
+      const cx = width * 0.5, cy = height * 0.5;
+      const r = Math.min(width, height) * 0.34;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, angle - 0.35, angle + 0.35);
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+}
+USAGE:
+hitArc.trigger(Math.atan2(enemy.y - player.y, enemy.x - player.x));
+CONFIGURATION:
+Adjust arc width and radius to match screen size.
+LIMITATIONS:
+Assumes CanvasRenderingContext2D.
+EXAMPLE:
+Alerting the player to off-screen or flanking attacks in shooters/RPGs.
+VALIDATION:
+PROPOSED TEST: trigger(0) makes draw() render until update(0.6) expires it.
+=== END SKILL
+
+=== SKILL: create_toast_banner
+NAME: Timed Notification Toast Banner
+LEVEL: BASIC
+CATEGORY: HUD & Feedback
+PURPOSE: Queue or display temporary status banners like "Checkpoint Reached" or "Wave 3".
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ui/toast.js
+DEPENDS_ON: NONE
+INPUTS: durationSec (default 2.0)
+OUTPUTS: { show(text), update(dt), draw(ctx, width, y) }
+EXPLANATION:
+Fades a centered banner in and out over durationSec without blocking gameplay.
+IMPLEMENTATION:
+function createToastBanner(durationSec = 2.0) {
+  let text = '', life = 0;
+  return {
+    show(msg) {
+      text = String(msg);
+      life = durationSec;
+    },
+    update(dt) {
+      life = Math.max(0, life - dt);
+    },
+    draw(ctx, width, y = 64) {
+      if (life <= 0 || !text) return;
+      const alpha = Math.min(1, life * 2, (durationSec - life) * 5 + 0.25);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      ctx.font = 'bold 16px sans-serif';
+      const padX = 18;
+      const tw = ctx.measureText(text).width;
+      const bw = tw + padX * 2;
+      const bh = 32;
+      const bx = (width - bw) * 0.5;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.fillRect(bx, y, bw, bh);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(bx, y, bw, bh);
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, width * 0.5, y + bh * 0.5);
+      ctx.restore();
+    }
+  };
+}
+USAGE:
+toast.show('New High Score!');
+CONFIGURATION:
+durationSec and top position y.
+LIMITATIONS:
+Single active banner (newest call replaces text/timer).
+EXAMPLE:
+Announcing zone entries, quest updates, or power-ups.
+VALIDATION:
+PROPOSED TEST: show('Hi') activates banner; update(3.0) hides it.
+=== END SKILL
+
+=== SKILL: draw_minimap_radar
+NAME: Corner Minimap Radar Box
+LEVEL: INTERMEDIATE
+CATEGORY: HUD & Navigation
+PURPOSE: Draw a compact world radar showing player, landmarks, and nearby blips.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ui/minimap.js
+DEPENDS_ON: NONE
+INPUTS: ctx, opts ({x, y, size, worldW, worldH, player, blips})
+OUTPUTS: void
+EXPLANATION:
+Scales world coordinates into a square radar box with a distinct player marker.
+IMPLEMENTATION:
+function drawMinimap(ctx, opts = {}) {
+  const x = opts.x ?? 16, y = opts.y ?? 44;
+  const size = opts.size ?? 120;
+  const worldW = Math.max(1, opts.worldW ?? 1000);
+  const worldH = Math.max(1, opts.worldH ?? 1000);
+  const sx = size / worldW, sy = size / worldH;
+  ctx.save();
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+  ctx.fillRect(x, y, size, size);
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x, y, size, size);
+  if (Array.isArray(opts.blips)) {
+    for (const b of opts.blips) {
+      ctx.fillStyle = b.color || '#f87171';
+      ctx.fillRect(x + b.x * sx - 2, y + b.y * sy - 2, 4, 4);
+    }
+  }
+  if (opts.player) {
+    ctx.fillStyle = '#4ade80';
+    ctx.beginPath();
+    ctx.arc(x + opts.player.x * sx, y + opts.player.y * sy, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+USAGE:
+drawMinimap(ctx, { x: canvas.width - 136, y: 16, size: 120, worldW: 2400, worldH: 2400, player, blips });
+CONFIGURATION:
+Customize radar corner, size, and blip colors.
+LIMITATIONS:
+Assumes CanvasRenderingContext2D.
+EXAMPLE:
+Showing enemies, objectives, and player position on an open-world radar.
+VALIDATION:
+PROPOSED TEST: Runs cleanly with player and blips array.
+=== END SKILL
+
+================================================================================
+SECTION 2: SCREEN TRANSITIONS, BUTTONS & RESPONSIVE HUD
+================================================================================
+
+=== SKILL: create_screen_fade
+NAME: Screen Fade-In / Fade-Out Controller
+LEVEL: BASIC
+CATEGORY: Transitions
+PURPOSE: Smoothly fade the screen to or from a solid color across scene changes.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ui/fade.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { fadeOut(durationSec, onDone), fadeIn(durationSec), update(dt), draw(ctx, w, h) }
+EXPLANATION:
+Animates alpha from 0->1 on fadeOut or 1->0 on fadeIn and fires onDone at full cover.
+IMPLEMENTATION:
+function createScreenFade() {
+  let alpha = 0, mode = 'idle', duration = 0.4, onComplete = null;
+  return {
+    fadeOut(sec = 0.35, cb = null) {
+      mode = 'out';
+      duration = Math.max(0.05, sec);
+      onComplete = cb;
+    },
+    fadeIn(sec = 0.35) {
+      mode = 'in';
+      duration = Math.max(0.05, sec);
+      onComplete = null;
+    },
+    update(dt) {
+      if (mode === 'out') {
+        alpha = Math.min(1, alpha + dt / duration);
+        if (alpha >= 1) {
+          mode = 'idle';
+          const cb = onComplete;
+          onComplete = null;
+          if (typeof cb === 'function') cb();
+        }
+      } else if (mode === 'in') {
+        alpha = Math.max(0, alpha - dt / duration);
+        if (alpha <= 0) mode = 'idle';
+      }
+    },
+    draw(ctx, width, height, color = '#020617') {
+      if (alpha <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
+  };
+}
+USAGE:
+fade.fadeOut(0.3, () => loadNextLevel());
+CONFIGURATION:
+Adjust durationSec and fade color.
+LIMITATIONS:
+Assumes CanvasRenderingContext2D.
+EXAMPLE:
+Fading to black before loading the next stage or respawning.
+VALIDATION:
+PROPOSED TEST: fadeOut(0.2, fn) invokes fn once alpha reaches 1.
+=== END SKILL
+
+=== SKILL: hit_test_button_rect
+NAME: Canvas Button Hover & Click Hit-Test
+LEVEL: BASIC
+CATEGORY: UI Controls
+PURPOSE: Detect whether pointer coordinates (px, py) lie inside a UI button rectangle.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ui/button.js
+DEPENDS_ON: NONE
+INPUTS: px, py, btn ({x, y, width, height})
+OUTPUTS: boolean
+EXPLANATION:
+Simple bounding-box check for custom Canvas menus, play buttons, or pause toggles.
+IMPLEMENTATION:
+function isPointInRect(px, py, rect) {
+  return px >= rect.x &&
+         px <= rect.x + rect.width &&
+         py >= rect.y &&
+         py <= rect.y + rect.height;
+}
+USAGE:
+const hovered = isPointInRect(pointer.x, pointer.y, playBtn);
+if (clicked && hovered) startGame();
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Does not handle rotated buttons.
+EXAMPLE:
+Clicking "Start", "Retry", or "Resume" on a Canvas HUD.
+VALIDATION:
+PROPOSED TEST: Center point of {x:10,y:20,width:100,height:40} returns true.
+=== END SKILL
+
+=== SKILL: draw_ui_button
+NAME: Styled Interactive Canvas Button
+LEVEL: BASIC
+CATEGORY: UI Controls
+PURPOSE: Draw a clean UI button with distinct idle, hover, and active states.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ui/button.js
+DEPENDS_ON: NONE
+INPUTS: ctx, btn ({x, y, width, height, label}), state ({hovered, pressed})
+OUTPUTS: void
+EXPLANATION:
+Shifts fill color and slight vertical offset when hovered or pressed for clear affordance.
+IMPLEMENTATION:
+function drawUiButton(ctx, btn, state = {}) {
+  const pressed = !!state.pressed;
+  const hovered = !!state.hovered;
+  const dy = pressed ? 2 : 0;
+  ctx.save();
+  ctx.fillStyle = pressed ? '#0284c7' : (hovered ? '#38bdf8' : '#1e293b');
+  ctx.fillRect(btn.x, btn.y + dy, btn.width, btn.height);
+  ctx.strokeStyle = hovered ? '#f8fafc' : '#64748b';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(btn.x, btn.y + dy, btn.width, btn.height);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 15px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(btn.label || 'OK', btn.x + btn.width * 0.5, btn.y + btn.height * 0.5 + dy);
+  ctx.restore();
+}
+USAGE:
+drawUiButton(ctx, retryBtn, { hovered: isHover, pressed: isDown });
+CONFIGURATION:
+Customize button dimensions, label, and state colors.
+LIMITATIONS:
+Assumes CanvasRenderingContext2D.
+EXAMPLE:
+Drawing title screen, pause menu, and retry buttons.
+VALIDATION:
+PROPOSED TEST: Runs cleanly for idle, hovered, and pressed states.
+=== END SKILL
+
+=== SKILL: compute_hud_scale
+NAME: Responsive HUD Scale Factor
+LEVEL: BASIC
+CATEGORY: Responsive UI
+PURPOSE: Compute a clean UI scale multiplier from viewport width and height.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ui/scale.js
+DEPENDS_ON: NONE
+INPUTS: viewW, viewH, baseW (default 1280), baseH (default 720)
+OUTPUTS: number (clamped scale factor)
+EXPLANATION:
+Scales UI proportionally while clamping between 0.65 and 1.5 so text stays legible.
+IMPLEMENTATION:
+function computeHudScale(viewW, viewH, baseW = 1280, baseH = 720) {
+  const sx = viewW / Math.max(1, baseW);
+  const sy = viewH / Math.max(1, baseH);
+  const raw = Math.min(sx, sy);
+  return Number(Math.max(0.65, Math.min(1.5, raw)).toFixed(3));
+}
+USAGE:
+const uiScale = computeHudScale(canvas.width, canvas.height);
+CONFIGURATION:
+Adjust baseW/baseH to your reference design resolution.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Keeping HUD bars and buttons readable on both narrow phones and wide monitors.
+VALIDATION:
+PROPOSED TEST: Reference size 1280x720 returns 1; very tiny screen clamps to 0.65.
+=== END SKILL
+
+=== SKILL: draw_pause_dim_panel
+NAME: Modal Dim Backdrop & Centered Card
+LEVEL: BASIC
+CATEGORY: Menus & Modals
+PURPOSE: Darken the game view and draw a centered dialog card for pause or game-over screens.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ui/modal.js
+DEPENDS_ON: NONE
+INPUTS: ctx, width, height, title, subtitle
+OUTPUTS: { x, y, width, height } (card bounds)
+EXPLANATION:
+Renders a translucent backdrop and centered card and returns card bounds for button placement.
+IMPLEMENTATION:
+function drawModalCard(ctx, width, height, title = 'PAUSED', subtitle = '') {
+  ctx.save();
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.68)';
+  ctx.fillRect(0, 0, width, height);
+  const cw = Math.min(360, width - 32);
+  const ch = 180;
+  const cx = (width - cw) * 0.5;
+  const cy = (height - ch) * 0.5;
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(cx, cy, cw, ch);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(cx, cy, cw, ch);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 22px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(title, width * 0.5, cy + 44);
+  if (subtitle) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '14px sans-serif';
+    ctx.fillText(subtitle, width * 0.5, cy + 74);
+  }
+  ctx.restore();
+  return { x: cx, y: cy, width: cw, height: ch };
+}
+USAGE:
+const card = drawModalCard(ctx, canvas.width, canvas.height, 'GAME OVER', 'Score: 1200');
+CONFIGURATION:
+Customize title, subtitle, and card colors.
+LIMITATIONS:
+Assumes CanvasRenderingContext2D.
+EXAMPLE:
+Displaying clean Pause or Game Over cards over active gameplay.
+VALIDATION:
+PROPOSED TEST: Returns card rectangle centered inside viewport.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 17_ui_polish_and_transitions.txt
+================================================================================
+create_smooth_bar          | INTERMEDIATE | HUD & Meters    | Lagging damage/energy bar     | NONE
+create_score_ticker        | BASIC        | HUD & Meters    | Smooth rolling score counter  | NONE
+draw_damage_directional_arc| INTERMEDIATE | HUD & Feedback  | Directional hit arc indicator | NONE
+create_toast_banner        | BASIC        | HUD & Feedback  | Timed notification banner     | NONE
+draw_minimap_radar         | INTERMEDIATE | HUD & Navigation| World radar w/ player & blips | NONE
+create_screen_fade         | BASIC        | Transitions     | Scene fade-in / fade-out      | NONE
+hit_test_button_rect       | BASIC        | UI Controls     | Point-in-button hit test      | NONE
+draw_ui_button             | BASIC        | UI Controls     | Hover/pressed canvas button   | NONE
+compute_hud_scale          | BASIC        | Responsive UI   | Clamped responsive HUD scale  | NONE
+draw_pause_dim_panel       | BASIC        | Menus & Modals  | Dim overlay & centered card   | NONE
+================================================================================
+END OF FILE: 17_ui_polish_and_transitions.txt
+================================================================================

@@ -1,0 +1,451 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 13: PROCEDURAL GENERATION AND MAPS (13_procedural_generation_and_maps.txt)
+VERSION: 1.0
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Combine with File 01 (seeded_rng_range, create_grid) and File 02
+  (draw_tilemap_visible, render_offscreen_cache).
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: DUNGEONS, CAVES & TERRAIN GENERATION
+================================================================================
+
+=== SKILL: generate_bsp_rooms
+NAME: Binary Space Partitioning Room Layout
+LEVEL: ADVANCED
+CATEGORY: Procedural Dungeons
+PURPOSE: Split a rectangular map recursively into rooms connected by corridors.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/procgen/bsp.js
+DEPENDS_ON: NONE
+INPUTS: width, height, minRoomSize, random
+OUTPUTS: { rooms: Array<{x, y, w, h}>, corridors: Array<{x1, y1, x2, y2}> }
+EXPLANATION:
+Subdivides space into non-overlapping rooms and links room centers with L-corridors.
+IMPLEMENTATION:
+function generateBspDungeon(width = 64, height = 64, minRoomSize = 8, random = Math.random) {
+  const leaves = [{ x: 1, y: 1, w: width - 2, h: height - 2 }];
+  function splitLeaf(leaf) {
+    if (leaf.w < minRoomSize * 2 && leaf.h < minRoomSize * 2) return [leaf];
+    const splitH = leaf.h > leaf.w ? true : (leaf.w > leaf.h ? false : random() < 0.5);
+    if (splitH && leaf.h >= minRoomSize * 2) {
+      const cut = minRoomSize + Math.floor(random() * (leaf.h - minRoomSize * 2 + 1));
+      return [
+        { x: leaf.x, y: leaf.y, w: leaf.w, h: cut },
+        { x: leaf.x, y: leaf.y + cut, w: leaf.w, h: leaf.h - cut }
+      ];
+    }
+    if (!splitH && leaf.w >= minRoomSize * 2) {
+      const cut = minRoomSize + Math.floor(random() * (leaf.w - minRoomSize * 2 + 1));
+      return [
+        { x: leaf.x, y: leaf.y, w: cut, h: leaf.h },
+        { x: leaf.x + cut, y: leaf.y, w: leaf.w - cut, h: leaf.h }
+      ];
+    }
+    return [leaf];
+  }
+  let queue = [...leaves], finalLeaves = [];
+  while (queue.length) {
+    const item = queue.shift();
+    const parts = splitLeaf(item);
+    if (parts.length === 1) finalLeaves.push(item);
+    else queue.push(...parts);
+  }
+  const rooms = finalLeaves.map((lf) => {
+    const rw = Math.max(4, Math.floor(lf.w * (0.55 + random() * 0.3)));
+    const rh = Math.max(4, Math.floor(lf.h * (0.55 + random() * 0.3)));
+    const rx = lf.x + Math.floor(random() * Math.max(1, lf.w - rw));
+    const ry = lf.y + Math.floor(random() * Math.max(1, lf.h - rh));
+    return { x: rx, y: ry, w: rw, h: rh, cx: Math.floor(rx + rw / 2), cy: Math.floor(ry + rh / 2) };
+  });
+  const corridors = [];
+  for (let i = 1; i < rooms.length; i++) {
+    corridors.push({ x1: rooms[i - 1].cx, y1: rooms[i - 1].cy, x2: rooms[i].cx, y2: rooms[i].cy });
+  }
+  return { rooms, corridors };
+}
+USAGE:
+const dungeon = generateBspDungeon(60, 60, 8, seededRng);
+CONFIGURATION:
+minRoomSize controls room density.
+LIMITATIONS:
+Corridors connect sequential rooms; add extra loops for varied exploration.
+EXAMPLE:
+Generating connected rooms and hallways for a 2D roguelike dungeon.
+VALIDATION:
+PROPOSED TEST: Returns non-empty rooms array with positive dimensions.
+=== END SKILL
+
+=== SKILL: step_cellular_automata
+NAME: Cellular Automata Cave Smoothing Step
+LEVEL: INTERMEDIATE
+CATEGORY: Procedural Caves
+PURPOSE: Smooth a noisy 0/1 tile grid into organic cavern walls and open floors.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/procgen/caves.js
+DEPENDS_ON: NONE
+INPUTS: grid (2D 0/1), wallThreshold (default 5)
+OUTPUTS: new smoothed 2D grid
+EXPLANATION:
+Counts 8-way neighbor walls; becomes wall (1) if count >= wallThreshold, else floor (0).
+IMPLEMENTATION:
+function smoothCaveGrid(grid, wallThreshold = 5) {
+  const rows = grid.length, cols = grid[0].length;
+  const next = Array.from({ length: rows }, () => new Array(cols).fill(1));
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (r === 0 || c === 0 || r === rows - 1 || c === cols - 1) { next[r][c] = 1; continue; }
+      let walls = 0;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          if (grid[r + dr][c + dc] === 1) walls++;
+        }
+      }
+      next[r][c] = walls >= wallThreshold ? 1 : 0;
+    }
+  }
+  return next;
+}
+USAGE:
+cave = smoothCaveGrid(cave, 5);
+CONFIGURATION:
+Run 3 to 5 iterations for natural cave chambers.
+LIMITATIONS:
+Keeps outer border solid wall.
+EXAMPLE:
+Turning random 45% wall noise into an underground cavern map.
+VALIDATION:
+PROPOSED TEST: Outer border cells always remain 1.
+=== END SKILL
+
+=== SKILL: value_noise_2d
+NAME: Smooth 2D Value Noise Generator
+LEVEL: INTERMEDIATE
+CATEGORY: Procedural Terrain
+PURPOSE: Generate smooth continuous 2D values in [0, 1] from a deterministic seed.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/procgen/noise.js
+DEPENDS_ON: NONE
+INPUTS: seed (integer), scale (number)
+OUTPUTS: function sample(x, y) returning 0..1
+EXPLANATION:
+Hashes integer grid corners around (x / scale, y / scale) and interpolates smoothly.
+IMPLEMENTATION:
+function createValueNoise2D(seed = 1337, scale = 16) {
+  function hash2(ix, iy) {
+    let h = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+  const smooth = (t) => t * t * (3 - 2 * t);
+  return (x, y) => {
+    const gx = x / scale, gy = y / scale;
+    const x0 = Math.floor(gx), y0 = Math.floor(gy);
+    const fx = smooth(gx - x0), fy = smooth(gy - y0);
+    const n00 = hash2(x0, y0), n10 = hash2(x0 + 1, y0);
+    const n01 = hash2(x0, y0 + 1), n11 = hash2(x0 + 1, y0 + 1);
+    const nx0 = n00 + (n10 - n00) * fx;
+    const nx1 = n01 + (n11 - n01) * fx;
+    return nx0 + (nx1 - nx0) * fy;
+  };
+}
+USAGE:
+const noise = createValueNoise2D(42, 24);
+const h = noise(col, row);
+CONFIGURATION:
+scale: larger creates broad continents/districts; smaller creates fine patches.
+LIMITATIONS:
+Value noise (not true gradient Perlin noise), fast and zero-table.
+EXAMPLE:
+Generating biome elevation or city density maps from a world seed.
+VALIDATION:
+PROPOSED TEST: Same seed and (x, y) always return identical value in [0, 1].
+=== END SKILL
+
+================================================================================
+SECTION 2: AUTOTILING, SPAWNING & SERIALIZATION
+================================================================================
+
+=== SKILL: compute_4bit_autotile_mask
+NAME: Compute 4-Neighbor Cardinal Bitmask
+LEVEL: BASIC
+CATEGORY: Tilemaps
+PURPOSE: Compute a 0..15 bitmask from top/right/bottom/left neighbors for wall/road autotiling.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/procgen/autotile.js
+DEPENDS_ON: NONE
+INPUTS: topSame, rightSame, bottomSame, leftSame (booleans)
+OUTPUTS: number (0..15)
+EXPLANATION:
+Encodes N=1, E=2, S=4, W=8 so each bit pattern maps directly to a sprite index.
+IMPLEMENTATION:
+function getCardinalMask4(topSame, rightSame, bottomSame, leftSame) {
+  return (topSame ? 1 : 0) |
+         (rightSame ? 2 : 0) |
+         (bottomSame ? 4 : 0) |
+         (leftSame ? 8 : 0);
+}
+USAGE:
+const mask = getCardinalMask4(up === t, right === t, down === t, left === t);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+16-tile cardinal set (no diagonal inner corners).
+EXAMPLE:
+Picking straight, corner, T-junction, or end-cap road/wall sprites automatically.
+VALIDATION:
+PROPOSED TEST: All four true returns 15; all false returns 0.
+=== END SKILL
+
+=== SKILL: find_walkable_spawn_tile
+NAME: Find Random Walkable Grid Coordinate
+LEVEL: BASIC
+CATEGORY: Spawning
+PURPOSE: Pick a random open tile position in world pixels without landing inside a wall.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/procgen/spawn.js
+DEPENDS_ON: NONE
+INPUTS: grid (0=walkable), tileSize, maxTries (default 40), random
+OUTPUTS: {x, y, col, row} | null
+EXPLANATION:
+Samples random cells up to maxTries and returns the tile center in world coordinates.
+IMPLEMENTATION:
+function findWalkableSpawn(grid, tileSize = 32, maxTries = 40, random = Math.random) {
+  const rows = grid.length, cols = grid[0].length;
+  for (let i = 0; i < maxTries; i++) {
+    const col = Math.floor(random() * cols);
+    const row = Math.floor(random() * rows);
+    if (grid[row][col] === 0) {
+      return { col, row, x: col * tileSize + tileSize / 2, y: row * tileSize + tileSize / 2 };
+    }
+  }
+  return null;
+}
+USAGE:
+const pt = findWalkableSpawn(map, 32);
+CONFIGURATION:
+maxTries controls fallback safety on crowded maps.
+LIMITATIONS:
+Returns null if no open cell found within maxTries.
+EXAMPLE:
+Spawning treasure chests, pickups, or enemies safely inside a dungeon.
+VALIDATION:
+PROPOSED TEST: All-wall grid returns null after maxTries.
+=== END SKILL
+
+=== SKILL: serialize_grid_map
+NAME: Serialize & Deserialize 2D Grid Map
+LEVEL: BASIC
+CATEGORY: Map Data
+PURPOSE: Convert a 2D map array into compact JSON and restore it cleanly.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/procgen/map_io.js
+DEPENDS_ON: NONE
+INPUTS: grid (2D array) | jsonString (string)
+OUTPUTS: string | 2D array
+EXPLANATION:
+Wraps JSON.stringify and JSON.parse with a basic structure check on load.
+IMPLEMENTATION:
+function serializeGridMap(grid) {
+  return JSON.stringify({ rows: grid.length, cols: grid[0]?.length || 0, grid });
+}
+function deserializeGridMap(jsonText) {
+  const data = JSON.parse(jsonText);
+  if (!data || !Array.isArray(data.grid)) throw new Error('Invalid grid map JSON');
+  return data.grid;
+}
+USAGE:
+const saved = serializeGridMap(levelGrid);
+const loaded = deserializeGridMap(saved);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Stores plain numbers/strings/booleans only.
+EXAMPLE:
+Saving custom levels made in an in-game map editor.
+VALIDATION:
+PROPOSED TEST: Round-trip serialize then deserialize preserves dimensions and values.
+=== END SKILL
+
+=== SKILL: place_poisson_points
+NAME: Spaced Random Point Placement (Jittered Grid)
+LEVEL: INTERMEDIATE
+CATEGORY: Spawning
+PURPOSE: Scatter trees, props, or landmarks evenly with a minimum spacing constraint.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/procgen/spawn.js
+DEPENDS_ON: NONE
+INPUTS: width, height, minSpacing, count, random
+OUTPUTS: Array<{x, y}>
+EXPLANATION:
+Rejects candidate points closer than minSpacing to any already placed point.
+IMPLEMENTATION:
+function scatterSpacedPoints(width, height, minSpacing = 48, count = 25, random = Math.random) {
+  const pts = [];
+  const minSq = minSpacing * minSpacing;
+  const maxAttempts = count * 20;
+  for (let a = 0; a < maxAttempts && pts.length < count; a++) {
+    const x = random() * width, y = random() * height;
+    let ok = true;
+    for (const p of pts) {
+      const dx = p.x - x, dy = p.y - y;
+      if (dx * dx + dy * dy < minSq) { ok = false; break; }
+    }
+    if (ok) pts.push({ x, y });
+  }
+  return pts;
+}
+USAGE:
+const trees = scatterSpacedPoints(1200, 1200, 64, 40);
+CONFIGURATION:
+minSpacing prevents overlapping props or landmarks.
+LIMITATIONS:
+May place fewer than count points if area is too small for minSpacing.
+EXAMPLE:
+Placing park trees, streetlamps, or boulders across an open map.
+VALIDATION:
+PROPOSED TEST: Distance between any two returned points is >= minSpacing.
+=== END SKILL
+
+=== SKILL: carve_room_on_grid
+NAME: Carve Rectangular Room Into Tile Grid
+LEVEL: BASIC
+CATEGORY: Tilemaps
+PURPOSE: Set a rectangular region inside a tile grid to a target tile value (e.g. 0 floor).
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/procgen/tilemap.js
+DEPENDS_ON: NONE
+INPUTS: grid, x, y, w, h, tileValue (default 0)
+OUTPUTS: void
+EXPLANATION:
+Clamps coordinates safely to grid bounds before mutating cells.
+IMPLEMENTATION:
+function carveGridRect(grid, x, y, w, h, tileValue = 0) {
+  const rows = grid.length, cols = grid[0].length;
+  const startC = Math.max(0, x), endC = Math.min(cols, x + w);
+  const startR = Math.max(0, y), endR = Math.min(rows, y + h);
+  for (let r = startR; r < endR; r++) {
+    for (let c = startC; c < endC; c++) {
+      grid[r][c] = tileValue;
+    }
+  }
+}
+USAGE:
+carveGridRect(dungeonGrid, room.x, room.y, room.w, room.h, 0);
+CONFIGURATION:
+tileValue: 0 for floor, 1 for wall.
+LIMITATIONS:
+Mutates grid in place.
+EXAMPLE:
+Carving rooms and corridors into a dungeon tile grid.
+VALIDATION:
+PROPOSED TEST: Carve 2x2 at (0,0) sets 4 cells to tileValue.
+=== END SKILL
+
+=== SKILL: flood_count_region
+NAME: Measure Connected Walkable Area Size
+LEVEL: INTERMEDIATE
+CATEGORY: Procedural Validation
+PURPOSE: Count how many tiles are reachable from (startCol, startRow) to detect isolated pockets.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/procgen/validate.js
+DEPENDS_ON: NONE
+INPUTS: grid (0=walkable), startCol, startRow
+OUTPUTS: number (reachable tile count)
+EXPLANATION:
+Runs iterative flood fill and returns the number of connected walkable cells.
+IMPLEMENTATION:
+function countReachableTiles(grid, startCol, startRow) {
+  if (grid[startRow]?.[startCol] !== 0) return 0;
+  const rows = grid.length, cols = grid[0].length;
+  const seen = new Set([`${startCol},${startRow}`]);
+  const stack = [[startCol, startRow]];
+  let count = 0;
+  while (stack.length) {
+    const [c, r] = stack.pop();
+    count++;
+    for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nc = c + dc, nr = r + dr;
+      if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+      if (grid[nr][nc] !== 0) continue;
+      const k = `${nc},${nr}`;
+      if (!seen.has(k)) { seen.add(k); stack.push([nc, nr]); }
+    }
+  }
+  return count;
+}
+USAGE:
+const openCount = countReachableTiles(cave, spawn.col, spawn.row);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+4-connected adjacency.
+EXAMPLE:
+Rejecting generated caves that are too small or cut off from the exit.
+VALIDATION:
+PROPOSED TEST: Single isolated open cell surrounded by walls returns 1.
+=== END SKILL
+
+=== SKILL: blend_height_moisture_biome
+NAME: Elevation & Moisture Biome Classifier
+LEVEL: BASIC
+CATEGORY: Procedural Terrain
+PURPOSE: Map elevation and moisture noise values (0..1) into biome names.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/procgen/biomes.js
+DEPENDS_ON: NONE
+INPUTS: elevation (0..1), moisture (0..1)
+OUTPUTS: 'water' | 'sand' | 'forest' | 'grass' | 'mountain'
+EXPLANATION:
+Deterministic threshold classifier for overworld maps.
+IMPLEMENTATION:
+function classifyBiome(elevation, moisture = 0.5) {
+  if (elevation < 0.32) return 'water';
+  if (elevation < 0.38) return 'sand';
+  if (elevation > 0.78) return 'mountain';
+  return moisture > 0.55 ? 'forest' : 'grass';
+}
+USAGE:
+const biome = classifyBiome(elevNoise(x, y), moistNoise(x, y));
+CONFIGURATION:
+Adjust thresholds to tune water/land/mountain ratios.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Coloring tiles across a procedural island or RPG overworld.
+VALIDATION:
+PROPOSED TEST: elevation=0.1 returns 'water'; elevation=0.9 returns 'mountain'.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 13_procedural_generation_and_maps.txt
+================================================================================
+generate_bsp_rooms        | ADVANCED     | Procedural Dungeons   | Recursive BSP rooms & links   | NONE
+step_cellular_automata    | INTERMEDIATE | Procedural Caves      | Cave wall/floor smoothing step| NONE
+value_noise_2d            | INTERMEDIATE | Procedural Terrain    | Smooth 2D seeded noise        | NONE
+compute_4bit_autotile_mask| BASIC        | Tilemaps              | 4-neighbor N/E/S/W bitmask    | NONE
+find_walkable_spawn_tile  | BASIC        | Spawning              | Safe random walkable tile     | NONE
+serialize_grid_map        | BASIC        | Map Data              | JSON grid save & restore      | NONE
+place_poisson_points      | INTERMEDIATE | Spawning              | Spaced random point scatter   | NONE
+carve_room_on_grid        | BASIC        | Tilemaps              | Fill rectangle region in grid | NONE
+flood_count_region        | INTERMEDIATE | Procedural Validation | Connected walkable tile count | NONE
+blend_height_moisture_biome| BASIC       | Procedural Terrain    | Elevation/moisture biome rule | NONE
+================================================================================
+END OF FILE: 13_procedural_generation_and_maps.txt
+================================================================================

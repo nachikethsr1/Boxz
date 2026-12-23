@@ -1,0 +1,484 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 14: ARCHITECTURE, TESTING AND OPTIMIZATION (14_architecture_testing_and_optimization.txt)
+VERSION: 1.0
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Designed to wrap any game built with Files 01–13 for clean state transitions,
+  save/load persistence, object pooling, performance profiling, and testability.
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: STATE MACHINES, EVENTS & PERSISTENCE
+================================================================================
+
+=== SKILL: create_game_state_machine
+NAME: Finite Game State Machine With Lifecycle Hooks
+LEVEL: INTERMEDIATE
+CATEGORY: Architecture
+PURPOSE: Manage transitions across states (title, playing, paused, gameover) with enter/exit hooks.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/arch/fsm.js
+DEPENDS_ON: NONE
+INPUTS: states ({ [name]: { enter?, update?, render?, exit? } }), initialState
+OUTPUTS: { setState(name, payload), update(dt), render(ctx), current() }
+EXPLANATION:
+Calls exit() on the outgoing state and enter(payload) on the incoming state cleanly.
+IMPLEMENTATION:
+function createStateMachine(states, initialState = null) {
+  let activeName = null;
+  function setState(name, payload) {
+    if (!states[name]) return false;
+    const prev = activeName ? states[activeName] : null;
+    if (prev && typeof prev.exit === 'function') prev.exit(name);
+    activeName = name;
+    const next = states[activeName];
+    if (typeof next.enter === 'function') next.enter(payload);
+    return true;
+  }
+  if (initialState) setState(initialState);
+  return {
+    setState,
+    update(dt) {
+      const s = activeName ? states[activeName] : null;
+      if (s && typeof s.update === 'function') s.update(dt);
+    },
+    render(ctx) {
+      const s = activeName ? states[activeName] : null;
+      if (s && typeof s.render === 'function') s.render(ctx);
+    },
+    current: () => activeName
+  };
+}
+USAGE:
+fsm.setState('playing', { level: 1 });
+CONFIGURATION:
+Define any state keys needed for menus, cutscenes, pause, or game over.
+LIMITATIONS:
+Single active state at a time (no hierarchical sub-states).
+EXAMPLE:
+Switching cleanly between Title screen, Gameplay loop, Pause overlay, and Game Over.
+VALIDATION:
+PROPOSED TEST: setState('paused') triggers 'playing'.exit() and 'paused'.enter().
+=== END SKILL
+
+=== SKILL: create_event_bus
+NAME: Decoupled Pub/Sub Game Event Bus
+LEVEL: BASIC
+CATEGORY: Architecture
+PURPOSE: Broadcast events (enemy_killed, coin_picked, level_up) without tight coupling.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/arch/events.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { on(event, fn), off(event, fn), emit(event, data), clear() }
+EXPLANATION:
+Stores listener Sets per event name and returns an unsubscribe helper or off() support.
+IMPLEMENTATION:
+function createEventBus() {
+  const listeners = new Map();
+  return {
+    on(event, fn) {
+      if (!listeners.has(event)) listeners.set(event, new Set());
+      listeners.get(event).add(fn);
+      return () => this.off(event, fn);
+    },
+    off(event, fn) {
+      listeners.get(event)?.delete(fn);
+    },
+    emit(event, data) {
+      const set = listeners.get(event);
+      if (!set) return;
+      for (const fn of Array.from(set)) fn(data);
+    },
+    clear() { listeners.clear(); }
+  };
+}
+USAGE:
+bus.on('score', (pts) => addScore(pts));
+bus.emit('score', 250);
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Synchronous invocation in registration order.
+EXAMPLE:
+Triggering HUD updates, sound effects, and quest progress when an item is collected.
+VALIDATION:
+PROPOSED TEST: Unsubscribed listener is not called on subsequent emit().
+=== END SKILL
+
+=== SKILL: save_load_storage
+NAME: Safe JSON Save & Load With Version Fallback
+LEVEL: BASIC
+CATEGORY: Persistence
+PURPOSE: Persist player progress or high scores safely without crashing on corrupted storage.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Web Storage
+FILE: src/arch/storage.js
+DEPENDS_ON: NONE
+INPUTS: key (string), defaultData (object)
+OUTPUTS: { save(data), load(), clear() }
+EXPLANATION:
+Wraps JSON parse/stringify and storage access in try/catch blocks so private mode or bad JSON never crashes.
+IMPLEMENTATION:
+function createSaveSlot(key, defaultData = {}) {
+  return {
+    save(data) {
+      try {
+        window.localStorage.setItem(key, JSON.stringify(data));
+        return true;
+      } catch (_) {
+        return false;
+      }
+    },
+    load() {
+      try {
+        const raw = window.localStorage.getItem(key);
+        if (!raw) return structuredClone ? structuredClone(defaultData) : { ...defaultData };
+        return { ...defaultData, ...JSON.parse(raw) };
+      } catch (_) {
+        return { ...defaultData };
+      }
+    },
+    clear() {
+      try { window.localStorage.removeItem(key); } catch (_) {}
+    }
+  };
+}
+USAGE:
+const saveSlot = createSaveSlot('boxz_game_v1', { highScore: 0, unlockedLevel: 1 });
+saveSlot.save({ highScore: 1500, unlockedLevel: 2 });
+CONFIGURATION:
+Use versioned keys (e.g. _v1, _v2) when save schemas change.
+LIMITATIONS:
+Shallow merge with defaultData on load.
+EXAMPLE:
+Saving high scores, unlocked stages, and audio settings between sessions.
+VALIDATION:
+PROPOSED TEST: Corrupted JSON in localStorage falls back safely to defaultData.
+=== END SKILL
+
+================================================================================
+SECTION 2: OBJECT POOLING, PROFILING & ASSERTIONS
+================================================================================
+
+=== SKILL: create_object_pool
+NAME: Reusable Object Pool for Hot Entities
+LEVEL: INTERMEDIATE
+CATEGORY: Performance & Optimization
+PURPOSE: Recycle bullets, particles, or enemies instead of allocating and garbage-collecting every frame.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/perf/pool.js
+DEPENDS_ON: NONE
+INPUTS: createFn(), resetFn(obj, args), initialSize (default 32)
+OUTPUTS: { acquire(args), release(obj), activeCount(), freeCount() }
+EXPLANATION:
+Maintains a free list of pre-allocated objects and reuses them via resetFn.
+IMPLEMENTATION:
+function createObjectPool(createFn, resetFn = (o) => o, initialSize = 32) {
+  const free = [];
+  const active = new Set();
+  for (let i = 0; i < initialSize; i++) free.push(createFn());
+  return {
+    acquire(args) {
+      const obj = free.pop() || createFn();
+      resetFn(obj, args);
+      active.add(obj);
+      return obj;
+    },
+    release(obj) {
+      if (!active.has(obj)) return false;
+      active.delete(obj);
+      free.push(obj);
+      return true;
+    },
+    activeCount: () => active.size,
+    freeCount: () => free.length
+  };
+}
+USAGE:
+const b = bulletPool.acquire({ x: player.x, y: player.y, vx: 500, vy: 0 });
+// when expired:
+bulletPool.release(b);
+CONFIGURATION:
+Tune initialSize to peak simultaneous entities to avoid runtime allocations.
+LIMITATIONS:
+Caller must release inactive objects back to the pool.
+EXAMPLE:
+Pooling hundreds of projectiles or sparks in a fast-paced 2D shooter.
+VALIDATION:
+PROPOSED TEST: acquire() moves item from freeCount to activeCount; release() restores it.
+=== END SKILL
+
+=== SKILL: create_fps_monitor
+NAME: Rolling Frame Time & FPS Counter
+LEVEL: BASIC
+CATEGORY: Performance & Optimization
+PURPOSE: Track smoothed FPS and frame time (ms) without per-frame allocations.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/perf/fps.js
+DEPENDS_ON: NONE
+INPUTS: alpha (smoothing factor 0..1, default 0.1)
+OUTPUTS: { tick(dtSec), fps(), frameMs() }
+EXPLANATION:
+Uses an exponential moving average over dtSec so debug HUD numbers stay readable.
+IMPLEMENTATION:
+function createFpsMonitor(alpha = 0.1) {
+  let avgDt = 1 / 60;
+  return {
+    tick(dtSec) {
+      if (dtSec > 0 && dtSec < 1) {
+        avgDt = avgDt + (dtSec - avgDt) * alpha;
+      }
+    },
+    fps: () => Math.round(1 / Math.max(1e-6, avgDt)),
+    frameMs: () => Number((avgDt * 1000).toFixed(1))
+  };
+}
+USAGE:
+fpsMon.tick(dt);
+drawText(ctx, `FPS: ${fpsMon.fps()} (${fpsMon.frameMs()}ms)`, 12, 20);
+CONFIGURATION:
+alpha: smaller (0.05) = smoother readout; larger (0.25) = faster response.
+LIMITATIONS:
+Ignores single-frame spikes >= 1s (such as tab switches).
+EXAMPLE:
+Displaying a lightweight performance overlay during development.
+VALIDATION:
+PROPOSED TEST: Constant dt = 1/60 reports fps() === 60 and frameMs() === 16.7.
+=== END SKILL
+
+=== SKILL: throttle_fixed_call
+NAME: Cooldown-Gated Periodic Task Runner
+LEVEL: BASIC
+CATEGORY: Performance & Optimization
+PURPOSE: Run expensive updates (AI path checks, minimap sync, autosave) every N seconds instead of every frame.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/perf/throttle.js
+DEPENDS_ON: NONE
+INPUTS: intervalSec (number), fn()
+OUTPUTS: function update(dt) returning true if fn ran
+EXPLANATION:
+Accumulates dt and invokes fn only when elapsed time reaches intervalSec.
+IMPLEMENTATION:
+function createPeriodicRunner(intervalSec, fn) {
+  let elapsed = 0;
+  return function update(dt) {
+    elapsed += dt;
+    if (elapsed >= intervalSec) {
+      elapsed %= intervalSec;
+      fn();
+      return true;
+    }
+    return false;
+  };
+}
+USAGE:
+const refreshAi = createPeriodicRunner(0.25, () => recomputeEnemyPaths());
+refreshAi(dt);
+CONFIGURATION:
+intervalSec: e.g. 0.1s (10Hz) for AI decisions or HUD refreshes.
+LIMITATIONS:
+Uses modulo remainder on elapsed time.
+EXAMPLE:
+Updating enemy targeting 10 times a second instead of 60 times a second.
+VALIDATION:
+PROPOSED TEST: With intervalSec=0.5, two calls of update(0.25) run fn on the second call.
+=== END SKILL
+
+=== SKILL: assert_game_invariant
+NAME: Lightweight Runtime Invariant Assertion
+LEVEL: BASIC
+CATEGORY: Testing & Debugging
+PURPOSE: Check critical game invariants during development and log clear diagnostic errors.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/debug/assert.js
+DEPENDS_ON: NONE
+INPUTS: condition (boolean), message (string), onFail (optional callback)
+OUTPUTS: boolean (true if condition held)
+EXPLANATION:
+Non-crashing by default so prototypes keep running while surfacing exact state bugs.
+IMPLEMENTATION:
+function assertInvariant(condition, message = 'Invariant failed', onFail = null) {
+  if (condition) return true;
+  console.warn('[INVARIANT]', message);
+  if (typeof onFail === 'function') onFail(message);
+  return false;
+}
+USAGE:
+assertInvariant(Number.isFinite(player.x) && Number.isFinite(player.y), 'Player position became NaN');
+CONFIGURATION:
+Pass a custom onFail handler to pause simulation or record test failures.
+LIMITATIONS:
+Designed for development/testing; strip or no-op in production builds if desired.
+EXAMPLE:
+Catching NaN positions, negative health overflows, or empty arrays early.
+VALIDATION:
+PROPOSED TEST: assertInvariant(false, 'boom') logs warning and returns false.
+=== END SKILL
+
+=== SKILL: run_test_suite
+NAME: Minimal Zero-Dependency Assertion Runner
+LEVEL: BASIC
+CATEGORY: Testing & Debugging
+PURPOSE: Run pure logic unit tests for game rules, math, and grids in browser or Node.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/debug/test_runner.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { test(name, fn), run() -> { passed, failed, total, errors } }
+EXPLANATION:
+Provides expect(actual).toBe(expected) and toEqual(expected) helpers with zero external test frameworks.
+IMPLEMENTATION:
+function createTestRunner() {
+  const cases = [];
+  function expect(actual) {
+    return {
+      toBe(expected) {
+        if (actual !== expected) {
+          throw new Error(`Expected ${JSON.stringify(expected)} but got ${JSON.stringify(actual)}`);
+        }
+      },
+      toEqual(expected) {
+        const a = JSON.stringify(actual), b = JSON.stringify(expected);
+        if (a !== b) throw new Error(`Expected ${b} but got ${a}`);
+      }
+    };
+  }
+  return {
+    test(name, fn) { cases.push({ name, fn }); },
+    run() {
+      let passed = 0, failed = 0;
+      const errors = [];
+      for (const c of cases) {
+        try { c.fn(expect); passed++; }
+        catch (err) { failed++; errors.push({ name: c.name, error: err.message }); }
+      }
+      return { passed, failed, total: cases.length, errors };
+    }
+  };
+}
+USAGE:
+const suite = createTestRunner();
+suite.test('damage floor', (expect) => expect(calculateRpgDamage(1, 999, 0).damage >= 1).toBe(true));
+const report = suite.run();
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Synchronous test functions only.
+EXAMPLE:
+Testing combat formulas, grid swaps, and inventory logic automatically.
+VALIDATION:
+PROPOSED TEST: Passing test increments passed; throwing test increments failed and records error.
+=== END SKILL
+
+=== SKILL: create_command_history
+NAME: Undo/Redo Command Stack
+LEVEL: INTERMEDIATE
+CATEGORY: Architecture & Puzzles
+PURPOSE: Execute reversible actions and support undo/redo for puzzle games or level editors.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/arch/commands.js
+DEPENDS_ON: NONE
+INPUTS: maxHistory (default 50)
+OUTPUTS: { execute(cmd), undo(), redo(), canUndo(), canRedo() }
+EXPLANATION:
+Each command provides do() and undo(); clears redo stack whenever a new command runs.
+IMPLEMENTATION:
+function createCommandHistory(maxHistory = 50) {
+  const undoStack = [], redoStack = [];
+  return {
+    execute(cmd) {
+      cmd.do();
+      undoStack.push(cmd);
+      if (undoStack.length > maxHistory) undoStack.shift();
+      redoStack.length = 0;
+    },
+    undo() {
+      const cmd = undoStack.pop();
+      if (!cmd) return false;
+      cmd.undo();
+      redoStack.push(cmd);
+      return true;
+    },
+    redo() {
+      const cmd = redoStack.pop();
+      if (!cmd) return false;
+      cmd.do();
+      undoStack.push(cmd);
+      return true;
+    },
+    canUndo: () => undoStack.length > 0,
+    canRedo: () => redoStack.length > 0
+  };
+}
+USAGE:
+history.execute({ do: () => move(1, 0), undo: () => move(-1, 0) });
+if (undoPressed) history.undo();
+CONFIGURATION:
+maxHistory caps memory usage.
+LIMITATIONS:
+Requires commands to implement clean inverse undo() logic.
+EXAMPLE:
+Allowing players to undo moves in Sokoban or tile-sliding puzzles.
+VALIDATION:
+PROPOSED TEST: execute() then undo() calls undo() and enables redo().
+=== END SKILL
+
+=== SKILL: clamp_delta_time
+NAME: Safe Frame Delta Time Clamp
+LEVEL: BASIC
+CATEGORY: Game Loop & Stability
+PURPOSE: Clamp raw frame dt to a safe maximum so backgrounded tabs never cause huge physics jumps.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/perf/dt.js
+DEPENDS_ON: NONE
+INPUTS: rawDtSec (number), maxDtSec (default 0.05)
+OUTPUTS: number (clamped dt >= 0)
+EXPLANATION:
+Prevents tunneling and massive entity leaps after browser tab switches or breakpoints.
+IMPLEMENTATION:
+function clampDeltaTime(rawDtSec, maxDtSec = 0.05) {
+  if (!Number.isFinite(rawDtSec) || rawDtSec <= 0) return 0;
+  return Math.min(rawDtSec, maxDtSec);
+}
+USAGE:
+const dt = clampDeltaTime((now - lastNow) / 1000, 0.05);
+CONFIGURATION:
+maxDtSec: 0.05s (20 FPS floor) is standard for smooth 60 FPS games.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Keeping physics stable when a player switches browser tabs for 30 seconds.
+VALIDATION:
+PROPOSED TEST: clampDeltaTime(2.5, 0.05) returns 0.05; negative input returns 0.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 14_architecture_testing_and_optimization.txt
+================================================================================
+create_game_state_machine| INTERMEDIATE | Architecture     | FSM w/ enter/exit hooks         | NONE
+create_event_bus         | BASIC        | Architecture     | Decoupled on/off/emit bus       | NONE
+save_load_storage        | BASIC        | Persistence      | Safe localStorage JSON slot     | NONE
+create_object_pool       | INTERMEDIATE | Performance      | Reusable hot-entity pool        | NONE
+create_fps_monitor       | BASIC        | Performance      | Smoothed FPS & frame ms timer   | NONE
+throttle_fixed_call      | BASIC        | Performance      | Periodic interval task runner   | NONE
+assert_game_invariant    | BASIC        | Testing & Debug  | Non-crashing invariant check    | NONE
+run_test_suite           | BASIC        | Testing & Debug  | Zero-dep unit test runner       | NONE
+create_command_history   | INTERMEDIATE | Architecture     | Undo/redo command stack         | NONE
+clamp_delta_time         | BASIC        | Game Loop        | Safe dt clamp against spikes    | NONE
+================================================================================
+END OF FILE: 14_architecture_testing_and_optimization.txt
+================================================================================

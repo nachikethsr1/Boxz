@@ -1,0 +1,461 @@
+================================================================================
+BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
+FILE 18: COMPLEX ENTITIES AND SYSTEMS (18_complex_entities_and_systems.txt)
+VERSION: 1.0
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Combine with File 07 (inventory, stats, quests) and File 14 (state machine,
+  event bus, save slot).
+- Keeps consistent entity fields ({ x, y, vx, vy, width, height, radius, angle }).
+- Validation notes are marked PROPOSED TEST because execution is unavailable
+  in this environment.
+
+================================================================================
+SECTION 1: MULTI-PART ENTITIES, CRAFTING & UPGRADE TREES
+================================================================================
+
+=== SKILL: attach_child_part
+NAME: Multi-Part Entity World Transform Attachment
+LEVEL: BASIC
+CATEGORY: Multi-Part Entities
+PURPOSE: Compute world position and angle for a child part (turret, wheel, shield) attached to a parent.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/systems/multipart.js
+DEPENDS_ON: NONE
+INPUTS: parent ({x, y, angle}), localOffset ({x, y, angle})
+OUTPUTS: { x, y, angle }
+EXPLANATION:
+Rotates localOffset by parent.angle and translates from parent (x, y).
+IMPLEMENTATION:
+function computeAttachedWorld(parent, localOffset = {}) {
+  const pa = parent.angle || 0;
+  const lx = localOffset.x || 0;
+  const ly = localOffset.y || 0;
+  const cos = Math.cos(pa);
+  const sin = Math.sin(pa);
+  return {
+    x: parent.x + lx * cos - ly * sin,
+    y: parent.y + lx * sin + ly * cos,
+    angle: pa + (localOffset.angle || 0)
+  };
+}
+USAGE:
+const turretWorld = computeAttachedWorld(tank, { x: 8, y: 0, angle: turretLocalAngle });
+CONFIGURATION:
+Define localOffset relative to parent center in local space.
+LIMITATIONS:
+Single-parent hierarchy; call recursively for deeper chains.
+EXAMPLE:
+Mounting a rotating turret on a tank chassis or headlights on a car.
+VALIDATION:
+PROPOSED TEST: parent at (100, 100), angle=0, offset {x:10,y:0} returns x=110, y=100.
+=== END SKILL
+
+=== SKILL: create_crafting_station
+NAME: Recipe-Based Item Crafting System
+LEVEL: INTERMEDIATE
+CATEGORY: Systems & Progression
+PURPOSE: Check ingredient requirements in an inventory and craft output items cleanly.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/systems/crafting.js
+DEPENDS_ON: NONE
+INPUTS: recipes ({ [recipeId]: { ingredients: [{id, qty}], output: {id, qty} } })
+OUTPUTS: { canCraft(recipeId, inv), craft(recipeId, inv) }
+EXPLANATION:
+Verifies every ingredient is available before consuming any items so failed crafts never lose materials.
+IMPLEMENTATION:
+function createCraftingSystem(recipes = {}) {
+  return {
+    canCraft(recipeId, inv) {
+      const r = recipes[recipeId];
+      if (!r || !inv) return false;
+      return (r.ingredients || []).every((ing) => inv.count(ing.id) >= ing.qty);
+    },
+    craft(recipeId, inv) {
+      if (!this.canCraft(recipeId, inv)) return null;
+      const r = recipes[recipeId];
+      for (const ing of r.ingredients || []) {
+        inv.remove(ing.id, ing.qty);
+      }
+      if (r.output) inv.add(r.output.id, r.output.qty || 1);
+      return r.output || null;
+    }
+  };
+}
+USAGE:
+const made = crafter.craft('health_potion', inventory);
+CONFIGURATION:
+Pass recipes keyed by recipe ID.
+LIMITATIONS:
+Expects inventory with count(id), add(id, qty), and remove(id, qty).
+EXAMPLE:
+Crafting potions, ammo, or upgrades from gathered resources.
+VALIDATION:
+PROPOSED TEST: Missing one ingredient returns null without removing other ingredients.
+=== END SKILL
+
+=== SKILL: create_upgrade_tree
+NAME: Tiered Skill & Upgrade Node Unlock Manager
+LEVEL: INTERMEDIATE
+CATEGORY: Systems & Progression
+PURPOSE: Unlock upgrades when prerequisites are met and skill points are available.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/systems/upgrades.js
+DEPENDS_ON: NONE
+INPUTS: nodes ({ [id]: { cost, requires: Array<id> } })
+OUTPUTS: { canUnlock(id, points), unlock(id, wallet), unlocked() }
+EXPLANATION:
+Checks prerequisite node IDs and available points before unlocking and spending points.
+IMPLEMENTATION:
+function createUpgradeTree(nodes = {}) {
+  const owned = new Set();
+  return {
+    canUnlock(id, points = 0) {
+      const n = nodes[id];
+      if (!n || owned.has(id)) return false;
+      if (points < (n.cost ?? 1)) return false;
+      return (n.requires || []).every((req) => owned.has(req));
+    },
+    unlock(id, wallet) {
+      const cost = nodes[id]?.cost ?? 1;
+      if (!this.canUnlock(id, wallet.points ?? 0)) return false;
+      wallet.points -= cost;
+      owned.add(id);
+      return true;
+    },
+    unlocked: () => Array.from(owned)
+  };
+}
+USAGE:
+if (tree.unlock('double_jump', playerWallet)) enableDoubleJump();
+CONFIGURATION:
+Define node cost and prerequisite IDs in requires.
+LIMITATIONS:
+Assumes acyclic prerequisite graph.
+EXAMPLE:
+Unlocking movement, weapon, or tower abilities along a progression tree.
+VALIDATION:
+PROPOSED TEST: Cannot unlock child node before its required parent node is unlocked.
+=== END SKILL
+
+=== SKILL: create_encounter_director
+NAME: Paced Encounter & Threat Director
+LEVEL: INTERMEDIATE
+CATEGORY: Game Systems
+PURPOSE: Manage encounter pacing with threat budget escalation and cooldown windows.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/systems/director.js
+DEPENDS_ON: NONE
+INPUTS: cfg ({ startBudget, budgetGrowth, cooldownSec })
+OUTPUTS: { update(dt, activeCount), trySpawnEncounter(spawnFn), wave(), budget() }
+EXPLANATION:
+Builds threat budget over time and triggers encounters when active enemies drop low.
+IMPLEMENTATION:
+function createEncounterDirector(cfg = {}) {
+  let budget = cfg.startBudget ?? 20;
+  const growth = cfg.budgetGrowth ?? 8;
+  const cooldownSec = cfg.cooldownSec ?? 3.5;
+  let timer = 1.0, wave = 0;
+  return {
+    update(dt, activeCount = 0) {
+      budget += growth * dt;
+      if (activeCount === 0 && timer > 0.35) timer = 0.35;
+      timer = Math.max(0, timer - dt);
+    },
+    trySpawnEncounter(spawnFn) {
+      if (timer > 0 || budget < 5) return null;
+      wave += 1;
+      const spent = Math.floor(budget * 0.65);
+      budget -= spent;
+      timer = cooldownSec;
+      const spawned = typeof spawnFn === 'function' ? spawnFn(spent, wave) : spent;
+      return { wave, spent, spawned };
+    },
+    wave: () => wave,
+    budget: () => Math.floor(budget)
+  };
+}
+USAGE:
+director.update(dt, enemies.length);
+const enc = director.trySpawnEncounter((pts, w) => spawnSquad(pts, w));
+CONFIGURATION:
+Tune startBudget, budgetGrowth, and cooldownSec.
+LIMITATIONS:
+Does not enforce a hard cap on total active enemies.
+EXAMPLE:
+Pacing waves in survival shooters, roguelikes, or arena brawlers.
+VALIDATION:
+PROPOSED TEST: trySpawnEncounter returns null while cooldown timer is > 0.
+=== END SKILL
+
+=== SKILL: migrate_save_data
+NAME: Versioned Save Schema Migrator
+LEVEL: BASIC
+CATEGORY: Persistence
+PURPOSE: Upgrade older save objects to a newer schema version safely with defaults.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/systems/save_migrate.js
+DEPENDS_ON: NONE
+INPUTS: rawSave, targetVersion, migrations ({ [fromVersion]: fn(data) }), defaults
+OUTPUTS: migrated save object
+EXPLANATION:
+Runs step-by-step migrators up to targetVersion and merges missing default fields.
+IMPLEMENTATION:
+function migrateSaveData(rawSave, targetVersion = 1, migrations = {}, defaults = {}) {
+  let data = { ...defaults, ...(rawSave && typeof rawSave === 'object' ? rawSave : {}) };
+  let ver = Number.isInteger(data.version) ? data.version : 1;
+  while (ver < targetVersion) {
+    const stepFn = migrations[ver];
+    if (typeof stepFn === 'function') {
+      data = { ...data, ...stepFn(data) };
+    }
+    ver += 1;
+    data.version = ver;
+  }
+  data.version = targetVersion;
+  return data;
+}
+USAGE:
+const save = migrateSaveData(loaded, 2, { 1: (d) => ({ coins: d.gold || 0 }) }, { coins: 0 });
+CONFIGURATION:
+Provide a migrator function for each version increment.
+LIMITATIONS:
+Shallow merge at each step.
+EXAMPLE:
+Renaming or adding fields in save files without breaking existing players' progress.
+VALIDATION:
+PROPOSED TEST: v1 save migrates to v2 with updated version field and defaults preserved.
+=== END SKILL
+
+================================================================================
+SECTION 2: COOLDOWNS, FACTORIES, QUEST CHAINS & STATE TAGS
+================================================================================
+
+=== SKILL: create_cooldown_map
+NAME: Named Cooldown Timer Registry
+LEVEL: BASIC
+CATEGORY: Game Systems
+PURPOSE: Track multiple named ability or action cooldowns (dash, heal, ultimate, dodge).
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/systems/cooldowns.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { start(name, sec), update(dt), ready(name), remaining(name) }
+EXPLANATION:
+Manages arbitrary named cooldown timers inside a single lightweight Map.
+IMPLEMENTATION:
+function createCooldownMap() {
+  const timers = new Map();
+  return {
+    start(name, seconds) {
+      timers.set(name, Math.max(0, seconds));
+    },
+    update(dt) {
+      for (const [k, v] of timers.entries()) {
+        const next = Math.max(0, v - dt);
+        if (next === 0) timers.delete(k);
+        else timers.set(k, next);
+      }
+    },
+    ready: (name) => (timers.get(name) || 0) <= 0,
+    remaining: (name) => timers.get(name) || 0
+  };
+}
+USAGE:
+if (cds.ready('dash')) { performDash(); cds.start('dash', 0.8); }
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Managing separate cooldowns for dash, shield, and special attacks.
+VALIDATION:
+PROPOSED TEST: start('heal', 2) makes ready('heal') false until update(2).
+=== END SKILL
+
+=== SKILL: create_entity_factory
+NAME: Blueprint Entity Factory Registry
+LEVEL: BASIC
+CATEGORY: Entity Management
+PURPOSE: Register reusable entity templates and instantiate clean objects with overrides.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/systems/factory.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { define(type, buildFn), create(type, overrides) }
+EXPLANATION:
+Centralizes entity creation so enemies, pickups, and props share consistent fields.
+IMPLEMENTATION:
+function createEntityFactory() {
+  const defs = new Map();
+  return {
+    define(type, buildFn) {
+      defs.set(type, buildFn);
+    },
+    create(type, overrides = {}) {
+      const fn = defs.get(type);
+      if (!fn) return { type, x: 0, y: 0, vx: 0, vy: 0, width: 24, height: 24, ...overrides };
+      return { ...fn(overrides), ...overrides };
+    }
+  };
+}
+USAGE:
+factory.define('grunt', () => ({ x: 0, y: 0, vx: 0, vy: 0, width: 24, height: 24, hp: 30 }));
+const e = factory.create('grunt', { x: 200, y: 120 });
+CONFIGURATION:
+Define any entity archetype needed by your game.
+LIMITATIONS:
+Shallow merge of template and overrides.
+EXAMPLE:
+Spawning varied enemy archetypes or crates from clean blueprints.
+VALIDATION:
+PROPOSED TEST: create('grunt', { x: 50 }) sets x=50 while keeping template hp=30.
+=== END SKILL
+
+=== SKILL: create_tag_set
+NAME: Entity Status & Condition Tag Set
+LEVEL: BASIC
+CATEGORY: Entity Management
+PURPOSE: Track boolean status tags like 'stunned', 'cloaked', 'grounded', or 'burning'.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/systems/tags.js
+DEPENDS_ON: NONE
+INPUTS: initialTags (Array<string>)
+OUTPUTS: { add(tag), remove(tag), has(tag), toggle(tag), clear() }
+EXPLANATION:
+Clean set operations for checking conditions without adding dozens of boolean flags.
+IMPLEMENTATION:
+function createTagSet(initialTags = []) {
+  const tags = new Set(initialTags);
+  return {
+    add: (t) => { tags.add(t); },
+    remove: (t) => { tags.delete(t); },
+    has: (t) => tags.has(t),
+    toggle: (t) => { if (tags.has(t)) tags.delete(t); else tags.add(t); },
+    clear: () => { tags.clear(); }
+  };
+}
+USAGE:
+tags.add('stunned');
+if (!tags.has('stunned')) updateMovement();
+CONFIGURATION:
+NONE.
+LIMITATIONS:
+Untimed tags; pair with timers or status effects for durations.
+EXAMPLE:
+Checking 'stunned', 'invulnerable', or 'has_key' cleanly across systems.
+VALIDATION:
+PROPOSED TEST: add('burning') then has('burning') is true; remove('burning') makes it false.
+=== END SKILL
+
+=== SKILL: create_quest_chain
+NAME: Sequential Quest Step Chain
+LEVEL: INTERMEDIATE
+CATEGORY: RPG & Adventure
+PURPOSE: Advance multi-stage quests in order and report active objective and completion.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/systems/quest_chain.js
+DEPENDS_ON: NONE
+INPUTS: steps (Array<{ id, label, goal }>)
+OUTPUTS: { advance(amount), currentStep(), isComplete(), progressPct() }
+EXPLANATION:
+Moves from step 0 through steps.length - 1 as each step's goal is met.
+IMPLEMENTATION:
+function createQuestChain(steps = []) {
+  let idx = 0, count = 0;
+  return {
+    advance(amount = 1) {
+      if (idx >= steps.length) return false;
+      count += amount;
+      const goal = Math.max(1, steps[idx].goal || 1);
+      if (count >= goal) {
+        idx += 1;
+        count = 0;
+        return true;
+      }
+      return false;
+    },
+    currentStep: () => (idx < steps.length ? { ...steps[idx], count, index: idx } : null),
+    isComplete: () => idx >= steps.length,
+    progressPct: () => (steps.length ? Math.min(100, Math.round((idx / steps.length) * 100)) : 100)
+  };
+}
+USAGE:
+chain.advance(1);
+const active = chain.currentStep();
+CONFIGURATION:
+Pass ordered step definitions with id, label, and goal.
+LIMITATIONS:
+Linear sequence only.
+EXAMPLE:
+Guiding players through "Talk to Elder -> Find Key -> Unlock Gate".
+VALIDATION:
+PROPOSED TEST: Completing goal of step 0 advances currentStep().index to 1.
+=== END SKILL
+
+=== SKILL: create_world_clock
+NAME: Game Simulation & Day/Phase Clock
+LEVEL: BASIC
+CATEGORY: Game Systems
+PURPOSE: Track total elapsed game time and a normalized 0..1 cycle phase (e.g. day/night).
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/systems/clock.js
+DEPENDS_ON: NONE
+INPUTS: cycleDurationSec (default 120)
+OUTPUTS: { update(dt), elapsed(), cycle01(), setPaused(p) }
+EXPLANATION:
+Advances game time cleanly when unpaused and exposes normalized cycle progress.
+IMPLEMENTATION:
+function createWorldClock(cycleDurationSec = 120) {
+  let time = 0, paused = false;
+  const period = Math.max(1, cycleDurationSec);
+  return {
+    update(dt) {
+      if (!paused && dt > 0) time += dt;
+    },
+    setPaused(p) { paused = !!p; },
+    elapsed: () => time,
+    cycle01: () => ((time % period) / period)
+  };
+}
+USAGE:
+clock.update(dt);
+const phase = clock.cycle01();
+CONFIGURATION:
+cycleDurationSec: full length of one cycle in seconds.
+LIMITATIONS:
+NONE.
+EXAMPLE:
+Driving day-night lighting cycles or timed world events.
+VALIDATION:
+PROPOSED TEST: update(60) on a 120s cycle gives cycle01() === 0.5.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 18_complex_entities_and_systems.txt
+================================================================================
+attach_child_part      | BASIC        | Multi-Part Entities | Rotate & offset child part    | NONE
+create_crafting_station| INTERMEDIATE | Systems & Prog.     | Recipe ingredient check/craft | NONE
+create_upgrade_tree    | INTERMEDIATE | Systems & Prog.     | Tiered upgrade prerequisites    | NONE
+create_encounter_director| INTERMEDIATE| Game Systems      | Threat budget wave director   | NONE
+migrate_save_data      | BASIC        | Persistence         | Versioned save migration      | NONE
+create_cooldown_map    | BASIC        | Game Systems        | Named cooldown timer map      | NONE
+create_entity_factory  | BASIC        | Entity Management   | Blueprint entity builder      | NONE
+create_tag_set         | BASIC        | Entity Management   | Boolean status tag set        | NONE
+create_quest_chain     | INTERMEDIATE | RPG & Adventure     | Sequential quest step chain   | NONE
+create_world_clock     | BASIC        | Game Systems        | Elapsed & normalized cycle    | NONE
+================================================================================
+END OF FILE: 18_complex_entities_and_systems.txt
+================================================================================
