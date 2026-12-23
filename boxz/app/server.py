@@ -29,6 +29,7 @@ import secrets
 import zipfile
 import json
 import mimetypes
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -39,11 +40,37 @@ from urllib.parse import urlparse
 from ..config import GenerationConfig, load_json
 from ..backends import get_backend
 from ..chat.engine import ChatEngine
+from ..chat.conversation import _BUILD_NOW, _REVISION, _INTENT_ONLY, _PRONOUN_PROPERTY
 from ..training.checkpoint import load_checkpoint
 
 __all__ = ["BoxzApp", "serve"]
 
 STATIC = Path(__file__).resolve().parent / "static"
+
+# A conservative web-app gate. This is heuristic, not full language understanding.
+_CODING_ACTION = re.compile(r"\b(?:build|make|create|code|develop|generate|write|program|implement)\b", re.I)
+_CODING_TARGET = re.compile(r"\b(?:game|platformer|snake|shooter|puzzle|website|web\s*app|app|program|project|script|code|html|css|javascript|python|function|tool|application)\b", re.I)
+_BUILD_CONFIRM = re.compile(r"^(?:please\s+)?(?:build|make|create|code|generate|start)\s+(?:it|this|that|now)\b|\b(?:go ahead|start building|let'?s build)\b", re.I)
+_EXPLANATION = re.compile(r"^\s*(?:how (?:do|can|would|should|does)|what is|explain|why)\b", re.I)
+
+
+def is_coding_request(message: str) -> bool:
+    if _EXPLANATION.search(message):
+        return False
+    return bool(_CODING_ACTION.search(message) and _CODING_TARGET.search(message))
+
+
+def inline_project(files: Dict[str, bytes]) -> bytes:
+    """Bundle only the known generated template shape; refuse unsafe surprises."""
+    html, css, js = (files[name].decode("utf-8") for name in ("index.html", "style.css", "game.js"))
+    css_tag = '<link rel="stylesheet" href="style.css">'
+    js_tag = '<script src="game.js"></script>'
+    if html.count(css_tag) != 1 or html.count(js_tag) != 1:
+        raise ValueError("the generated page has an unsupported file layout")
+    if re.search(r'</\s*script', js, re.I) or re.search(r'</\s*style', css, re.I):
+        raise ValueError("source contains closing tags that cannot safely be inlined")
+    return html.replace(css_tag, '<style>\n' + css + '\n</style>').replace(
+        js_tag, '<script>\n' + js + '\n</script>').encode("utf-8")
 
 
 class BoxzApp:
@@ -68,6 +95,9 @@ class BoxzApp:
         self.start_time = time.time()
         # Snapshots only; generated HTML is never served under the chat origin.
         self.artifacts: Dict[str, bytes] = {}
+        self.pending_format: Optional[Dict[str, str]] = None
+        self.output_format: Optional[str] = None
+        self.format_request: str = ""
 
     # ------------------------------------------------------------------
     def status(self) -> Dict[str, Any]:
@@ -98,6 +128,54 @@ class BoxzApp:
             "uptime_seconds": round(time.time() - self.start_time, 1),
         }
 
+    def _format_gate(self, payload: Dict[str, Any], message: str):
+        """Pause a request until its output format has been chosen. Caller holds lock."""
+        choice = payload.get("file_format")
+        if choice is not None:
+            if choice not in ("single", "split"):
+                raise ValueError("file_format must be single or split")
+            if not self.pending_format or payload.get("choice_id") != self.pending_format["id"]:
+                raise ValueError("That format choice has expired. Send the request again.")
+            message = self.pending_format["message"]
+            self.pending_format = None
+            self.output_format = choice
+            self.format_request = message
+            return message, None
+        # A new typed message cancels an unanswered choice rather than applying
+        # the choice to the wrong request. Stale button IDs remain invalid.
+        if self.pending_format:
+            self.pending_format = None
+            self.output_format = None
+            self.format_request = ""
+        is_confirm = bool(_BUILD_CONFIRM.search(message))
+        # Mirror the conversation layer's explicit-build rule so those requests
+        # cannot reach the planner without a format, even if the target is new.
+        explicit_build = bool(_BUILD_NOW.search(message) and not _REVISION.search(message)
+                              and not _INTENT_ONLY.search(message)
+                              and not _PRONOUN_PROPERTY.search(message))
+        refers_to_current = bool(re.search(r"\b(?:build|make|create|start)\s+(?:it|this|that|the game|the project)\b", message, re.I))
+        new_request = is_coding_request(message) and not (self.output_format and refers_to_current)
+        if new_request or ((is_confirm or explicit_build) and self.output_format is None):
+            self.output_format = None
+            self.format_request = ""
+            token = secrets.token_urlsafe(12)
+            self.pending_format = {"message": message, "id": token}
+            text = "Before I start, would you like one HTML file or separate files?"
+            return message, {"text": text, "finish_reason": "format_choice",
+                             "tokens_generated": 0, "tools": {},
+                             "trace": {"source": "tool", "model_invoked": False,
+                                       "finish_reason": "format_choice"},
+                             "format_choice": {"id": token}}
+        if self.output_format:
+            self.format_request = (self.format_request + " " + message)[:10000]
+        return message, None
+
+    def _finish_turn(self, result: Dict[str, Any]) -> None:
+        self._attach_artifact(result, self.output_format)
+        if result.get("finish_reason") == "conversation_build":
+            self.output_format = None
+            self.format_request = ""
+
     def chat(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         message = str(payload.get("message", "")).strip()
         if not message:
@@ -115,12 +193,15 @@ class BoxzApp:
             repetition_penalty=float(payload.get("repetition_penalty", 1.0)),
         )
         with self.lock:
+            message, prompt = self._format_gate(payload, message)
+            if prompt is not None:
+                return prompt
             reply = self.engine.reply(message, cfg)
             result = reply.to_dict()
-            self._attach_artifact(result)
+            self._finish_turn(result)
             return result
 
-    def _attach_artifact(self, result: Dict[str, Any]) -> None:
+    def _attach_artifact(self, result: Dict[str, Any], output_format: Optional[str] = None) -> None:
         """Snapshot a completed planner project as a download, never execute it.
 
         The token prevents guessing, not access by other preview visitors. The
@@ -150,9 +231,23 @@ class BoxzApp:
                 return
             understood = ((reply.get("decision") or {}).get("understood") or {})
             constraints = understood.get("constraints") or []
-            limitations = ["The generated project uses separate HTML, JavaScript and CSS files; it is not a single HTML file."]
-            if "single file" in constraints:
-                limitations.append("The requested single-file format was not fulfilled; this project uses separate files.")
+            if output_format == "single":
+                try:
+                    bundled = inline_project(files)
+                except (ValueError, UnicodeError) as exc:
+                    result["text"] = result.get("text", "") + (
+                        " I could not safely package this build as one HTML file: " + str(exc)
+                        + ". No single-file download was created.")
+                    return
+                files = {"index.html": bundled}
+                limitations = ["The single-file package was assembled from the checked split project; the bundled file has not been independently tested in a real browser."]
+            else:
+                limitations = ["The generated project uses separate HTML, JavaScript and CSS files; it is not a single HTML file."]
+                if "single file" in constraints:
+                    limitations.append("The requested single-file format was not fulfilled; this project uses separate files.")
+            request = getattr(self, "format_request", "")
+            if re.search(r"\b(?:gta|grand theft auto)\b|\b(?:city|open.world)\b.*\b(?:car|cars|vehicle|drive|driving)\b|\b(?:car|cars|vehicle|drive|driving)\b.*\b(?:city|open.world)\b", request, re.I | re.S):
+                limitations.append("The GTA-style draft skills are not connected to this builder. City and vehicle features are not verified; do not assume this is a GTA-style game.")
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
                 for name, data in files.items():
@@ -210,12 +305,17 @@ class BoxzApp:
         )
         # The lock serialises generation: one CPU-bound model, no interleaving.
         with self.lock:
+            message, prompt = self._format_gate(payload, message)
+            if prompt is not None:
+                yield {"text": prompt["text"]}
+                yield {"text": prompt["text"], "final": prompt}
+                return
             stream = self.engine.stream_reply(message, cfg)
             for chunk in stream.chunks():
                 yield {"text": chunk}
             final = stream.to_dict()
             if final:
-                self._attach_artifact(final)
+                self._finish_turn(final)
                 # The full text is repeated on the last frame so a client that
                 # only knows the old "every frame has text" contract keeps
                 # working unchanged; the extra "final" object is additive.
@@ -228,6 +328,9 @@ class BoxzApp:
         with self.lock:
             self.engine.reset()
             self.artifacts.clear()
+            self.pending_format = None
+            self.output_format = None
+            self.format_request = ""
 
     def metrics(self, tail: int = 200) -> Dict[str, Any]:
         """Return the tail of the training log next to the checkpoint, if present."""

@@ -56,6 +56,8 @@
   .project-files details { margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; background: #10141c; }
   .project-files summary { cursor: pointer; padding: 9px 10px; font: 12px var(--mono); color: var(--accent-2); overflow-wrap: anywhere; }
   .project-files pre { font: 12px/1.5 var(--mono); white-space: pre; overflow: auto; max-height: 320px; margin: 0; padding: 12px; border-top: 1px solid var(--line); }
+  .format-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .format-choices button { background: #24406e; border-color: #33589a; }
   .download-links { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px; }
   .download-links a { color: var(--accent); font-size: 13px; }
   .file-copy { margin: 0 10px 10px; padding: 6px 10px; font-size: 12px; }
@@ -307,7 +309,24 @@ async function loadMetrics() {
   }
 }
 
-async function send(message) {
+function renderFormatChoice(message, choice) {
+  if (!choice || typeof choice.id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(choice.id)) return;
+  const group = el('div', 'format-choices');
+  group.setAttribute('aria-label', 'Choose project file format');
+  for (const [value, label] of [['single', 'Single HTML file'], ['split', 'Separate files']]) {
+    const button = el('button', null, label);
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      if (state.busy) return;
+      group.querySelectorAll('button').forEach(item => { item.disabled = true; });
+      send(label, {file_format: value, choice_id: choice.id});
+    });
+    group.appendChild(button);
+  }
+  message.appendChild(group);
+}
+
+async function send(message, choice = null) {
   if (state.busy || !message.trim()) return;
   state.busy = true;
   $('err').textContent = '';
@@ -334,6 +353,10 @@ async function send(message) {
       top_p: String(payload.top_p),
       repetition_penalty: String(payload.repetition_penalty),
     });
+    if (choice) {
+      q.set('file_format', choice.file_format);
+      q.set('choice_id', choice.choice_id);
+    }
     // Stream server-sent events so the first words appear immediately.  Every
     // chunk is the cumulative reply, so we simply replace the text each time.
     const t0 = performance.now();
@@ -369,6 +392,7 @@ async function send(message) {
         addMessage('boxz', text, meta + ' · INCONSISTENT: layer reply with model tokens');
       } else {
         const message = addMessage('boxz', text, meta);
+        if (final && final.format_choice) renderFormatChoice(message, final.format_choice);
         if (final && final.artifact) renderArtifact(message, final.artifact);
       }
     }

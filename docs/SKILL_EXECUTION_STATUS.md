@@ -26,7 +26,18 @@ implicit globals, HTML/JS insertion semantics, versions, environments, or
 missing integration logic. Any parse issue on a selected skill blocks a clean
 resolution. No model or planner automatically executes these draft skills.
 
-## Chat project downloads
+## Chat format choice and project downloads
+
+The chat app asks for single HTML or split files before recognized coding
+requests and explicit build commands. Recognition is heuristic and does not
+cover every possible request. The choice is remembered while the project is
+being discussed and is cleared after a build or reset. The single-file option
+inlines the existing planner's generated CSS and JavaScript into its HTML; it
+refuses unknown layouts and unsafe closing tags. It does not make arbitrary
+model output or every coding template support either format. The underlying
+verification runs on the generated project and does not prove real-browser
+behaviour or complete requirements. The chat uses one shared conversation;
+format choices are shared too and are invalidated by reset or a new request.
 
 When the existing conversation planner reports a successful run and its known
 three project files are present under `projects/`, chat returns an in-memory
