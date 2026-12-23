@@ -13,7 +13,17 @@ from typing import Iterable
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_LIBRARIES = tuple(ROOT / name for name in (
-    'skills_basic_medium.txt', 'skills_advanced.txt', 'skills_open_world.txt'))
+    'skills_basic_medium.txt', 'skills_advanced.txt', 'skills_open_world.txt',
+    'core_engine_and_math_skill_library.txt', '2d_rendering_and_vfx_skill_library.txt',
+    'Physics and Collision 2D Skill Library.txt', 'Input Audio and UI Skill Library.txt',
+    'Platformer 2D Skill Library.txt', 'Shooter and Arcade Skill Library.txt',
+    'Racing and Sports 2D Skill Library.txt', 'Puzzle and Grid Games Skill Library.txt',
+    'Strategy and Tower Defense Skill Library.txt', 'Game AI and Pathfinding Skill Library.txt',
+    'Procedural Generation and Maps Skill Library (1).txt',
+    'Architecture Testing and Optimization Skill Library.txt',
+    'Visual Polish and Juice Skill Library.txt', '2D Lighting and Atmosphere Skill Library.txt',
+    'UI Polish and Transitions Skill Library.txt', 'Large World and Performance Skill Library.txt',
+    'Level and Content Authoring Skill Library.txt', 'Complex Entities and Systems Skill Library.txt'))
 HEADER = re.compile(r'^=== SKILL:[ \t]*(.*?)[ \t]*$', re.M)
 END = re.compile(r'^=== END SKILL[ \t]*$', re.M)
 FIELD = re.compile(r'^(NAME|LEVEL|CATEGORY|PURPOSE|LANGUAGE|ENVIRONMENT|FILE|DEPENDS_ON|INPUTS|OUTPUTS|EXPLANATION|USAGE|CONFIGURATION|NOTES|LIMITATIONS|CONFLICTS_WITH|CODE|IMPLEMENTATION|EXAMPLE|VALIDATION|VERSION):[ \t]*(.*)$', re.M)
@@ -191,7 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     import json
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--library', action='append', type=Path,
-                        help='library path; may be repeated (defaults to the three text libraries)')
+                        help='library path; may be repeated (defaults to the configured text libraries)')
     sub = parser.add_subparsers(dest='command', required=True)
     sub.add_parser('inventory')
     search = sub.add_parser('search')

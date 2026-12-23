@@ -182,7 +182,7 @@ OUTPUTS: { add(amount), update(dt), offset(random) }
 EXPLANATION:
 Stores current shake strength and decays exponentially per second.
 IMPLEMENTATION:
-function createScreenShake() {
+function createMicroShake() {
   let mag = 0;
   return {
     add(amount = 6) {

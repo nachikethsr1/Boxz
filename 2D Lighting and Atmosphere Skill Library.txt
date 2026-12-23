@@ -2,7 +2,7 @@
 BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
 FILE 16: 2D LIGHTING AND ATMOSPHERE (16_2d_lighting_and_atmosphere.txt)
 VERSION: 1.0
-TOTAL SKILLS: 10
+TOTAL SKILLS: 9
 ================================================================================
 
 HOW TO COMBINE SKILLS
@@ -113,7 +113,7 @@ VALIDATION:
 PROPOSED TEST: Runs without throwing on a mock 2D context.
 === END SKILL
 
-=== SKILL: draw_radial_glow
+=== SKILL: draw_ambient_radial_glow
 NAME: Additive Radial Light Halo
 LEVEL: BASIC
 CATEGORY: 2D Lighting
@@ -127,7 +127,7 @@ OUTPUTS: void
 EXPLANATION:
 Uses lighter blend mode with a radial gradient for vibrant light bloom.
 IMPLEMENTATION:
-function drawRadialGlow(ctx, x, y, radius = 64, innerColor = 'rgba(251, 191, 36, 0.45)', outerColor = 'rgba(251, 191, 36, 0)') {
+function drawAmbientRadialGlow(ctx, x, y, radius = 64, innerColor = 'rgba(251, 191, 36, 0.45)', outerColor = 'rgba(251, 191, 36, 0)') {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const grad = ctx.createRadialGradient(x, y, 1, x, y, Math.max(2, radius));
@@ -140,7 +140,7 @@ function drawRadialGlow(ctx, x, y, radius = 64, innerColor = 'rgba(251, 191, 36,
   ctx.restore();
 }
 USAGE:
-drawRadialGlow(ctx, lantern.x - camX, lantern.y - camY, 72);
+drawAmbientRadialGlow(ctx, lantern.x - camX, lantern.y - camY, 72);
 CONFIGURATION:
 Customize radius and rgba stops.
 LIMITATIONS:
@@ -204,7 +204,7 @@ OUTPUTS: void
 EXPLANATION:
 Draws a full-screen radial gradient from transparent center to soft dark corners.
 IMPLEMENTATION:
-function drawVignette(ctx, width, height, strength = 0.35) {
+function drawScreenVignette(ctx, width, height, strength = 0.35) {
   ctx.save();
   const cx = width * 0.5, cy = height * 0.5;
   const innerR = Math.min(width, height) * 0.35;
@@ -217,7 +217,7 @@ function drawVignette(ctx, width, height, strength = 0.35) {
   ctx.restore();
 }
 USAGE:
-drawVignette(ctx, canvas.width, canvas.height, 0.3);
+drawScreenVignette(ctx, canvas.width, canvas.height, 0.3);
 CONFIGURATION:
 strength: 0.2 (subtle) to 0.65 (moody/low-HP tension).
 LIMITATIONS:
@@ -438,7 +438,7 @@ SKILL INDEX — 16_2d_lighting_and_atmosphere.txt
 ================================================================================
 create_darkness_layer   | INTERMEDIATE | 2D Lighting | Offscreen darkness & cutouts  | NONE
 draw_flashlight_cone    | INTERMEDIATE | 2D Lighting | Angled spotlight cone beam    | NONE
-draw_radial_glow        | BASIC        | 2D Lighting | Additive warm light halo      | NONE
+draw_ambient_radial_glow        | BASIC        | 2D Lighting | Additive warm light halo      | NONE
 compute_day_night_tint  | INTERMEDIATE | Atmosphere  | Day/dusk/night ambient tint   | NONE
 draw_screen_vignette    | BASIC        | Atmosphere  | Soft darkened viewport edges  | NONE
 create_weather_system   | INTERMEDIATE | Atmosphere  | Rain, snow & ember particles  | NONE

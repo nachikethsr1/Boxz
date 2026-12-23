@@ -59,3 +59,13 @@ def test_planner_city_route_and_refusal(tmp_path):
     assert refusal.outcome == 'refuse'
     assert refusal.run is None
     assert 'police' in refusal.text and 'shooting' in refusal.text
+
+
+def test_newly_connected_input_and_collision_are_pinned():
+    registry = TextRegistry.load()
+    order, _ = reviewed_code(registry)
+    assert {'create_input_mapper', 'aabb_overlap', 'vec2_normalize'} <= set(order)
+    original = registry.skills['aabb_overlap']
+    registry.skills['aabb_overlap'] = replace(original, fields={**original.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='changed; review'):
+        reviewed_code(registry)

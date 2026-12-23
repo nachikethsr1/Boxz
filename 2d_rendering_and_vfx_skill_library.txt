@@ -2,7 +2,7 @@
 BOXZ AI — 2D GAME MASTERY SKILL LIBRARY
 FILE 02: 2D RENDERING AND VFX (02_2d_rendering_and_vfx.txt)
 VERSION: 1.0
-TOTAL SKILLS: 25
+TOTAL SKILLS: 24
 ================================================================================
 
 HOW TO COMBINE SKILLS

@@ -18,7 +18,8 @@ from .orchestrator import RunResult
 SELECTED = ('generate_city_grid', 'create_gta_player', 'move_player_topdown',
             'create_vehicle_entity', 'apply_vehicle_acceleration', 'apply_vehicle_steering',
             'move_vehicle_heading', 'enter_nearby_vehicle', 'exit_current_vehicle',
-            'create_mission_record', 'check_mission_completion', 'draw_city_tile')
+            'create_mission_record', 'check_mission_completion', 'draw_city_tile',
+            'vec2_normalize', 'aabb_overlap', 'create_input_mapper')
 REVIEWED = {
     'create_grid': 'a3932ceab8846242fe9efdffdf779964d913c0b1c518d47f2f6aa731131c915b',
     'create_city_tile': '9a7672d4082bc18599e1058bb8843ddbd94fec35b90c6ae4d3f842abb0942aef',
@@ -41,6 +42,11 @@ REVIEWED = {
     'draw_line': 'e9dc92a5c2ddb8d3c03bf8a4eb950a08e4fea1944b2269ceabd74bf78c66c510',
     'draw_dashed_line': 'f6c6acc64ffcec60f8f8444c368dc6937ce4e3fc24a290051141b6603fda595e',
     'draw_city_tile': 'fc07f57c8b7eb430f7bf0c6477e82329291843d621b00a9f82c919602085710d',
+    'vec2_create': '01c7af9015a86cdde56863f4edae2aae6685262990d6fdd1709d280f77f23d56',
+    'vec2_length': '65ef689daa9d5e83691aa172a3b89dc0287d51a084d75ff7af012968a8db089c',
+    'vec2_normalize': 'd4b649c9bca0457d4cb0507637ecc25d7d238636898b7eef967cec289b4e2088',
+    'aabb_overlap': 'e742cc3cd9dcb95b7c1c520d824dbec42d1dd3e1de4a5f49a20931594aabe520',
+    'create_input_mapper': '678d0ffc70263c4ad4fe1fff5eb29b889bdd15c4b0dc9b8455ef37f73564e757',
 }
 
 
@@ -90,11 +96,13 @@ CSS = '''* { box-sizing: border-box; } body { margin: 0; color: #e5e7eb; backgro
 
 # Glue is authored here. It does not change the original skill source above.
 GLUE = r'''
-// Adapter glue: input, world loop, basic centre-point collision, UI and drawing.
+// Adapter glue: world loop, bounding-box collision, UI and drawing.
 const canvas = document.getElementById('city');
 const ctx = canvas.getContext('2d');
 const status = document.getElementById('status');
-const keys = Object.create(null);
+const bindings = {left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
+  up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown']};
+let input = createInputMapper(bindings);
 const tileSize = 100, cols = 8, rows = 6;
 const city = generateCityGrid(cols, rows, tileSize, 4);
 let player, car, mission;
@@ -103,51 +111,58 @@ function resetGame() {
   car = createVehicleEntity(70, 50);
   mission = createMissionRecord('Reach the checkpoint', 450, 450, 100, 30);
   mission.status = 'active';
-  for (const key of Object.keys(keys)) delete keys[key];
+  input.destroy();
+  input = createInputMapper(bindings);
 }
-function blocked(x, y) {
-  if (x < 8 || y < 8 || x > canvas.width - 8 || y > canvas.height - 8) return true;
-  return city[Math.floor(y / tileSize)][Math.floor(x / tileSize)].type === 'building';
+function blocked(x, y, radius) {
+  const bounds = {x: x - radius, y: y - radius, width: radius * 2, height: radius * 2};
+  if (bounds.x < 0 || bounds.y < 0 || bounds.x + bounds.width > canvas.width ||
+      bounds.y + bounds.height > canvas.height) return true;
+  for (const row of city) for (const tile of row) {
+    if (tile.type === 'building' && aabbOverlap(bounds,
+        {x: tile.x, y: tile.y, width: tile.size, height: tile.size})) return true;
+  }
+  return false;
 }
 function interact() {
   if (player.state === 'on_foot') enterNearbyVehicle(player, [car]);
   else {
     const before = {x: player.x, y: player.y};
     exitCurrentVehicle(player, [car]);
-    if (blocked(player.x, player.y)) {
+    if (blocked(player.x, player.y, player.radius)) {
       player.x = before.x; player.y = before.y;
       player.state = 'driving'; player.vehicleId = car.id; car.driverId = player.id;
     }
   }
 }
 window.addEventListener('keydown', e => {
-  const k = e.key.toLowerCase();
-  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
-  keys[k] = true;
-  if (!e.repeat && k === 'e') interact();
-  if (!e.repeat && k === 'r') resetGame();
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (!e.repeat && e.code === 'KeyE') interact();
+  if (!e.repeat && e.code === 'KeyR') resetGame();
 });
-window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
-window.addEventListener('blur', () => { for (const key of Object.keys(keys)) delete keys[key]; });
 function step(delta) {
   delta = Math.max(0, Math.min(delta, 0.05));
-  const x = Number(!!(keys.d || keys.arrowright)) - Number(!!(keys.a || keys.arrowleft));
-  const y = Number(!!(keys.s || keys.arrowdown)) - Number(!!(keys.w || keys.arrowup));
+  const x = Number(input.isHeld('right')) - Number(input.isHeld('left'));
+  const y = Number(input.isHeld('down')) - Number(input.isHeld('up'));
   if (player.state === 'on_foot') {
     const length = Math.hypot(x, y) || 1, oldX = player.x, oldY = player.y;
     movePlayerTopdown(player, {x: x / length, y: y / length}, delta);
-    if (blocked(player.x, player.y)) { player.x = oldX; player.y = oldY; }
+    if (blocked(player.x, player.y, player.radius)) { player.x = oldX; player.y = oldY; }
   } else {
     const oldX = car.x, oldY = car.y;
     applyVehicleAcceleration(car, -y, delta);
     applyVehicleSteering(car, x, delta);
     moveVehicleHeading(car, delta);
-    if (blocked(car.x, car.y)) { car.x = oldX; car.y = oldY; car.speed = 0; }
+    // A conservative square around the rotated car, not pixel-perfect collision.
+    if (blocked(car.x, car.y, Math.hypot(car.length, car.width) / 2)) {
+      car.x = oldX; car.y = oldY; car.speed = 0;
+    }
     player.x = car.x; player.y = car.y;
   }
   checkMissionCompletion(mission, player);
   status.textContent = (mission.status === 'completed' ? 'Checkpoint reached! ' : 'Reach the gold checkpoint. ')
     + 'Money: $' + player.money + ' · ' + (player.state === 'driving' ? 'Driving' : 'On foot');
+  input.endFrame();
 }
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);

@@ -5,11 +5,12 @@ Boxz has two distinct skill systems:
 
 * `data/skills` contains manifests used by the existing deterministic decision
   engine, composer, orchestrator, jsdom verifier and bounded parameter repair.
-* The three `skills_*.txt` files contain 311 draft snippets. The new
-  `boxz.skills.text_registry` inventories them without executing or registering
-  them as executable manifest skills. A separate fixed-plan city prototype uses
-  a hash-pinned reviewed subset, as described below. Their dependency names and examples are
-  **not** proof of compatibility, behaviour, security, or real-browser results.
+* The three original `skills_*.txt` libraries plus 18 2D mastery libraries
+  contain 530 text skills. `boxz.skills.text_registry` inventories them without
+  executing or registering them as executable manifest skills. A separate
+  fixed-plan city prototype uses a hash-pinned reviewed subset, as described
+  below. Dependency names and examples are **not** proof of compatibility,
+  behaviour, security, or real-browser results.
 
 Inspect these drafts with:
 
@@ -34,16 +35,21 @@ The planner recognizes GTA or a city-plus-car request and assembles a fixed,
 small top-down city prototype using a reviewed, hash-pinned set of unchanged
 text snippets and separately authored adapter code. It resolves declared
 cross-library dependencies and refuses changed/missing code. The prototype
-has walking, one enterable/drivable car, a checkpoint and basic centre-point
-building collision. It is not GTA: no police, shooting, traffic, multiplayer,
+has walking, one enterable/drivable car, a checkpoint and conservative
+bounding-box building collision. Reviewed new text skills provide keyboard
+action mapping, vector normalization and rectangle-overlap checks; adapter
+code connects them to the earlier city skills. Car collision uses a conservative
+square, not a precise rotated vehicle shape. It is not GTA: no police, shooting, traffic, multiplayer,
 mobile controls or free-form feature composition. Explicit requests for those
 unsupported features are refused rather than silently replaced. Each build
 checks JavaScript syntax but is not automatically behaviour-verified or tested
 in a real browser. The repository includes separate Node DOM/canvas-stub
 integration tests; these do not establish visual/browser correctness.
 
-Only these pinned snippets are enabled. The remaining GTA draft skills still
-need review, compatible integration, and tests. The existing jsdom verifier is
+Only these pinned snippets are enabled in this prototype. The other GTA and 2D
+mastery snippets still need review, compatible integration, and tests. The
+raycast and AABB translation fixes and the touch-button cleanup are tested as
+individual snippets, but are not automatically used by the city builder. The existing jsdom verifier is
 not a security sandbox and is not used to execute arbitrary text skill code.
 
 ## Chat format choice and project downloads

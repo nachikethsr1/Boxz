@@ -14,8 +14,9 @@ def block(sid, deps='none', lang='JavaScript', extra=''):
 
 def test_real_library_inventory_and_cross_library_dependencies():
     reg = TextRegistry.load()
-    assert len(reg.skills) == 311
-    assert sorted(reg.sources.values()) == [16, 39, 256]
+    assert len(reg.skills) == 530
+    assert len(reg.sources) == 21
+    assert not reg.duplicates
     assert not reg.issues
     result = reg.resolve_dependencies(['implement_pathfinding'])
     assert result['ok']

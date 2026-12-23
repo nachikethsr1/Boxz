@@ -241,7 +241,7 @@ OUTPUTS: void
 EXPLANATION:
 Scales world coordinates into a square radar box with a distinct player marker.
 IMPLEMENTATION:
-function drawMinimap(ctx, opts = {}) {
+function drawRadarMinimap(ctx, opts = {}) {
   const x = opts.x ?? 16, y = opts.y ?? 44;
   const size = opts.size ?? 120;
   const worldW = Math.max(1, opts.worldW ?? 1000);
@@ -268,7 +268,7 @@ function drawMinimap(ctx, opts = {}) {
   ctx.restore();
 }
 USAGE:
-drawMinimap(ctx, { x: canvas.width - 136, y: 16, size: 120, worldW: 2400, worldH: 2400, player, blips });
+drawRadarMinimap(ctx, { x: canvas.width - 136, y: 16, size: 120, worldW: 2400, worldH: 2400, player, blips });
 CONFIGURATION:
 Customize radar corner, size, and blip colors.
 LIMITATIONS:

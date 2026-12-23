@@ -29,7 +29,7 @@ OUTPUTS: { setState(name, payload), update(dt), render(ctx), current() }
 EXPLANATION:
 Calls exit() on the outgoing state and enter(payload) on the incoming state cleanly.
 IMPLEMENTATION:
-function createStateMachine(states, initialState = null) {
+function createGameStateMachine(states, initialState = null) {
   let activeName = null;
   function setState(name, payload) {
     if (!states[name]) return false;
@@ -382,7 +382,7 @@ VALIDATION:
 PROPOSED TEST: Passing test increments passed; throwing test increments failed and records error.
 === END SKILL
 
-=== SKILL: create_command_history
+=== SKILL: create_arch_command_history
 NAME: Undo/Redo Command Stack
 LEVEL: INTERMEDIATE
 CATEGORY: Architecture & Puzzles
@@ -396,7 +396,7 @@ OUTPUTS: { execute(cmd), undo(), redo(), canUndo(), canRedo() }
 EXPLANATION:
 Each command provides do() and undo(); clears redo stack whenever a new command runs.
 IMPLEMENTATION:
-function createCommandHistory(maxHistory = 50) {
+function createArchCommandHistory(maxHistory = 50) {
   const undoStack = [], redoStack = [];
   return {
     execute(cmd) {
@@ -477,7 +477,7 @@ create_fps_monitor       | BASIC        | Performance      | Smoothed FPS & fram
 throttle_fixed_call      | BASIC        | Performance      | Periodic interval task runner   | NONE
 assert_game_invariant    | BASIC        | Testing & Debug  | Non-crashing invariant check    | NONE
 run_test_suite           | BASIC        | Testing & Debug  | Zero-dep unit test runner       | NONE
-create_command_history   | INTERMEDIATE | Architecture     | Undo/redo command stack         | NONE
+create_arch_command_history   | INTERMEDIATE | Architecture     | Undo/redo command stack         | NONE
 clamp_delta_time         | BASIC        | Game Loop        | Safe dt clamp against spikes    | NONE
 ================================================================================
 END OF FILE: 14_architecture_testing_and_optimization.txt
