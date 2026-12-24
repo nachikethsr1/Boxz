@@ -162,5 +162,8 @@ A fixed, hash-pinned brick-breaker plan provides paddle controls, ball spin,
 brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
 brick-breaker additions have Node DOM/canvas-stub tests, not real-browser or
-visual verification. Coverage currently reports 153 of 219 new skills
-connected; 66 remain unconnected. This is not general skill composition.
+visual verification. Coverage currently reports 155 of 219 new skills
+connected; 64 remain unconnected. This is not general skill composition.
+
+The dungeon also uses pinned floating combat text and a directional damage
+indicator. These provide feedback during combat, not a full effects system.

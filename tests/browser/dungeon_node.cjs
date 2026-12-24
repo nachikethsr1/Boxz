@@ -2,8 +2,8 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 class Target{constructor(){this.listeners={};this.style={};this.children=[];this.textContent='';}addEventListener(n,fn){(this.listeners[n] ||= new Set()).add(fn)}removeEventListener(n,fn){this.listeners[n]?.delete(fn)}emit(n,e={}){for(const fn of [...(this.listeners[n]||[])])fn(e)}appendChild(el){this.children.push(el)}setPointerCapture(){}remove(){}}
 const win=new Target(),canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),seed=new Target(),save=new Target(),load=new Target();seed.value='boxz';
-let gradients=0,composites=0;
-const c2d=new Proxy({createRadialGradient(){gradients++;return {addColorStop(){}}},createLinearGradient(){gradients++;return {addColorStop(){}}},drawImage(){composites++;}},
+let gradients=0,composites=0,texts=0,strokes=0;
+const c2d=new Proxy({createRadialGradient(){gradients++;return {addColorStop(){}}},createLinearGradient(){gradients++;return {addColorStop(){}}},drawImage(){composites++;},fillText(){texts++;},stroke(){strokes++;}},
  {get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});canvas.width=640;canvas.height=480;canvas.getContext=()=>c2d;
 const storage=new Map();win.localStorage={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)||null,removeItem:k=>storage.delete(k)};
 const nodes={game:canvas,status,restart,touch,seed,save,load};
@@ -48,6 +48,8 @@ restart.emit('click');
 // A directly adjacent guard damages the hero when alerted; moving into it attacks.
 run(`let p=findBfsPath(grid,player,level.goal);guard.col=p[1].col;guard.row=p[1].row;guard.hp=2;guard.alive=true;guard.engaged=true;memory.see(player.col,player.row);alert.update(true,2);`);
 const hp=read('player.hp');run('guardTurn()');assert.equal(read('player.hp'),hp-1);
+const oldTexts=texts,oldStrokes=strokes;run('render()');assert(texts>oldTexts,'damage floating text rendered');assert(strokes>oldStrokes,'directional damage indicator rendered');
+run('update(1)');const expiredTexts=texts,expiredStrokes=strokes;run('render()');assert.equal(texts,expiredTexts,'floating text expires');assert.equal(strokes,expiredStrokes,'damage indicator expires');
 run('move(guard.col-player.col,guard.row-player.row)');assert.equal(read('guard.hp'),1);
 run('move(guard.col-player.col,guard.row-player.row)');assert(!read('guard.alive'),'player defeats guard');
 run('render()');assert(status.textContent.includes('Floor'));

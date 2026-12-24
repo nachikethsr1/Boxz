@@ -44,6 +44,8 @@ REVIEWED = {
     'draw_screen_vignette': '5dcee95349225adebc813bab8e60958809bab401135018d550bc4c09ed178e3d',
     'create_fog_drift_layer': '8532ff117178fe28cecf82d7febb1a26d0d62bb540ecd8c7ff2a27487321832b',
     'create_weather_system': '3431c5a7c3990bce499871b5256e5fd285f8b2fb602ae89b64ae5cd9b2e5be20',
+    'draw_floating_text': '0e23ab4cc2b300ea345b2bc53d3655a35a686edd6cae971ae2cee19e240eb365',
+    'draw_damage_directional_arc': '094bfb14f70ca94a0fa62ac85d11963cf86c8e8d181745e3b25e46e05b35c0da',
     'draw_light_shafts': '5756c96897141126af4eb3058befad27435cb601337763c2cd4eeaa714659e72',
 }
 
@@ -82,7 +84,7 @@ const touch={left:createTouchButton(touchParent,'←',{right:'160px',bottom:'24p
  up:createTouchButton(touchParent,'↑',{right:'92px',bottom:'90px',size:'56px'}),down:createTouchButton(touchParent,'↓',{right:'92px',bottom:'24px',size:'56px'})};
 const COLS=30,ROWS=20,TILE=32;
 let levels,level,grid,fog,player,guard,noise,memory,alert,outcome,moveCooldown,activeSeed,notice='';
-let darkness,fogBands,embers,sceneTime,facingAngle;
+let darkness,fogBands,embers,sceneTime,facingAngle,combatText,hitIndicator;
 const saveSlot=createSaveSlot('boxz-dungeon-v1',{});
 function makeLevel(seed,stage){
  const rng=createSeededRng(seed+':'+stage),spec=generateBspDungeon(COLS,ROWS,6,rng);
@@ -108,6 +110,7 @@ function loadLevel(){
  guard={...level.spawn,hp:Math.ceil(2*computeDifficultyMult(level.stage)),alive:true,engaged:false};
  fog=Array.from({length:ROWS},()=>Array(COLS).fill(0));memory=createTargetMemory(4);alert=createAlertMeter(80,40);
  noise=createValueNoise2D(1337+level.stage,4);moveCooldown=0;sceneTime=0;facingAngle=0;
+ combatText=createFloatingTextSystem();hitIndicator=createHitIndicator();
  darkness=createDarknessLayer(canvas.width,canvas.height);fogBands=createFogBands(3,8);
  embers=createWeatherSystem('ember',18,canvas.width,canvas.height);
  updateFogOfWar(fog,[{col:player.col,row:player.row,vision:5}]);
@@ -135,14 +138,14 @@ function guardTurn(){
  if(sees){const field=buildFlowField(grid,player.col,player.row);({dx:dc,dy:dr}=field[guard.row][guard.col]);}
  else {const p=memory.lastPos(),path=findBfsPath(grid,guard,{col:p.x,row:p.y});if(path.length>1){dc=path[1].col-guard.col;dr=path[1].row-guard.row;}}
  const nc=guard.col+dc,nr=guard.row+dr;
- if(nc===player.col&&nr===player.row){player.hp--;if(player.hp<=0){player.hp=0;outcome='lost';}}
+ if(nc===player.col&&nr===player.row){player.hp--;hitIndicator.trigger(Math.atan2(guard.row-player.row,guard.col-player.col));combatText.spawn((player.col+.5)*TILE,(player.row+.5)*TILE,'-1','#fb7185');if(player.hp<=0){player.hp=0;outcome='lost';}}
  else if(grid[nr]?.[nc]===0){guard.col=nc;guard.row=nr;}
 }
 function move(dc,dr){
  if(outcome!=='playing')return;
  const col=player.col+dc,row=player.row+dr;if(grid[row]?.[col]!==0)return;
  if(dc||dr)facingAngle=Math.atan2(dr,dc);
- if(guard.alive&&guard.col===col&&guard.row===row){guard.hp--;if(guard.hp<=0)guard.alive=false;}
+ if(guard.alive&&guard.col===col&&guard.row===row){guard.hp--;combatText.spawn((guard.col+.5)*TILE,(guard.row+.5)*TILE,'-1','#facc15');if(guard.hp<=0)guard.alive=false;}
  else {player.col=col;player.row=row;}
  if(player.col===level.goal.col&&player.row===level.goal.row){
   if(levels.next())loadLevel();else outcome='won';return;
@@ -150,7 +153,7 @@ function move(dc,dr){
  guardTurn();updateFogOfWar(fog,[{col:player.col,row:player.row,vision:5}]);
 }
 function update(dt){
- sceneTime+=dt;fogBands.update(dt);embers.update(dt);
+ sceneTime+=dt;fogBands.update(dt);embers.update(dt);combatText.update(dt);hitIndicator.update(dt);
  if(outcome!=='playing')return;moveCooldown=Math.max(0,moveCooldown-dt);
  if(moveCooldown===0){
   const left=input.isHeld('left')||touch.left.isDown(),right=input.isHeld('right')||touch.right.isDown(),up=input.isHeld('up')||touch.up.isDown(),down=input.isHeld('down')||touch.down.isDown();
@@ -176,6 +179,7 @@ function render(){
   ...(guard.alive&&fog[guard.row][guard.col]===2?[{x:guard.col*TILE,y:guard.row*TILE,width:TILE,height:TILE,color:'#fb7185'}]:[])];
  const view={x:cam.x-canvas.width/2,y:cam.y-canvas.height/2,width:canvas.width,height:canvas.height};
  for(const e of cullVisibleEntities(entities,view,0)){ctx.fillStyle=e.color;ctx.fillRect(e.x+7,e.y+7,TILE-14,TILE-14);}
+ combatText.render(ctx);
  ctx.restore();
  const lightRadius=computeFlickerRadius(115,5,sceneTime);
  darkness.render(ctx,'rgba(6,10,24,0.34)',[{x:canvas.width/2,y:canvas.height/2,radius:lightRadius,strength:.9}]);
@@ -187,6 +191,7 @@ function render(){
  }
  if(level.stage===2){fogBands.draw(ctx,canvas.width,canvas.height,'rgba(226,232,240,.04)');embers.draw(ctx);}
  drawScreenVignette(ctx,canvas.width,canvas.height,.2);
+ hitIndicator.draw(ctx,canvas.width,canvas.height);
  const chunk=worldToChunk(cam.x,cam.y,256);
  status.textContent=`Floor ${level.stage}/2 · HP ${player.hp} · Chunk ${chunk.key}`+(outcome==='won'?' · You escaped!':outcome==='lost'?' · Defeated.':'')+(notice?' · '+notice:'');
 }
