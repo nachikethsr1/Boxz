@@ -23,6 +23,9 @@ REVIEWED = {
     'steering_seek_arrive': 'b6f49c5023fd1a1a7b4c1ffc2792fcb11e19c98368cb427bfa4f50945eb981a4',
     'point_in_circle': 'e09f36cee257b5a4e461869cab3557a79e6f831833f0dba4e9957ce95ffa1c13',
     'create_touch_button': '8053d152be117f6c46c09fafb77acdb42206ed279f883a64f885f4de9bdc5f53',
+    'draw_radial_glow': '649ae4f441cc09cd12b7dfb649bf70972464695ade087594a13fcf86eadae32d',
+    'draw_vignette': 'e666d3c2b50a06f74d229c285db0859616cc689a51a64eb9f5a0c69e3a834f2e',
+    'create_entity_counter': '0710896e2f20588e013c078b386491ebf87568fbfc08e3c753fd12cce7c91f1d',
     'draw_ring_outline': '493a4e8e147b12017306528d8af056636a5a48fe95dbf173cb249d03854ddc41',
     'create_particle_emitter': 'd241ce4dda49a8839286e6e3f17d248a245e1c64e0cf3f8f9d309c25bd600d0a',
     'draw_screen_flash': '19ba8aaa2d1983f405010e839a36e3b8dfaf6226e174c199af8c4a4c3e56edf5',
@@ -87,10 +90,11 @@ const touch={left:createTouchButton(touchParent,'←',{right:'160px',bottom:'24p
   up:createTouchButton(touchParent,'↑',{right:'92px',bottom:'90px',size:'56px'}),
   down:createTouchButton(touchParent,'↓',{right:'92px',bottom:'24px',size:'56px'})};
 let player,enemies,bullets,hostile,waves,weapon,invuln,combo,powerups,particles,outcome;
-let shake,hitstop,squash,banner,elapsed,bulletPool,audio=null,soundEnabled=false;
+let shake,hitstop,squash,banner,elapsed,bulletPool,telemetry,audio=null,soundEnabled=false;
 const soundButton=document.getElementById('sound');
 function resetGame(){
   player={x:360,y:210,radius:12,lives:5};enemies=[];bullets=[];hostile=[];
+  telemetry=createTelemetryCounter();
   bulletPool=createObjectPool(()=>({}),(obj,source)=>{for(const key of Object.keys(obj))delete obj[key];Object.assign(obj,source);},32);
   weapon=createWeaponController({fireRate:6,magSize:18,reloadSec:.7});invuln=createInvulnTimer(1);
   combo=createComboSystem();powerups=createPowerupManager();particles=createParticleEmitter(160);outcome='playing';
@@ -157,12 +161,12 @@ function render(){
   particles.render(ctx);
   drawContactShadow(ctx,player.x,player.y+12,13,4,.3);
   if(!invuln.shouldBlink()){const scale=squash.scale();ctx.save();ctx.translate(player.x,player.y);ctx.scale(scale.scaleX,scale.scaleY);ctx.fillStyle='#38bdf8';ctx.beginPath();ctx.arc(0,0,player.radius,0,Math.PI*2);ctx.fill();ctx.restore();}
-  if(powerups.isActive('spread'))drawRing(ctx,player.x,player.y,pulseValue(elapsed,2,17,21),'#facc15',2);
-  ctx.restore();banner.draw(ctx,canvas.width);
+  if(powerups.isActive('spread')){drawRadialGlow(ctx,player.x,player.y,40,'rgba(250,204,21,.25)','rgba(250,204,21,0)');drawRing(ctx,player.x,player.y,pulseValue(elapsed,2,17,21),'#facc15',2);}
+  ctx.restore();drawVignette(ctx,canvas.width,canvas.height,.3);banner.draw(ctx,canvas.width);
   drawHealthPips(ctx,20,20,player.lives,5,6,18);
   if(invuln.isInvulnerable())drawScreenFlash(ctx,canvas.width,canvas.height,'#f8fafc',.05);
-  const state=weapon.state();
-  status.textContent=`Wave ${waves.wave()}/3 · Score ${combo.score()} · Combo ×${combo.multiplier()} · Ammo ${state.ammo}/${state.magSize}`+
+  const state=weapon.state();telemetry.set('enemies',enemies.length);
+  status.textContent=`Wave ${waves.wave()}/3 · Enemies ${telemetry.get('enemies')} · Score ${combo.score()} · Combo ×${combo.multiplier()} · Ammo ${state.ammo}/${state.magSize}`+
     (state.reloading?' · Reloading':'')+(powerups.isActive('spread')?' · Spread fire':'')+
     (outcome==='won'?' · You win!':outcome==='lost'?' · Game over.':'');
 }

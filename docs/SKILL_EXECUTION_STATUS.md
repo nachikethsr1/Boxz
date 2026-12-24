@@ -162,8 +162,8 @@ A fixed, hash-pinned brick-breaker plan provides paddle controls, ball spin,
 brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
 brick-breaker additions have Node DOM/canvas-stub tests, not real-browser or
-visual verification. Coverage currently reports 160 of 219 new skills
-connected; 59 remain unconnected. This is not general skill composition.
+visual verification. Coverage currently reports 163 of 219 new skills
+connected; 56 remain unconnected. This is not general skill composition.
 
 The dungeon also uses pinned floating combat text and a directional damage
 indicator. These provide feedback during combat, not a full effects system.
@@ -176,3 +176,7 @@ Racing keeps a bounded trail in a ring buffer and smooths its speed display.
 The shooter uses squared distances to select a target and pools its active
 player projectile records. The spawn helper still creates intermediate objects;
 no allocation or performance improvement has been benchmarked.
+
+The arena shooter also uses a radial glow for its spread-fire power-up, a
+vignette, and an entity counter shown in its HUD. These visual effects have
+only been exercised with canvas stubs, not visually verified in a browser.

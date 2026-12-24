@@ -9,7 +9,8 @@ class Target{
  setPointerCapture(){} remove(){}
 }
 const win=new Target(), canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),sound=new Target();
-const c2d=new Proxy({measureText:()=>({width:80})},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
+let radialGradients=0;
+const c2d=new Proxy({measureText:()=>({width:80}),createRadialGradient(){radialGradients++;return {addColorStop(){}}}},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
 canvas.width=720;canvas.height=420;canvas.getContext=()=>c2d;
 let tones=0,noises=0;
 const param={setValueAtTime(){},exponentialRampToValueAtTime(){}};
@@ -53,6 +54,7 @@ assert(read('weapon.state().ammo')<18 || read('combo.score()')>0,'automatic gun 
 run('resetGame(); hitPlayer(); hitPlayer()');assert.equal(read('player.lives'),4,'invulnerability prevents repeat damage');
 run('for(let i=0;i<70;i++)update(1/60); hitPlayer()');assert.equal(read('player.lives'),3,'invulnerability expires');
 run('resetGame();powerups.activate("spread",1);update(.05)');assert(read('powerups.isActive("spread")'));
+const gradientCount=radialGradients;run('render()');assert(radialGradients>=gradientCount+2,'powerup glow and vignette drawn');assert(status.textContent.includes(`Enemies ${read('enemies.length')}`),'HUD displays enemy count');
 run('for(let i=0;i<22;i++)update(.05)');assert(!read('powerups.isActive("spread")'),'powerup expires');
 // Exercise boss phases, radial attack and homing update through the game loop.
 run(`resetGame(); waves=createWaveSpawner(1,0,()=>{},0); enemies=[{x:100,y:100,vx:0,vy:0,maxSpeed:1,radius:26,hp:30,maxHp:180,boss:true,phases:createBossPhaseController(),shotTimer:0}]; update(.05)`);
