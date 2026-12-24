@@ -145,8 +145,8 @@ function step(delta) {
   const x = Number(input.isHeld('right')) - Number(input.isHeld('left'));
   const y = Number(input.isHeld('down')) - Number(input.isHeld('up'));
   if (player.state === 'on_foot') {
-    const length = Math.hypot(x, y) || 1, oldX = player.x, oldY = player.y;
-    movePlayerTopdown(player, {x: x / length, y: y / length}, delta);
+    const oldX = player.x, oldY = player.y;
+    movePlayerTopdown(player, vec2Normalize({x, y}), delta);
     if (blocked(player.x, player.y, player.radius)) { player.x = oldX; player.y = oldY; }
   } else {
     const oldX = car.x, oldY = car.y;

@@ -23,6 +23,11 @@ assert.equal(read('player.state'),'on_foot');
 let x = read('player.x');
 fire('keydown', 'KeyD'); exec('step(0.05)'); fire('keyup', 'KeyD');
 assert(read('player.x') > x, 'keyboard movement advances player');
+// The selected vector-normalization skill is actually called for walking.
+exec('globalThis.normalizeCalls = 0; const originalNormalize = vec2Normalize; vec2Normalize = v => { normalizeCalls++; return originalNormalize(v); };');
+fire('keydown', 'KeyD'); fire('keydown', 'KeyS'); exec('step(0.05)');
+fire('keyup', 'KeyD'); fire('keyup', 'KeyS');
+assert(read('normalizeCalls') > 0, 'walking uses the reviewed normalization skill');
 exec('interact()');
 assert.equal(read('player.state'),'driving');
 assert.equal(read('car.driverId'),read('player.id'));

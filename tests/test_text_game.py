@@ -140,3 +140,46 @@ def test_request_reaches_text_builder_through_chat():
     assert reply.finish_reason == 'coding_match'
     assert reply.tools['source'] == 'text_skills'
     assert len(reply.tools['project']['files']) == 3
+
+
+def test_new_platformer_skills_are_pinned_and_fail_closed():
+    from dataclasses import replace
+    from boxz.coding.text_game import load_reviewed_2d
+    from boxz.skills.text_registry import TextRegistry
+    registry = TextRegistry.load()
+    assert set(load_reviewed_2d(registry)) == {
+        'create_coyote_timer', 'create_jump_buffer', 'create_checkpoint_system'}
+    skill = registry.skills['create_jump_buffer']
+    registry.skills['create_jump_buffer'] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(TextGameError, match='needs review'):
+        load_reviewed_2d(registry)
+
+
+def test_platformer_coyote_buffer_and_reset_in_node(tmp_path):
+    if not shutil.which('node'):
+        pytest.skip('node not available')
+    app = build_platformer().files['app.js']
+    prefix = '''const assert = require('assert');
+const window = {addEventListener(){}};
+const ctxStub = {clearRect(){},fillRect(){},fillText(){}};
+const document = {getElementById:()=>({width:800,height:400,getContext:()=>ctxStub})};
+function requestAnimationFrame(){}\n'''
+    suffix = '''
+// Establish ground contact, then leave an edge and jump during grace period.
+player.x = 50; player.y = 312; player.onGround = true;
+update(); player.x = 50; player.y = 250; player.onGround = false;
+keys[' '] = true; update();
+assert(player.vy < 0, 'coyote jump is applied after leaving ground');
+// Press shortly before landing; the buffered input fires on the next update.
+reset(); keys[' '] = false; update();
+player.x = 50; player.y = 311; player.vy = 2; player.onGround = false;
+keys[' '] = true; update(); assert(player.onGround, 'land while buffering');
+update(); assert(player.vy < 0, 'buffered jump fires on landing');
+// Reset clears jump buffer and returns to initial checkpoint.
+reset(); keys[' '] = false; update();
+assert.equal(player.x, player.startX); assert(!won);
+'''
+    script = tmp_path / 'behaviour.cjs'
+    script.write_text(prefix + app + suffix, encoding='utf-8')
+    result = subprocess.run(['node', str(script)], capture_output=True, text=True, timeout=20)
+    assert result.returncode == 0, result.stderr

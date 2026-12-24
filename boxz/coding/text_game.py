@@ -12,6 +12,7 @@ import re
 from typing import Dict
 
 from .customize import GeneratedProject
+from ..skills.text_registry import TextRegistry
 
 SOURCE = Path(__file__).resolve().parents[2] / "skills_basic_medium.txt"
 REVIEWED = {
@@ -43,6 +44,29 @@ JS_PLAN = ("create_platformer_player", "draw_box_canvas", "rectangles_collide",
 
 class TextGameError(ValueError):
     pass
+
+
+# The 2D snippets are separately pinned; registry membership alone does not
+# grant permission to execute arbitrary uploaded code.
+PLATFORMER_2D = {
+    "create_coyote_timer": "001c1d0fd322b49259161c39ae385606ea1d6537b11faeb5209142515492f613",
+    "create_jump_buffer": "97aa4f780049785a9ae0f118bfea8b87a2da87a5d77f420fc7d5637f08a55e5b",
+    "create_checkpoint_system": "b0f2ac39eb48bde30ddf804f3ebaaac3758b7fe9d625a27f583fd05db11d0627",
+}
+
+
+def load_reviewed_2d(registry: TextRegistry | None = None) -> Dict[str, str]:
+    registry = registry or TextRegistry.load()
+    resolved = registry.resolve_dependencies(PLATFORMER_2D)
+    if not resolved['ok'] or resolved['order'] != list(PLATFORMER_2D):
+        raise TextGameError("2D skill dependencies changed or are unresolved; review required")
+    result = {}
+    for sid, expected in PLATFORMER_2D.items():
+        code = registry.get_skill(sid).fields.get('IMPLEMENTATION', '')
+        if hashlib.sha256(code.encode('utf-8')).hexdigest() != expected:
+            raise TextGameError(f"Skill {sid} has changed; it needs review before building")
+        result[sid] = code
+    return result
 
 
 def load_reviewed(path: Path = SOURCE) -> Dict[str, str]:
@@ -96,17 +120,29 @@ window.addEventListener("keydown", e => {
 window.addEventListener("keyup", e => { keys[e.key] = false; });
 window.addEventListener("blur", () => { for (const k of Object.keys(keys)) delete keys[k]; });
 let won = false;
+let coyote = createCoyoteTimer(), jumpBuffer = createJumpBuffer(), jumpWasHeld = false;
+const checkpoint = createCheckpointSystem(player.startX, player.startY);
 const goal = {x: 680, y: 90, width: 25, height: 50};
 function reset() {
-  player.x = player.startX; player.y = player.startY;
-  player.vx = player.vy = 0; player.onGround = false; won = false;
+  checkpoint.respawn(player);
+  player.onGround = false; won = false;
+  coyote = createCoyoteTimer(); jumpBuffer = createJumpBuffer(); jumpWasHeld = false;
 }
 window.addEventListener("keydown", e => { if (e.key.toLowerCase() === "r") reset(); });
 function update() {
   if (won) return;
   const controls = readControls(keys);
   platformerMoveX(player, controls);
-  tryJump(player, controls);
+  const dt = 1 / 60;
+  coyote.update(player.onGround, dt);
+  jumpBuffer.update(dt);
+  if (controls.jump && !jumpWasHeld) jumpBuffer.press();
+  jumpWasHeld = controls.jump;
+  if (jumpBuffer.isActive() && (player.onGround || coyote.canJump())) {
+    // Reuse the legacy jump constant, whose velocity is measured per fixed frame.
+    player.vy = -JUMP_POWER; player.onGround = false;
+    coyote.consume(); jumpBuffer.consume();
+  }
   applyGravity(player);
   moveAndCollide(player, platforms);
   player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
@@ -136,15 +172,16 @@ requestAnimationFrame(frame);
 
 def build_platformer(path: Path = SOURCE) -> GeneratedProject:
     skills = load_reviewed(path)
+    reviewed_2d = load_reviewed_2d()
     html = skills["create_webpage"]
     if html.count("</head>") != 1 or html.count("</body>") != 1:
         raise TextGameError("Unexpected HTML skeleton")
     html = html.replace("</head>", skills["link_css"] + "</head>")
     html = html.replace("</body>", '<p>Move: arrows or A/D. Jump: space, W, or up. Reach the gold flag. R restarts.</p>\n' + skills["add_canvas"] + skills["link_js"] + "</body>")
-    js = "\n".join("// Skill: " + sid + "\n" + skills[sid] for sid in JS_PLAN) + "\n" + _GLUE
+    js = "\n".join("// Skill: " + sid + "\n" + skills[sid] for sid in JS_PLAN) + "\n" + "\n".join("// Skill: " + sid + "\n" + code for sid, code in reviewed_2d.items()) + "\n" + _GLUE
     css = skills["css_reset"] + "\n" + skills["style_canvas"] + "\nbody { color: white; background: #222; font: 16px sans-serif; }\np { padding: 1rem; }\ncanvas { max-width: 100%; height: auto; }\n"
     return GeneratedProject(template_id="text_skills_platformer", files={"index.html": html, "style.css": css, "app.js": js},
                             languages={"index.html": "html", "style.css": "css", "app.js": "javascript"},
                             values={"source": "reviewed text skills", "skills": [
                                 "create_webpage", "add_canvas", "link_js", "link_css",
-                                "css_reset", "style_canvas", *JS_PLAN]})
+                                "css_reset", "style_canvas", *JS_PLAN, *reviewed_2d]})

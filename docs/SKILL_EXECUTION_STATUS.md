@@ -99,3 +99,14 @@ fulfilment.
 * Authentication and per-user isolation before any shared deployment.
 * Training pipeline/data format inspection and held-out neural evaluation;
   none of this change trains the model.
+
+### Platformer skills added from the 2D libraries
+
+The existing simple platformer adapter also uses pinned versions of
+`create_coyote_timer`, `create_jump_buffer`, and `create_checkpoint_system`.
+They provide a short grace period after leaving a ledge, buffered jump presses,
+and reset-to-start respectively. The current level has no additional checkpoint
+pickup. Its original fixed-frame movement remains in use: the seconds-based
+horizontal-acceleration snippet is not mixed into that loop. The adapter resolves
+and checks the exact hashes before including these skills. Tests use a Node DOM
+stub; this is not evidence of a real-browser test or broad composition support.
