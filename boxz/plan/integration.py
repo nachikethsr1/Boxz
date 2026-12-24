@@ -95,6 +95,60 @@ class PlannerAdapter:
                     "Ask for that simpler prototype if you want to try it."))
             run = gta_city.build(Path(self.orchestrator.workspace))
             return PlannerReply(handled=True, text=run.message, outcome=run.stage, run=run)
+        from . import falling_blocks
+        blocks_request = self._city_chat_request or message
+        if falling_blocks.matches(blocks_request):
+            run = falling_blocks.build(Path(self.orchestrator.workspace))
+            return PlannerReply(handled=True, text=run.message, outcome=run.stage, run=run)
+        if falling_blocks.is_request(blocks_request):
+            return PlannerReply(handled=True, outcome="refuse", text=(
+                "I can build a basic falling-block puzzle, but cannot promise the additional "
+                "requirements in that request. Ask for the basic game to try it."))
+        from . import dungeon
+        dungeon_request = self._city_chat_request or message
+        if dungeon.matches(dungeon_request):
+            run = dungeon.build(Path(self.orchestrator.workspace))
+            return PlannerReply(handled=True, text=run.message, outcome=run.stage, run=run)
+        if dungeon.is_request(dungeon_request):
+            return PlannerReply(handled=True, outcome="refuse", text=(
+                "I can build a basic seeded dungeon, but cannot promise the additional "
+                "requirements in that request. Ask for the basic game to try it."))
+        from . import racing
+        racing_request = self._city_chat_request or message
+        if racing.matches(racing_request):
+            run = racing.build(Path(self.orchestrator.workspace))
+            return PlannerReply(handled=True, text=run.message, outcome=run.stage, run=run)
+        if racing.is_request(racing_request):
+            return PlannerReply(handled=True, outcome="refuse", text=(
+                "I can build a basic top-down racing game, but cannot promise the additional "
+                "requirements in that request. Ask for the basic game to try it."))
+        from . import turn_based_rpg
+        rpg_request = self._city_chat_request or message
+        if turn_based_rpg.matches(rpg_request):
+            run = turn_based_rpg.build(Path(self.orchestrator.workspace))
+            return PlannerReply(handled=True, text=run.message, outcome=run.stage, run=run)
+        if turn_based_rpg.is_request(rpg_request):
+            return PlannerReply(handled=True, outcome="refuse", text=(
+                "I can build a basic turn-based RPG, but cannot promise the additional "
+                "requirements in that request. Ask for the basic game to try it."))
+        from . import arcade_shooter
+        shooter_request = self._city_chat_request or message
+        if arcade_shooter.matches(shooter_request):
+            run = arcade_shooter.build(Path(self.orchestrator.workspace))
+            return PlannerReply(handled=True, text=run.message, outcome=run.stage, run=run)
+        if arcade_shooter.is_request(shooter_request):
+            return PlannerReply(handled=True, outcome="refuse", text=(
+                "I can build a basic single-player arena shooter, but cannot promise "
+                "the additional requirements in that request. Ask for the basic game to try it."))
+        from . import tower_defense
+        tower_request = self._city_chat_request or message
+        if tower_defense.matches(tower_request):
+            run = tower_defense.build(Path(self.orchestrator.workspace))
+            return PlannerReply(handled=True, text=run.message, outcome=run.stage, run=run)
+        if tower_defense.is_request(tower_request):
+            return PlannerReply(handled=True, outcome="refuse", text=(
+                "I can build a basic tower-defense game, but cannot promise the additional "
+                "requirements in that request. Ask for the basic game to try it."))
         # Explicit, feature-free requests only; more ambitious grid games must
         # not be silently replaced with these small, fixed reviewed plans.
         from . import grid_games

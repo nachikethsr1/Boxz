@@ -26,8 +26,9 @@ checks declared missing IDs, cycles, declared conflicts and a limited
 Python/JavaScript incompatibility. It does not infer interface contracts,
 implicit globals, HTML/JS insertion semantics, versions, environments, or
 missing integration logic. Any parse issue on a selected skill blocks a clean
-resolution. Only the explicit, pinned fixed-plan adapters (city, platformer,
-and grid games) use text-skill code; arbitrary text skills are never routed
+resolution. Only explicit, pinned fixed-plan adapters (city, platformer, grid games,
+tower defense, arena shooter, racing, dungeon, RPG, and falling blocks) use
+text-skill code; arbitrary text skills are never routed
 into the manifest builder. `python -m boxz.skills.coverage` reports current
 connected and unconnected uploaded skills, and fails closed for changed plans.
 
@@ -105,12 +106,13 @@ fulfilment.
 ### Platformer skills added from the 2D libraries
 
 The existing simple platformer adapter also uses pinned versions of
-`create_coyote_timer`, `create_jump_buffer`, and `create_checkpoint_system`.
-They provide a short grace period after leaving a ledge, buffered jump presses,
-and reset-to-start respectively. The current level has no additional checkpoint
-pickup. Its original fixed-frame movement remains in use: the seconds-based
-horizontal-acceleration snippet is not mixed into that loop. The adapter resolves
-and checks the exact hashes before including these skills. Tests use a Node DOM
+`create_coyote_timer`, `create_jump_buffer`, `create_checkpoint_system`,
+`apply_variable_jump_cut`, `update_horizontal_accel`, and `create_dash_ability`.
+They provide grace-period and buffered jumps, reset-to-start, short jumps,
+fixed-step acceleration, and an X-key dash. The current level has no additional
+checkpoint pickup. Velocity still uses the legacy pixels-per-frame convention;
+the acceleration and dash parameters are explicitly adapted to that convention.
+The adapter resolves and checks the exact hashes before including these skills. Tests use a Node DOM
 stub; this is not evidence of a real-browser test or broad composition support.
 
 
@@ -126,3 +128,27 @@ cascades are bounded and fall back to a stable board if necessary. The chat
 format choice supports both single-file and split downloads for these plans.
 Node DOM-stub regressions exercise the game logic; they are not real-browser or
 visual verification, and a fresh build only receives a syntax check.
+
+
+### Additional reviewed fixed-plan prototypes
+
+The planner has small, explicit plans for **tower defense**, **arena shooter**,
+**turn-based RPG**, **top-down racing**, **procedural dungeon**, and **falling
+blocks**. Each plan pins every executable snippet to an exact hash and checks
+its declared dependency order. Richer requests for those named prototypes are
+refused rather than silently claiming unsupported features. The prototypes use
+separate authored glue; they are not a general-purpose skill composer.
+
+The dungeon generates two connected seeded floors and has a browser-local
+floor-start checkpoint. Storage can be unavailable or cleared and is not a
+privacy/security boundary. The arena shooter has opt-in sound and touch buttons;
+gamepad input depends on browser/device support. The racing game is a small
+one-rival prototype with simplified car physics. The RPG and falling-blocks
+plans are small single-player prototypes, not full games in their genres.
+
+The added regression checks exercise generated JavaScript using Node DOM/canvas
+stubs, including deterministic paths and selected input edge cases; they are
+not real-browser, real-device, visual, security, or comprehensive gameplay
+tests. Each new build performs syntax checking, not automatic behaviour testing.
+The remaining unconnected snippets still need review and compatible integration;
+run `python -m boxz.skills.coverage` for the current count and per-skill routes.

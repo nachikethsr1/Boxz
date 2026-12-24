@@ -212,7 +212,12 @@ function createAudioEngine() {
   return {
     ctx,
     unlock() {
-      if (ctx && ctx.state === 'suspended') ctx.resume();
+      if (ctx && ctx.state === 'suspended') {
+        try {
+          const pending = ctx.resume();
+          if (pending && typeof pending.catch === 'function') pending.catch(() => {});
+        } catch (_) { /* audio may be blocked by the browser */ }
+      }
     }
   };
 }

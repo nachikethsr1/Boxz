@@ -112,11 +112,14 @@ const ctxStub={clearRect(){},fillRect(){},fillText(){}};
 const document={getElementById:()=>({width:800,height:400,getContext:()=>ctxStub})};
 function requestAnimationFrame(){}\n'''
     suffix = '''
+let holdingJump = false;
 for (let tick=0; tick<900 && !won; tick++) {
   keys.ArrowRight=true;
-  keys[" "]=player.onGround && ((player.y>300 && player.x>130) ||
+  if (!player.onGround && player.vy >= 0) holdingJump = false;
+  if (player.onGround && ((player.y>300 && player.x>130) ||
     (player.y<240 && player.y>220 && player.x>300) ||
-    (player.y<170 && player.y>150 && player.x>500));
+    (player.y<170 && player.y>150 && player.x>500))) holdingJump = true;
+  keys[" "] = holdingJump;
   update();
 }
 if (!won) throw Error('The flag could not be reached from the starting point');
@@ -148,7 +151,8 @@ def test_new_platformer_skills_are_pinned_and_fail_closed():
     from boxz.skills.text_registry import TextRegistry
     registry = TextRegistry.load()
     assert set(load_reviewed_2d(registry)) == {
-        'create_coyote_timer', 'create_jump_buffer', 'create_checkpoint_system'}
+        'create_coyote_timer', 'create_jump_buffer', 'create_checkpoint_system',
+        'apply_variable_jump_cut', 'update_horizontal_accel', 'create_dash_ability'}
     skill = registry.skills['create_jump_buffer']
     registry.skills['create_jump_buffer'] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(TextGameError, match='needs review'):
@@ -180,6 +184,36 @@ reset(); keys[' '] = false; update();
 assert.equal(player.x, player.startX); assert(!won);
 '''
     script = tmp_path / 'behaviour.cjs'
+    script.write_text(prefix + app + suffix, encoding='utf-8')
+    result = subprocess.run(['node', str(script)], capture_output=True, text=True, timeout=20)
+    assert result.returncode == 0, result.stderr
+
+
+def test_platformer_dash_and_variable_jump_in_node(tmp_path):
+    if not shutil.which('node'):
+        pytest.skip('node not available')
+    app = build_platformer().files['app.js']
+    prefix = '''const assert = require('assert');
+const window = {addEventListener(){}};
+const ctxStub = {clearRect(){},fillRect(){},fillText(){}};
+const document = {getElementById:()=>({width:800,height:400,getContext:()=>ctxStub})};
+function requestAnimationFrame(){}\n'''
+    suffix = '''
+for(let i=0;i<120;i++)update();
+keys[' '] = true; update(); update(); const beforeRelease=player.vy;
+keys[' '] = false; update();
+assert(player.vy > beforeRelease, 'releasing jump cuts upward velocity');
+reset(); keys[' '] = false; for(let i=0;i<120;i++)update();
+const x=player.x; keys.x=true; update();
+assert(player.x > x+4, 'dash moves faster than ordinary running');
+assert(dash.isDashing(), 'dash duration active');
+keys.x=false; for(let i=0;i<15;i++)update();
+const after=player.x; keys.x=true; update();
+assert(player.x-after<=4, 'dash cannot repeat during cooldown');
+reset(); keys.x=false; update(); keys.x=true; const restartX=player.x; update();
+assert(player.x>restartX+4, 'reset clears dash cooldown');
+'''
+    script = tmp_path / 'dash.cjs'
     script.write_text(prefix + app + suffix, encoding='utf-8')
     result = subprocess.run(['node', str(script)], capture_output=True, text=True, timeout=20)
     assert result.returncode == 0, result.stderr

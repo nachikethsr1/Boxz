@@ -450,11 +450,14 @@ function createInventory(maxSlots = 20) {
   const items = new Map();
   return {
     add(id, qty = 1) {
+      if (typeof id !== 'string' || !id || !Number.isSafeInteger(qty) || qty <= 0) return false;
+      if (!Number.isSafeInteger((items.get(id) || 0) + qty)) return false;
       if (!items.has(id) && items.size >= maxSlots) return false;
       items.set(id, (items.get(id) || 0) + qty);
       return true;
     },
     remove(id, qty = 1) {
+      if (typeof id !== 'string' || !id || !Number.isSafeInteger(qty) || qty <= 0) return false;
       const have = items.get(id) || 0;
       if (have < qty) return false;
       if (have === qty) items.delete(id);
@@ -469,9 +472,9 @@ USAGE:
 inv.add('potion', 3);
 if (inv.remove('potion', 1)) healPlayer(30);
 CONFIGURATION:
-maxSlots limits unique item stacks.
+maxSlots limits unique item stacks. Quantities must be positive safe integers.
 LIMITATIONS:
-No per-item stack size cap.
+No per-item stack size cap other than JavaScript safe integers.
 EXAMPLE:
 Managing potions, keys, and crafting materials.
 VALIDATION:
@@ -493,26 +496,35 @@ EXPLANATION:
 Loops while XP meets threshold so huge XP rewards can trigger multiple level-ups.
 IMPLEMENTATION:
 function createXpSystem(baseXp = 100, growth = 1.35) {
+  if (!Number.isFinite(baseXp) || baseXp < 1 || !Number.isFinite(growth) || growth < 1) {
+    throw new RangeError('baseXp must be at least 1 and growth must be at least 1');
+  }
   let lvl = 1, xp = 0;
-  const need = () => Math.round(baseXp * Math.pow(growth, lvl - 1));
+  const needAt = (level) => Math.max(1, Math.round(baseXp * Math.pow(growth, level - 1)));
   return {
     addXp(amount) {
-      xp += amount;
-      let gained = 0;
-      while (xp >= need()) { xp -= need(); lvl += 1; gained += 1; }
+      if (!Number.isFinite(amount) || amount < 0 || !Number.isFinite(xp + amount)) {
+        throw new RangeError('XP reward must be finite and non-negative');
+      }
+      let remaining = xp + amount, nextLevel = lvl, gained = 0;
+      while (remaining >= needAt(nextLevel)) {
+        if (gained >= 10000) throw new RangeError('XP reward would gain more than 10000 levels');
+        remaining -= needAt(nextLevel); nextLevel++; gained++;
+      }
+      xp = remaining; lvl = nextLevel;
       return gained;
     },
     level: () => lvl,
     xp: () => xp,
-    xpToNext: need
+    xpToNext: () => needAt(lvl)
   };
 }
 USAGE:
 const levelsGained = xpSys.addXp(250);
 CONFIGURATION:
-growth: 1.2 (gentle) to 1.6 (steep).
+growth: 1.2 (gentle) to 1.6 (steep); baseXp and growth must be at least 1.
 LIMITATIONS:
-NONE.
+Rejects non-finite or negative rewards and rewards over 10000 levels per call.
 EXAMPLE:
 Awarding XP after defeating dungeon monsters.
 VALIDATION:
@@ -739,13 +751,17 @@ EXPLANATION:
 Atomically checks affordability/slot availability before deducting gold.
 IMPLEMENTATION:
 function buyShopItem(wallet, inv, itemId, price, qty = 1) {
+  if (!Number.isFinite(price) || price < 0 || !Number.isSafeInteger(qty) || qty <= 0 ||
+      !Number.isFinite(wallet.gold)) return false;
   const cost = price * qty;
-  if (wallet.gold < cost) return false;
+  if (!Number.isFinite(cost) || wallet.gold < cost) return false;
   if (!inv.add(itemId, qty)) return false;
   wallet.gold -= cost;
   return true;
 }
 function sellShopItem(wallet, inv, itemId, sellPrice, qty = 1) {
+  if (!Number.isFinite(sellPrice) || sellPrice < 0 || !Number.isSafeInteger(qty) || qty <= 0 ||
+      !Number.isFinite(wallet.gold) || !Number.isFinite(wallet.gold + sellPrice * qty)) return false;
   if (!inv.remove(itemId, qty)) return false;
   wallet.gold += sellPrice * qty;
   return true;
@@ -781,18 +797,18 @@ function createTurnQueue(units) {
   let idx = 0;
   function skipDead() {
     for (let i = 0; i < order.length; i++) {
-      if (order[idx]?.alive !== false) return;
+      if (order[idx]?.alive !== false) return true;
       idx = (idx + 1) % order.length;
     }
+    return false;
   }
   skipDead();
   return {
-    current: () => order[idx] || null,
+    current: () => skipDead() ? order[idx] : null,
     next() {
       if (!order.length) return null;
       idx = (idx + 1) % order.length;
-      skipDead();
-      return order[idx] || null;
+      return skipDead() ? order[idx] : null;
     }
   };
 }
@@ -802,7 +818,7 @@ const actor = turns.next();
 CONFIGURATION:
 NONE.
 LIMITATIONS:
-Rebuild queue if new units are summoned mid-battle.
+Rebuild queue if new units are summoned mid-battle. Returns null when no unit is alive.
 EXAMPLE:
 Classic JRPG speed-ordered battle turns.
 VALIDATION:
@@ -826,7 +842,7 @@ IMPLEMENTATION:
 function rollLootTable(table, random = Math.random) {
   const drops = [];
   for (const entry of table) {
-    if (random() <= entry.chance) {
+    if (random() < entry.chance) {
       const min = entry.min ?? 1, max = entry.max ?? min;
       const qty = min + Math.floor(random() * (max - min + 1));
       drops.push({ id: entry.id, qty });

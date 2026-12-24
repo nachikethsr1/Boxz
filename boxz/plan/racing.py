@@ -1,0 +1,142 @@
+"""Reviewed fixed-plan 2D racing game assembled from pinned text skills."""
+from __future__ import annotations
+import hashlib
+import re
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+from ..coding.engine import validate
+from ..skills.text_registry import TextRegistry
+from .orchestrator import RunResult
+
+REVIEWED = {
+    'apply_car_thrust_steer': '5ed1ac3089440193fe23f4b17f182c7c96db7216cf44061370abf0f35d079724',
+    'apply_drift_physics': 'ee84737199626844b3ab563f81328837d43858873e70cea7fa58b8ec7b5fe879',
+    'get_surface_modifier': '378665e5a43bf0ddcf252b2f5227bbe225a9b83d63555853e04a7263a1515d44',
+    'create_lap_tracker': 'c6bf02e4161e1bddd07d9d85c2fd80d47fd4bfd8098ab833550b85d4f6509fcb',
+    'compute_rubber_band_speed': '04eff85d29a2e2244c7df4ffe9320e6d74c1f9f860428ac2eb7de4cb2f71612d',
+    'steer_ai_racing_line': '545be64e34d5b9f63e1344b3a3f59c99f7d0d0454f867850aa011e9dcfb7ad5c',
+    'create_physics_world_bounds': 'c5fcd407a8e4f5bbf58a11677f54d35d25c9e20e53f620c551df42448fd419a1',
+    'draw_motion_trail': '0884d90c0f1713c3ec33007c577186afdfb335a7e28029acbc5ec255ca0f8185',
+    'draw_minimap_radar': '804b586771a0661e1ae459afceb11d1a0495bc92ed39190c739129b31d0f3bcb',
+    'compute_day_night_tint': 'cff37b1c584349b50d7b63af76f5ddb0964635b1bf08e1221cfe78992dbe57cb',
+    'create_match_timer': 'd2d7242a8291c32d674dbeedf8c89445987851bc9a71a1140d436619cbacf22f',
+    'compute_hud_scale': '057a1c92166272c8ccf524b2f7e7b799d5aa1814bfec66a6b1599c7ce9586518',
+    'map_range': '848e64513bb89ebf88b84842392e622a269645eef1af39771f7843ccaf4a4a03',
+    'create_world_clock': '73f720f04813649533907b79057c54506bff548ef86236dd6279ebc78962f052',
+    'draw_progress_arc': '967bcc6f155a1a2f87c39b971d0f4876e0853e08b86c1dadb4bbfd94e59977de',
+    'draw_drop_shadow': 'a15180d73d7641a8c4ee71871ecc17af4602858fcb100f5b85a3aaa3f3dd2115',
+    'draw_directional_arrow': 'e494b09bdb4b903fdbfbe497a647ef0729fab46c3f153bb85f5a31225a4102f0',
+    'create_fixed_timestep_loop': '2742998d6dfbebcc3fa5fc00f9113f5846ad6e487d15755763ab9963faae2df3',
+    'create_input_mapper': '678d0ffc70263c4ad4fe1fff5eb29b889bdd15c4b0dc9b8455ef37f73564e757',
+    'create_touch_button': '8053d152be117f6c46c09fafb77acdb42206ed279f883a64f885f4de9bdc5f53',
+    'clamp_delta_time': '6b781f603c496c2fb647616a3721a038447650d05c79bc75ca90c3fc528d9d72',
+}
+
+
+def matches(message: str) -> bool:
+    text = re.sub(r'\s+(?:build|make|create)\s+(?:it|this|that)[.!?]*\s*$', '', message, flags=re.I)
+    return bool(re.fullmatch(r'\s*(?:(?:can you|please)\s+)?(?:make|build|create)\s+'
+                             r'(?:(?:me|us)\s+)?(?:(?:a|an)\s+)?(?:simple\s+|basic\s+)?'
+                             r'(?:top[ -]down\s+)?racing\s+game[.!?]*\s*', text, re.I))
+
+
+def is_request(message: str) -> bool:
+    return bool(re.search(r'\b(?:make|build|create)\b', message, re.I) and
+                re.search(r'\bracing\s+game\b', message, re.I))
+
+
+def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str], str]:
+    registry = registry or TextRegistry.load()
+    resolved = registry.resolve_dependencies(REVIEWED)
+    if not resolved['ok'] or resolved['order'] != list(REVIEWED):
+        raise ValueError('Racing dependencies changed or are unresolved; review required')
+    parts = []
+    for sid, expected in REVIEWED.items():
+        skill = registry.get_skill(sid)
+        code = skill.fields.get('IMPLEMENTATION', '')
+        if (not skill.fields.get('LANGUAGE', '').lower().startswith('javascript') or
+                hashlib.sha256(code.encode()).hexdigest() != expected):
+            raise ValueError(f'{sid} changed; review required')
+        parts.append('// Original text skill: ' + sid + '\n' + code)
+    return list(REVIEWED), '\n\n'.join(parts)
+
+
+HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Racing</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Top-Down Racing</h1><p>W/up accelerates, S/down reverses; A/D or arrows steer. Pass the yellow checkpoints in order and complete three laps before the rival. R restarts.</p><p id="status" aria-live="polite"></p><canvas id="game" width="720" height="480" aria-label="Racing track"></canvas><button id="restart">Restart</button><p>On touchscreens, use the directional buttons at the bottom.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
+CSS='''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#225b3c;border:2px solid #64748b}button{font:inherit;padding:.65rem;margin:.6rem 0}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}'''
+GLUE=r'''
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status');
+const input=createInputMapper({left:['KeyA','ArrowLeft'],right:['KeyD','ArrowRight'],up:['KeyW','ArrowUp'],down:['KeyS','ArrowDown']});
+const parent=document.getElementById('touch');
+const touch={left:createTouchButton(parent,'←',{right:'160px',bottom:'24px',size:'56px'}),right:createTouchButton(parent,'→',{right:'24px',bottom:'24px',size:'56px'}),
+ up:createTouchButton(parent,'↑',{right:'92px',bottom:'90px',size:'56px'}),down:createTouchButton(parent,'↓',{right:'92px',bottom:'24px',size:'56px'})};
+const checkpoints=[{x:240,y:100},{x:600,y:100},{x:600,y:380},{x:120,y:380},{x:120,y:100}];
+let player,rival,playerLap,rivalLap,timer,clock,outcome,trail;
+function car(x,y){return{x,y,vx:0,vy:0,angle:0,accel:210,maxSpeed:155,turnRate:2.8,radius:12};}
+function resetGame(){player=car(145,95);rival=car(145,125);playerLap=createLapTracker(checkpoints.length,3);rivalLap=createLapTracker(checkpoints.length,3);
+ timer=createMatchClock(180);clock=createWorldClock(120);outcome='playing';trail=[];}
+function progress(lap){const s=lap.state();return (s.lap-1)*checkpoints.length+s.nextCp;}
+function surface(c){return c.x<185||c.x>535||c.y<160||c.y>320?'asphalt':'grass';}
+function moveCar(c,throttle,steer,dt){
+ const surfaceStats=getSurfaceModifier(surface(c));
+ c.maxSpeed=c.baseSpeed*surfaceStats.speedMult;
+ applyCarThrustSteer(c,throttle,steer,dt);applyDriftPhysics(c,surfaceStats.grip,dt);
+ if(!throttle){c.vx*=Math.exp(-1.4*dt);c.vy*=Math.exp(-1.4*dt);}
+ constrainToArena(c,canvas.width,canvas.height,.15);
+}
+function checkCheckpoint(c,lap){
+ const state=lap.state(),cp=checkpoints[state.nextCp];
+ if(Math.hypot(c.x-cp.x,c.y-cp.y)<38)lap.hit(state.nextCp);
+}
+function update(rawDt){
+ const dt=clampDeltaTime(rawDt,.05);if(outcome!=='playing')return;
+ clock.update(dt);timer.update(dt);
+ const throttle=Number(input.isHeld('up')||touch.up.isDown())-Number(input.isHeld('down')||touch.down.isDown());
+ const steer=Number(input.isHeld('right')||touch.right.isDown())-Number(input.isHeld('left')||touch.left.isDown());
+ player.baseSpeed=170;moveCar(player,throttle,steer,dt);
+ const aiTarget=checkpoints[rivalLap.state().nextCp];
+ const aiSteer=steerTowardWaypoint(rival,aiTarget,2.5);
+ rival.baseSpeed=computeRubberBandSpeed(112,progress(rivalLap)*100,progress(playerLap)*100,.1);
+ moveCar(rival,1,aiSteer,dt);
+ checkCheckpoint(player,playerLap);checkCheckpoint(rival,rivalLap);
+ trail.push({x:player.x,y:player.y});if(trail.length>12)trail.shift();
+ if(playerLap.state().finished)outcome='won';else if(rivalLap.state().finished)outcome='lost';else if(timer.isOver())outcome='timeout';
+ input.endFrame();
+}
+function render(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#286747';ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle='#475569';ctx.fillRect(60,40,600,400);ctx.fillStyle='#286747';ctx.fillRect(185,160,350,160);
+ const cp=checkpoints[playerLap.state().nextCp];ctx.fillStyle='rgba(250,204,21,.55)';ctx.beginPath();ctx.arc(cp.x,cp.y,38,0,Math.PI*2);ctx.fill();
+ drawMotionTrail(ctx,trail,'#38bdf8',8);
+ for(const [c,color] of [[player,'#38bdf8'],[rival,'#fb7185']]){
+  drawDropShadow(ctx,c.x,c.y+12,14,5,.3);drawArrow(ctx,c.x,c.y,c.angle,16,color);
+ }
+ ctx.fillStyle=getDayNightAmbient(clock.cycle01()).rgba;ctx.fillRect(0,0,canvas.width,canvas.height);
+ drawRadarMinimap(ctx,{x:canvas.width-100,y:10,size:88,worldW:canvas.width,worldH:canvas.height,player,blips:[{x:rival.x,y:rival.y,color:'#fb7185'}]});
+ const speed=Math.hypot(player.vx,player.vy),scale=computeHudScale(canvas.width,canvas.height,720,480);
+ drawProgressArc(ctx,40,40,25,mapRange(speed,0,170,0,1),'#38bdf8',4*scale);
+ const state=playerLap.state();
+ status.textContent=`Lap ${state.lap}/3 · Checkpoint ${state.nextCp+1}/${checkpoints.length} · Time ${timer.formatted()} · Speed ${Math.round(speed)}`+
+  (outcome==='won'?' · You win!':outcome==='lost'?' · Rival wins.':outcome==='timeout'?' · Time up.':'');
+}
+document.getElementById('restart').addEventListener('click',resetGame);
+window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyR'&&!e.repeat)resetGame();});
+resetGame();render();const loop=createFixedTimestepLoop(update,render);loop.start();
+'''
+
+
+def build(workspace: Path) -> RunResult:
+    result=RunResult(ok=False,stage='validate',trace=['reviewed_racing_adapter'])
+    try:
+        order,code=reviewed_code();js=code+'\n'+GLUE;syntax=validate(js,'javascript')
+        if syntax.status!='passed':raise ValueError('JavaScript syntax could not be verified: '+str(syntax))
+        workspace.mkdir(parents=True,exist_ok=True)
+        path=Path(tempfile.mkdtemp(prefix='racing-',dir=str(workspace)))
+        for name,body in {'index.html':HTML,'style.css':CSS,'game.js':js}.items():(path/name).write_text(body,encoding='utf-8')
+        result.project=SimpleNamespace(order=order);result.path,result.ok,result.stage=path,True,'assembled'
+        result.trace.extend(['resolved reviewed dependencies','javascript syntax passed','behaviour not verified for this build','real browser not tested'])
+        result.message=('Built a basic top-down racing game from reviewed text skills and adapter code. '
+                        'Drive three laps against one AI rival. JavaScript syntax passed; this build was not behaviour-tested or tested in a real browser.')
+    except (ValueError,OSError,UnicodeError) as exc:
+        result.problems.append(str(exc));result.message='Could not assemble the racing game: '+str(exc)
+    return result

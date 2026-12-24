@@ -1,0 +1,54 @@
+// Node stubs only: not a browser, canvas, visual or touchscreen test.
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+class Target{constructor(){this.listeners={};this.style={};this.children=[];this.textContent='';}addEventListener(n,fn){(this.listeners[n] ||= new Set()).add(fn)}removeEventListener(n,fn){this.listeners[n]?.delete(fn)}emit(n,e={}){for(const fn of [...(this.listeners[n]||[])])fn(e)}appendChild(el){this.children.push(el)}setPointerCapture(){}remove(){}}
+const win=new Target(),canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),seed=new Target(),save=new Target(),load=new Target();seed.value='boxz';
+let gradients=0,composites=0;
+const c2d=new Proxy({createRadialGradient(){gradients++;return {addColorStop(){}}},createLinearGradient(){gradients++;return {addColorStop(){}}},drawImage(){composites++;}},
+ {get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});canvas.width=640;canvas.height=480;canvas.getContext=()=>c2d;
+const storage=new Map();win.localStorage={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)||null,removeItem:k=>storage.delete(k)};
+const nodes={game:canvas,status,restart,touch,seed,save,load};
+const context=vm.createContext({console,window:win,document:{getElementById:id=>nodes[id],createElement:tag=>tag==='canvas'?{width:0,height:0,getContext:()=>c2d}:new Target()},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
+vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
+const run=x=>vm.runInContext(x,context,{timeout:10000});const read=x=>vm.runInContext(x,context,{timeout:10000});
+assert.equal(touch.children.length,4);assert.equal(read('level.stage'),1);
+assert(gradients>0&&composites>0,'lighting layers are invoked');
+assert(read('findBfsPath(grid,player,level.goal).length')>1,'exit is reachable');
+assert(read('fog[player.row][player.col]')===2,'player reveals tiles');
+assert.equal(read('findBfsPath([[1,0]],{col:0,row:0},{col:1,row:0}).length'),0,'blocked starting cell is rejected');
+assert.equal(read('findBfsPath([[0]],{col:-1,row:0},{col:0,row:0}).length'),0,'out of range start is rejected');
+assert.equal(read('buildFlowField([[0]],-1,0)[0][0].dx'),0,'invalid flow target returns neutral field');
+assert.equal(read('hasLineOfSightGrid([[0]],0,0,3,0,32)'),false,'line of sight cannot leave grid');
+assert.equal(read('hasLineOfSightGrid([[0]],0,0,0,0,0)'),false,'zero samples are rejected');
+// Generate a variety of seeds and prove both floors have walkable routes and separate guards.
+run(`for(let i=0;i<100;i++)for(let stage=1;stage<=2;stage++){
+ let f=makeLevel('seed-'+i,stage),path=findBfsPath(f.grid,f.start,f.goal);
+ if(path.length<2||countReachableTiles(f.grid,f.start.col,f.start.row)<2)throw Error('unreachable');
+ if(f.spawn.col===f.start.col&&f.spawn.row===f.start.row)throw Error('guard on start');
+ if(f.spawn.col===f.goal.col&&f.spawn.row===f.goal.row)throw Error('guard on exit');
+}`);
+assert.equal(read('JSON.stringify(makeLevel("repeat",1).grid)'),read('JSON.stringify(makeLevel("repeat",1).grid)'),'seed is deterministic');
+const before=read('JSON.stringify(grid)');seed.value='different seed';restart.emit('click');assert.notEqual(read('JSON.stringify(grid)'),before,'changing seed changes dungeon');
+// Keyboard input does not steal the seed field's R key.
+seed.value='input test';seed.emit('focus');win.emit('keydown',{code:'KeyW',target:seed,repeat:false,preventDefault(){}});const oldPlayer=read('JSON.stringify(player)');run('update(.05)');assert.equal(read('JSON.stringify(player)'),oldPlayer,'typing in the seed field does not move the player');seed.emit('blur');win.emit('keydown',{code:'KeyR',target:seed,repeat:false,preventDefault(){throw Error('seed input intercepted')}});
+assert.notEqual(read('JSON.stringify(grid)'),read('JSON.stringify(makeLevel("input test",1).grid)'));
+// Follow actual BFS paths on both floors, suppressing guard interference for path testing.
+run(`for(let stage=0;stage<2;stage++){
+ guard.alive=false;
+ const path=findBfsPath(grid,player,level.goal);
+ for(let i=1;i<path.length;i++)move(path[i].col-player.col,path[i].row-player.row);
+}`);
+assert.equal(read('outcome'),'won');run('render()');assert(status.textContent.includes('escaped'));
+save.emit('click');seed.value='other';restart.emit('click');load.emit('click');
+assert.equal(read('level.stage'),2,'load restores saved floor');assert.equal(read('activeSeed'),'different seed','save uses seed that generated level');
+assert.equal(read('player.col'),read('level.start.col'),'loading returns to the entrance');
+run('let futureRejected=false;try{migrateSaveData({version:9},1)}catch(_){futureRejected=true}');assert(read('futureRejected'),'future save version rejected');
+storage.set('boxz-dungeon-v1',JSON.stringify({version:99,seed:'a',stage:1}));load.emit('click');assert(read('notice').includes('No valid'));
+storage.set('boxz-dungeon-v1','not json');load.emit('click');assert(read('notice').includes('No valid'));
+restart.emit('click');
+// A directly adjacent guard damages the hero when alerted; moving into it attacks.
+run(`let p=findBfsPath(grid,player,level.goal);guard.col=p[1].col;guard.row=p[1].row;guard.hp=2;guard.alive=true;guard.engaged=true;memory.see(player.col,player.row);alert.update(true,2);`);
+const hp=read('player.hp');run('guardTurn()');assert.equal(read('player.hp'),hp-1);
+run('move(guard.col-player.col,guard.row-player.row)');assert.equal(read('guard.hp'),1);
+run('move(guard.col-player.col,guard.row-player.row)');assert(!read('guard.alive'),'player defeats guard');
+run('render()');assert(status.textContent.includes('Floor'));
+console.log('Dungeon seed generation, connectivity, fog, guard, two-floor win and edge cases passed');

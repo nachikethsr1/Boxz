@@ -1,0 +1,28 @@
+// Node stubs exercise movement/logic only; not real browser or physical device.
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+class Target{constructor(){this.listeners={};this.style={};this.children=[];this.textContent='';}addEventListener(n,fn){(this.listeners[n] ||= new Set()).add(fn)}removeEventListener(n,fn){this.listeners[n]?.delete(fn)}emit(n,e={}){for(const fn of [...(this.listeners[n]||[])])fn(e)}appendChild(el){this.children.push(el)}setPointerCapture(){}remove(){}}
+const win=new Target(),canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target();
+const c2d=new Proxy({},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});canvas.width=720;canvas.height=480;canvas.getContext=()=>c2d;
+const nodes={game:canvas,status,restart,touch};
+const context=vm.createContext({console,window:win,document:{getElementById:id=>nodes[id],createElement:()=>new Target()},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
+vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
+const run=x=>vm.runInContext(x,context,{timeout:5000});const read=x=>vm.runInContext(x,context,{timeout:5000});
+assert.equal(touch.children.length,4);
+let x=read('player.x');win.emit('keydown',{code:'KeyW',repeat:false,preventDefault(){}});run('for(let i=0;i<60;i++)update(1/60)');
+assert(read('player.x')>x,'keyboard accelerates');assert(read('playerLap.state().nextCp')>0,'checkpoint reached');
+win.emit('keyup',{code:'KeyW'});let angle=read('player.angle');
+win.emit('keydown',{code:'KeyD',repeat:false,preventDefault(){}});run('for(let i=0;i<25;i++)update(1/60)');win.emit('blur');assert.notEqual(read('player.angle'),angle,'steering turns car');
+restart.emit('click');const up=touch.children[2];up.emit('pointerdown',{pointerId:11,preventDefault(){}});x=read('player.x');run('for(let i=0;i<30;i++)update(1/60)');assert(read('player.x')>x,'touch accelerates');win.emit('pointerup',{pointerId:11});
+run('render()');assert(status.textContent.includes('Lap'));
+// World constraints and surface physics must be applied in the integrated loop.
+run('player.x=-20; player.vx=-100; update(.05)');assert(read('player.x')>=read('player.radius'));
+assert(read('getSurfaceModifier("grass").speedMult')<read('getSurfaceModifier("asphalt").speedMult'));
+// Checkpoint ordering: wrong checkpoint cannot count; three ordered laps win.
+run('resetGame(); player.x=checkpoints[3].x;player.y=checkpoints[3].y;checkCheckpoint(player,playerLap)');assert.equal(read('playerLap.state().nextCp'),0);
+run('for(let lap=0;lap<3;lap++)for(const cp of checkpoints){player.x=cp.x;player.y=cp.y;checkCheckpoint(player,playerLap)} update(.01);render()');
+assert.equal(read('outcome'),'won');assert(status.textContent.includes('You win'));
+restart.emit('click');run('for(let i=0;i<7200 && outcome==="playing";i++)update(1/60)');
+assert.equal(read('outcome'),'lost','AI can complete three laps and win');
+assert(read('rivalLap.state().finished'),'AI follows ordered checkpoints');
+win.emit('keydown',{code:'KeyR',preventDefault(){}});assert.equal(read('outcome'),'playing');
+console.log('Racing input, steering, surfaces, AI, ordered laps and win checks passed');

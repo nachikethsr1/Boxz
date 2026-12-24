@@ -1,0 +1,200 @@
+"""Pinned single-player arena-shooter plan; not a general-purpose composer."""
+from __future__ import annotations
+import hashlib
+import re
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+from ..coding.engine import validate
+from ..skills.text_registry import TextRegistry
+from .orchestrator import RunResult
+
+REVIEWED = {
+    'spawn_spread_bullets': '6ce40d60db80e9a37fc6ccb2950d6d8aa69bf18e32d32c08658985d1e06d80dc',
+    'spawn_radial_burst': 'd3e653a0b5a14183a1ac0565a79a843f87b540c4f5652555078eaf0df577ec75',
+    'update_homing_missile': 'cf91339b576ceec740aa5c5028ffcead53d23a2bc51ec9b90244c1b481344b91',
+    'create_weapon_fire_control': '463998f21b240df2a0955f84677cec076909088e594c6dc23f762f9f4db67458',
+    'check_hit_invulnerability': 'b5a8fecdcfb18a0ffbf25fb5ad892960ef377007d2f3da2f541de7b95d5e2ea4',
+    'create_wave_spawner': 'f1c7d42fa7c087800be34c9c2486e4dfef33786ec9a7a42120e6121288ededb7',
+    'create_combo_multiplier': 'b9b728c7cc700e635c1ef3b4df58be90c100cd0ab545e341d36da617937e755a',
+    'create_boss_phase_controller': '3dc2ed9822b70f150f92429e862c7ebedeb182e98f37293d63911d25d158f1ef',
+    'create_powerup_timer': '0a365e783354b70c280da8845f10fb8cfb4ab595259af34bc3846580476be4f1',
+    'update_screen_wrap': '489b9787bb7ebce019268a03b912483bd0cf0e05dc7bfddc91879c3f149d0221',
+    'steering_seek_arrive': 'b6f49c5023fd1a1a7b4c1ffc2792fcb11e19c98368cb427bfa4f50945eb981a4',
+    'point_in_circle': 'e09f36cee257b5a4e461869cab3557a79e6f831833f0dba4e9957ce95ffa1c13',
+    'create_touch_button': '8053d152be117f6c46c09fafb77acdb42206ed279f883a64f885f4de9bdc5f53',
+    'draw_ring_outline': '493a4e8e147b12017306528d8af056636a5a48fe95dbf173cb249d03854ddc41',
+    'create_particle_emitter': 'd241ce4dda49a8839286e6e3f17d248a245e1c64e0cf3f8f9d309c25bd600d0a',
+    'draw_screen_flash': '19ba8aaa2d1983f405010e839a36e3b8dfaf6226e174c199af8c4a4c3e56edf5',
+    'create_fixed_timestep_loop': '2742998d6dfbebcc3fa5fc00f9113f5846ad6e487d15755763ab9963faae2df3',
+    'draw_health_pip_row': '3b527282b5675b0297cff7681555b7920342b3daafa7d9239711dd026613f84d',
+    'create_input_mapper': '678d0ffc70263c4ad4fe1fff5eb29b889bdd15c4b0dc9b8455ef37f73564e757',
+    'vec2_create': '01c7af9015a86cdde56863f4edae2aae6685262990d6fdd1709d280f77f23d56',
+    'vec2_length': '65ef689daa9d5e83691aa172a3b89dc0287d51a084d75ff7af012968a8db089c',
+    'vec2_normalize': 'd4b649c9bca0457d4cb0507637ecc25d7d238636898b7eef967cec289b4e2088',
+    'clamp_delta_time': '6b781f603c496c2fb647616a3721a038447650d05c79bc75ca90c3fc528d9d72',
+    'create_screen_shake': '0af7fe05c7ff5d8a3298280ff6ba9bc43a377ed3008534bdc2780a57d653bdab',
+    'create_hitstop_freeze': '34451005014f233ffa2c2118469c51e335508e1973423a08c7131b72a85f3e86',
+    'create_squash_stretch': '1db50929ab71cad8622aae3f89ed18fd4141ba4fee6ff41196c72630aeb23152',
+    'pulse_sine_value': '89d205012f415711010ae2d7725cfea6d868cf7f94f310d3e7355c2a6683d864',
+    'draw_contact_shadow': 'a8ae0870e08bc2cca0cd77c59e21d9488fe4bb51c44307c8ca8ae72e08dbbb5e',
+    'create_toast_banner': 'a8540d82af5849f2ab23d5236840ad51b4b2f9ce51b24271fc60e0cc16257726',
+    'create_audio_context': '3825d692d3a9dbed541c9e754befbb05c57be9658561ccd416626f4f14ad4787',
+    'play_tone_sfx': '4f20b82892751293cc87d2fd9a6daf02d08c6ced9dc89200f97934b74e99bfbe',
+    'play_noise_burst': 'ab8016362181057eb399b31cdb63ff13a6fea55e7b0cf61cc6d8e5fe30e50611',
+    'read_gamepad_state': 'a603a877d548ced53feb90c1b32e9a5d5ef7478cc030754350056cc286a666be',
+}
+
+
+def matches(message: str) -> bool:
+    text = re.sub(r'\s+(?:build|make|create)\s+(?:it|this|that)[.!?]*\s*$', '', message, flags=re.I)
+    return bool(re.fullmatch(r'\s*(?:(?:can you|please)\s+)?(?:make|build|create)\s+'
+                             r'(?:(?:me|us)\s+)?(?:(?:a|an)\s+)?(?:simple\s+|basic\s+)?'
+                             r'(?:arcade|arena)[ -]shooter(?:\s+game)?[.!?]*\s*', text, re.I))
+
+
+def is_request(message: str) -> bool:
+    return bool(re.search(r'\b(?:make|build|create)\b', message, re.I) and
+                re.search(r'\b(?:arcade|arena)[ -]shooter\b', message, re.I))
+
+
+def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str], str]:
+    registry = registry or TextRegistry.load()
+    resolved = registry.resolve_dependencies(REVIEWED)
+    if not resolved['ok'] or resolved['order'] != list(REVIEWED):
+        raise ValueError('Shooter dependencies changed or are unresolved; review required')
+    parts = []
+    for sid, expected in REVIEWED.items():
+        skill = registry.get_skill(sid)
+        code = skill.fields.get('IMPLEMENTATION', '')
+        if (not skill.fields.get('LANGUAGE', '').lower().startswith('javascript') or
+                hashlib.sha256(code.encode()).hexdigest() != expected):
+            raise ValueError(f'{sid} changed; review required')
+        parts.append('// Original text skill: ' + sid + '\n' + code)
+    return list(REVIEWED), '\n\n'.join(parts)
+
+
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Survive three waves and defeat the boss. R restarts.</p><p id="status" aria-live="polite"></p><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="sound">Sound: off</button><p>On touchscreens, use the directional buttons at the bottom. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
+CSS = '''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#101b34;border:2px solid #64748b}button{font:inherit;padding:.65rem;margin:.6rem 0}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}'''
+GLUE = r'''
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status');
+const input=createInputMapper({left:['KeyA','ArrowLeft'],right:['KeyD','ArrowRight'],up:['KeyW','ArrowUp'],down:['KeyS','ArrowDown']});
+const touchParent=document.getElementById('touch');
+const touch={left:createTouchButton(touchParent,'←',{right:'160px',bottom:'24px',size:'56px'}),
+  right:createTouchButton(touchParent,'→',{right:'24px',bottom:'24px',size:'56px'}),
+  up:createTouchButton(touchParent,'↑',{right:'92px',bottom:'90px',size:'56px'}),
+  down:createTouchButton(touchParent,'↓',{right:'92px',bottom:'24px',size:'56px'})};
+let player,enemies,bullets,hostile,waves,weapon,invuln,combo,powerups,particles,outcome;
+let shake,hitstop,squash,banner,elapsed,audio=null,soundEnabled=false;
+const soundButton=document.getElementById('sound');
+function resetGame(){
+  player={x:360,y:210,radius:12,lives:5};enemies=[];bullets=[];hostile=[];
+  weapon=createWeaponController({fireRate:6,magSize:18,reloadSec:.7});invuln=createInvulnTimer(1);
+  combo=createComboSystem();powerups=createPowerupManager();particles=createParticleEmitter(160);outcome='playing';
+  shake=createScreenShake();hitstop=createHitstop();squash=createSquashStretch();banner=createToastBanner();elapsed=0;
+  waves=createWaveSpawner(3,1,(wave,i,count)=>{
+    const a=Math.PI*2*i/count,boss=wave===3 && i===0,hp=boss?180:28+wave*7;
+    enemies.push({x:360+Math.cos(a)*340,y:210+Math.sin(a)*240,vx:0,vy:0,maxSpeed:boss?38:55,
+      radius:boss?26:14,hp,maxHp:hp,boss,phases:boss?createBossPhaseController():null,shotTimer:1});
+  },2);
+}
+function hitPlayer(){if(!invuln.isInvulnerable()){player.lives--;invuln.trigger();shake.add(5);hitstop.trigger(.04);squash.setImpulse(1.3,.7);if(player.lives<=0){player.lives=0;outcome='lost';}}}
+function update(rawDt){
+  const dt=clampDeltaTime(rawDt,.05);if(outcome!=='playing')return;
+  elapsed+=dt;shake.update(dt);squash.update(dt);banner.update(dt);
+  if(hitstop.update(dt))return;
+  weapon.update(dt);invuln.update(dt);combo.update(dt);powerups.update(dt);particles.update(dt);
+  let pad=null;try { if(typeof navigator!=='undefined')pad=readGamepadState(); } catch (_) { /* gamepad access may be blocked */ }
+  const dx=Number(input.isHeld('right')||touch.right.isDown())-Number(input.isHeld('left')||touch.left.isDown())+(pad?.lx || 0);
+  const dy=Number(input.isHeld('down')||touch.down.isDown())-Number(input.isHeld('up')||touch.up.isDown())+(pad?.ly || 0);
+  const direction=vec2Normalize({x:dx,y:dy});player.x+=direction.x*180*dt;player.y+=direction.y*180*dt;
+  wrapScreenBounds(player,canvas.width,canvas.height,0);
+  if(waves.wave()>=3 && enemies.length===0){outcome='won';return;}
+  const started=waves.update(enemies.length,dt);if(started){banner.show('Wave '+waves.wave());if(waves.wave()===2)powerups.activate('spread',10);}
+  let target=null,nearest=Infinity;
+  for(const e of enemies){const d=Math.hypot(e.x-player.x,e.y-player.y);if(d<nearest){nearest=d;target=e;}}
+  if(target && weapon.tryFire()){
+    const angle=Math.atan2(target.y-player.y,target.x-player.x);
+    bullets.push(...spawnSpreadBullets(player.x,player.y,angle,powerups.isActive('spread')?3:1,.4,380,14));
+    if(soundEnabled && audio?.ctx)playToneSfx(audio.ctx,{startFreq:440,endFreq:620,duration:.06,volume:.03});
+  }
+  for(const e of enemies){
+    steerSeekArrive(e,player,e.boss?110:25,dt);
+    if(pointInCircle(player.x,player.y,e.x,e.y,e.radius+player.radius))hitPlayer();
+    if(e.boss){
+      const phase=e.phases.evaluate(Math.max(0,e.hp/e.maxHp)).phase;
+      e.shotTimer-=dt;
+      if(e.shotTimer<=0){const burst=spawnRadialBurst(e.x,e.y,phase===3?10:7,120,0,1);
+        for(let i=0;i<burst.length;i++)burst[i].homing=phase>=2 && i%2===0;
+        hostile.push(...burst);e.shotTimer=phase===3?1.2:2;}
+    }
+  }
+  for(const b of bullets){
+    b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
+    for(const e of enemies){if(e.hp>0 && pointInCircle(b.x,b.y,e.x,e.y,e.radius+b.radius)){
+      e.hp-=b.damage;b.life=0;shake.add(.5);particles.emit(b.x,b.y,3,{color:'#fbbf24'});break;}}
+  }
+  for(const b of hostile){
+    if(b.homing)updateHomingMissile(b,player,1.3,dt);else{b.x+=b.vx*dt;b.y+=b.vy*dt;}
+    b.life-=dt;
+    if(pointInCircle(b.x,b.y,player.x,player.y,player.radius+b.radius)){hitPlayer();b.life=0;}
+  }
+  bullets=bullets.filter(b=>b.life>0 && b.x>=0 && b.y>=0 && b.x<=canvas.width && b.y<=canvas.height);
+  hostile=hostile.filter(b=>b.life>0 && b.x>=0 && b.y>=0 && b.x<=canvas.width && b.y<=canvas.height);
+  for(const e of enemies)if(e.hp<=0){combo.registerHit(e.boss?500:100);particles.emit(e.x,e.y,12,{color:'#38bdf8'});if(soundEnabled && audio?.ctx)playNoiseBurst(audio.ctx,.08,.025);}
+  enemies=enemies.filter(e=>e.hp>0);input.endFrame();
+}
+function render(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#101b34';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.save();ctx.translate(shake.x(),shake.y());
+  for(const e of enemies){ctx.fillStyle=e.boss?'#c084fc':'#fb7185';ctx.beginPath();ctx.arc(e.x,e.y,e.radius,0,Math.PI*2);ctx.fill();
+    if(e.boss)drawRing(ctx,e.x,e.y,e.radius+5,'#fbbf24',2);}
+  for(const b of bullets){ctx.fillStyle='#fde047';ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);ctx.fill();}
+  for(const b of hostile){ctx.fillStyle='#f472b6';ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);ctx.fill();}
+  particles.render(ctx);
+  drawContactShadow(ctx,player.x,player.y+12,13,4,.3);
+  if(!invuln.shouldBlink()){const scale=squash.scale();ctx.save();ctx.translate(player.x,player.y);ctx.scale(scale.scaleX,scale.scaleY);ctx.fillStyle='#38bdf8';ctx.beginPath();ctx.arc(0,0,player.radius,0,Math.PI*2);ctx.fill();ctx.restore();}
+  if(powerups.isActive('spread'))drawRing(ctx,player.x,player.y,pulseValue(elapsed,2,17,21),'#facc15',2);
+  ctx.restore();banner.draw(ctx,canvas.width);
+  drawHealthPips(ctx,20,20,player.lives,5,6,18);
+  if(invuln.isInvulnerable())drawScreenFlash(ctx,canvas.width,canvas.height,'#f8fafc',.05);
+  const state=weapon.state();
+  status.textContent=`Wave ${waves.wave()}/3 · Score ${combo.score()} · Combo ×${combo.multiplier()} · Ammo ${state.ammo}/${state.magSize}`+
+    (state.reloading?' · Reloading':'')+(powerups.isActive('spread')?' · Spread fire':'')+
+    (outcome==='won'?' · You win!':outcome==='lost'?' · Game over.':'');
+}
+document.getElementById('restart').addEventListener('click',resetGame);
+soundButton.addEventListener('click',()=>{
+  if(soundEnabled){soundEnabled=false;soundButton.textContent='Sound: off';return;}
+  try { if(!audio)audio=createAudioEngine(); if(!audio.ctx){soundButton.textContent='Sound unavailable';return;}
+    audio.unlock();soundEnabled=true;soundButton.textContent='Sound: on';
+  } catch (_) {soundEnabled=false;soundButton.textContent='Sound unavailable';}
+});
+window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyR'&&!e.repeat)resetGame();});
+resetGame();render();const loop=createFixedTimestepLoop(update,render);loop.start();
+'''
+
+
+def build(workspace: Path) -> RunResult:
+    result = RunResult(ok=False, stage='validate', trace=['reviewed_arcade_shooter_adapter'])
+    try:
+        order, code = reviewed_code()
+        js = code + '\n' + GLUE
+        syntax = validate(js, 'javascript')
+        if syntax.status != 'passed':
+            raise ValueError('JavaScript syntax could not be verified: ' + str(syntax))
+        workspace.mkdir(parents=True, exist_ok=True)
+        path = Path(tempfile.mkdtemp(prefix='arena-shooter-', dir=str(workspace)))
+        for name, body in {'index.html': HTML, 'style.css': CSS, 'game.js': js}.items():
+            (path / name).write_text(body, encoding='utf-8')
+        result.project = SimpleNamespace(order=order)
+        result.path, result.ok, result.stage = path, True, 'assembled'
+        result.trace.extend(['resolved reviewed dependencies', 'javascript syntax passed',
+                             'behaviour not verified for this build', 'real browser not tested'])
+        result.message = ('Built a basic single-player arena shooter from reviewed text skills and adapter code. '
+                          'Move to survive three waves and defeat a boss; firing is automatic. '
+                          'JavaScript syntax passed; this build was not behaviour-tested or tested in a real browser.')
+    except (ValueError, OSError, UnicodeError) as exc:
+        result.problems.append(str(exc))
+        result.message = 'Could not assemble the arcade shooter: ' + str(exc)
+    return result

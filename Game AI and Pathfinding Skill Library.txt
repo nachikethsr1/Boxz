@@ -174,7 +174,7 @@ IMPLEMENTATION:
 function findBfsPath(grid, start, goal) {
   const rows = grid.length, cols = grid[0].length;
   const key = (c, r) => `${c},${r}`;
-  if (grid[goal.row]?.[goal.col] !== 0) return [];
+  if (grid[start.row]?.[start.col] !== 0 || grid[goal.row]?.[goal.col] !== 0) return [];
   const queue = [{ col: start.col, row: start.row }];
   const parent = new Map([[key(start.col, start.row), null]]);
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -302,7 +302,7 @@ function buildFlowField(blockedGrid, goalCol, goalRow) {
   const rows = blockedGrid.length, cols = blockedGrid[0].length;
   const dist = Array.from({ length: rows }, () => new Array(cols).fill(Infinity));
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  if (blockedGrid[goalRow]?.[goalCol]) {
+  if (!blockedGrid[goalRow] || goalCol < 0 || goalCol >= cols || blockedGrid[goalRow][goalCol]) {
     return Array.from({ length: rows }, () => Array.from({ length: cols }, () => ({ dx: 0, dy: 0 })));
   }
   dist[goalRow][goalCol] = 0;
@@ -367,11 +367,12 @@ EXPLANATION:
 Samples evenly spaced points along the segment and checks solidGrid at each step.
 IMPLEMENTATION:
 function hasLineOfSightGrid(solidGrid, c0, r0, c1, r1, steps = 32) {
+  if (!Number.isInteger(steps) || steps <= 0) return false;
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const c = Math.round(c0 + (c1 - c0) * t);
     const r = Math.round(r0 + (r1 - r0) * t);
-    if (solidGrid[r]?.[c]) return false;
+    if (!solidGrid[r] || c < 0 || c >= solidGrid[r].length || solidGrid[r][c]) return false;
   }
   return true;
 }

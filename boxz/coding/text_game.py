@@ -52,6 +52,9 @@ PLATFORMER_2D = {
     "create_coyote_timer": "001c1d0fd322b49259161c39ae385606ea1d6537b11faeb5209142515492f613",
     "create_jump_buffer": "97aa4f780049785a9ae0f118bfea8b87a2da87a5d77f420fc7d5637f08a55e5b",
     "create_checkpoint_system": "b0f2ac39eb48bde30ddf804f3ebaaac3758b7fe9d625a27f583fd05db11d0627",
+    "apply_variable_jump_cut": "012842f7dbdd5141b9a02b00ad7d150598484129b5aa46fa7be12a7cfcec5960",
+    "update_horizontal_accel": "9457afd7ee9a58cfdb9ad8d5b33cb759720e7b3fa246bc95121d44d7fcf44668",
+    "create_dash_ability": "273cc3946c0ef96c7eedcba059112ae377ab6d4a3e7afcbe998421f98be85e9f",
 }
 
 
@@ -121,29 +124,39 @@ window.addEventListener("keyup", e => { keys[e.key] = false; });
 window.addEventListener("blur", () => { for (const k of Object.keys(keys)) delete keys[k]; });
 let won = false;
 let coyote = createCoyoteTimer(), jumpBuffer = createJumpBuffer(), jumpWasHeld = false;
+let dash = createDashAbility(7, 0.14, 0.9), dashWasHeld = false;
 const checkpoint = createCheckpointSystem(player.startX, player.startY);
 const goal = {x: 680, y: 90, width: 25, height: 50};
 function reset() {
   checkpoint.respawn(player);
   player.onGround = false; won = false;
   coyote = createCoyoteTimer(); jumpBuffer = createJumpBuffer(); jumpWasHeld = false;
+  dash = createDashAbility(7, 0.14, 0.9); dashWasHeld = false;
 }
 window.addEventListener("keydown", e => { if (e.key.toLowerCase() === "r") reset(); });
 function update() {
   if (won) return;
   const controls = readControls(keys);
-  platformerMoveX(player, controls);
   const dt = 1 / 60;
+  const moveDir = Number(controls.right) - Number(controls.left);
+  if (moveDir) player.facing = moveDir;
+  // Legacy movement is measured in pixels per fixed frame, not pixels/second.
+  updatePlatformerMoveX(player, moveDir, dt,
+    {maxSpeed: player.speed, groundAccel: 240, airAccel: 240, friction: 240, airFriction: 240});
   coyote.update(player.onGround, dt);
   jumpBuffer.update(dt);
   if (controls.jump && !jumpWasHeld) jumpBuffer.press();
+  if (!controls.jump && jumpWasHeld) applyVariableJumpCut(player, false, 0.5);
   jumpWasHeld = controls.jump;
   if (jumpBuffer.isActive() && (player.onGround || coyote.canJump())) {
     // Reuse the legacy jump constant, whose velocity is measured per fixed frame.
     player.vy = -JUMP_POWER; player.onGround = false;
     coyote.consume(); jumpBuffer.consume();
   }
-  applyGravity(player);
+  const dashHeld = !!(keys.x || keys.X);
+  if (dashHeld && !dashWasHeld) dash.trigger(player.facing, 0);
+  dashWasHeld = dashHeld;
+  if (!dash.update(player, dt)) applyGravity(player);
   moveAndCollide(player, platforms);
   player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
   if (player.y > canvas.height) reset();
@@ -177,7 +190,7 @@ def build_platformer(path: Path = SOURCE) -> GeneratedProject:
     if html.count("</head>") != 1 or html.count("</body>") != 1:
         raise TextGameError("Unexpected HTML skeleton")
     html = html.replace("</head>", skills["link_css"] + "</head>")
-    html = html.replace("</body>", '<p>Move: arrows or A/D. Jump: space, W, or up. Reach the gold flag. R restarts.</p>\n' + skills["add_canvas"] + skills["link_js"] + "</body>")
+    html = html.replace("</body>", '<p>Move: arrows or A/D. Jump: space, W, or up; release early for a shorter jump. Dash: X. Reach the gold flag. R restarts.</p>\n' + skills["add_canvas"] + skills["link_js"] + "</body>")
     js = "\n".join("// Skill: " + sid + "\n" + skills[sid] for sid in JS_PLAN) + "\n" + "\n".join("// Skill: " + sid + "\n" + code for sid, code in reviewed_2d.items()) + "\n" + _GLUE
     css = skills["css_reset"] + "\n" + skills["style_canvas"] + "\nbody { color: white; background: #222; font: 16px sans-serif; }\np { padding: 1rem; }\ncanvas { max-width: 100%; height: auto; }\n"
     return GeneratedProject(template_id="text_skills_platformer", files={"index.html": html, "style.css": css, "app.js": js},

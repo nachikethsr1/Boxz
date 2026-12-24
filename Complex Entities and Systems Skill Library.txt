@@ -69,20 +69,35 @@ EXPLANATION:
 Verifies every ingredient is available before consuming any items so failed crafts never lose materials.
 IMPLEMENTATION:
 function createCraftingSystem(recipes = {}) {
+  function requirements(recipeId, inv) {
+    const r = recipes[recipeId];
+    if (!r || !inv || !r.output || typeof r.output.id !== 'string' || !r.output.id ||
+        !Number.isSafeInteger(r.output.qty ?? 1) || (r.output.qty ?? 1) <= 0 ||
+        !Array.isArray(r.ingredients || [])) return null;
+    const totals = new Map();
+    for (const ing of r.ingredients || []) {
+      if (!ing || typeof ing !== 'object' || typeof ing.id !== 'string' || !ing.id || !Number.isSafeInteger(ing.qty) || ing.qty <= 0) return null;
+      const total = (totals.get(ing.id) || 0) + ing.qty;
+      if (!Number.isSafeInteger(total)) return null;
+      totals.set(ing.id, total);
+    }
+    for (const [id, qty] of totals) if (inv.count(id) < qty) return null;
+    return totals;
+  }
   return {
-    canCraft(recipeId, inv) {
-      const r = recipes[recipeId];
-      if (!r || !inv) return false;
-      return (r.ingredients || []).every((ing) => inv.count(ing.id) >= ing.qty);
-    },
+    canCraft(recipeId, inv) { return requirements(recipeId, inv) !== null; },
     craft(recipeId, inv) {
-      if (!this.canCraft(recipeId, inv)) return null;
-      const r = recipes[recipeId];
-      for (const ing of r.ingredients || []) {
-        inv.remove(ing.id, ing.qty);
+      const needed = requirements(recipeId, inv);
+      if (!needed) return null;
+      const consumed = [];
+      const restore = () => { for (const [id, qty] of consumed) inv.add(id, qty); };
+      for (const [id, qty] of needed) {
+        if (!inv.remove(id, qty)) { restore(); return null; }
+        consumed.push([id, qty]);
       }
-      if (r.output) inv.add(r.output.id, r.output.qty || 1);
-      return r.output || null;
+      const output = recipes[recipeId].output;
+      if (!inv.add(output.id, output.qty ?? 1)) { restore(); return null; }
+      return output;
     }
   };
 }
@@ -91,7 +106,9 @@ const made = crafter.craft('health_potion', inventory);
 CONFIGURATION:
 Pass recipes keyed by recipe ID.
 LIMITATIONS:
-Expects inventory with count(id), add(id, qty), and remove(id, qty).
+Expects inventory with count(id), add(id, qty), and remove(id, qty). Rollback
+assumes failed add/remove operations do not mutate inventory and restoring
+consumed items succeeds; custom inventory implementations must honor that contract.
 EXAMPLE:
 Crafting potions, ammo, or upgrades from gathered resources.
 VALIDATION:
@@ -211,6 +228,7 @@ IMPLEMENTATION:
 function migrateSaveData(rawSave, targetVersion = 1, migrations = {}, defaults = {}) {
   let data = { ...defaults, ...(rawSave && typeof rawSave === 'object' ? rawSave : {}) };
   let ver = Number.isInteger(data.version) ? data.version : 1;
+  if (ver > targetVersion) throw new Error('Save version is newer than this game');
   while (ver < targetVersion) {
     const stepFn = migrations[ver];
     if (typeof stepFn === 'function') {
@@ -227,6 +245,7 @@ const save = migrateSaveData(loaded, 2, { 1: (d) => ({ coins: d.gold || 0 }) }, 
 CONFIGURATION:
 Provide a migrator function for each version increment.
 LIMITATIONS:
+Newer save versions are rejected rather than silently downgraded.
 Shallow merge at each step.
 EXAMPLE:
 Renaming or adding fields in save files without breaking existing players' progress.

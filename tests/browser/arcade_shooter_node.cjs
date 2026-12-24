@@ -1,0 +1,62 @@
+// Functional Node/canvas stubs; no real browser, layout or touch-device claims.
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+class Target{
+ constructor(){this.listeners={};this.style={};this.children=[];this.textContent='';}
+ addEventListener(n,fn){(this.listeners[n] ||= new Set()).add(fn)}
+ removeEventListener(n,fn){this.listeners[n]?.delete(fn)}
+ emit(n,e={}){for(const fn of [...(this.listeners[n]||[])])fn(e)}
+ appendChild(el){this.children.push(el)}
+ setPointerCapture(){} remove(){}
+}
+const win=new Target(), canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),sound=new Target();
+const c2d=new Proxy({measureText:()=>({width:80})},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
+canvas.width=720;canvas.height=420;canvas.getContext=()=>c2d;
+let tones=0,noises=0;
+const param={setValueAtTime(){},exponentialRampToValueAtTime(){}};
+win.AudioContext=class {constructor(){this.state='running';this.currentTime=0;this.sampleRate=8000;this.destination={};}
+ createOscillator(){tones++;return {frequency:param,connect(){},start(){},stop(){}};}
+ createGain(){return {gain:param,connect(){}};}
+ createBuffer(_channels,n){return {getChannelData:()=>new Float32Array(n)}}
+ createBufferSource(){noises++;return {connect(){},start(){}};}
+};
+const nodes={game:canvas,status,restart,touch,sound};
+let pad=null;
+const context=vm.createContext({console,window:win,navigator:{getGamepads:()=>[pad]},document:{getElementById:id=>nodes[id],createElement:()=>new Target()},
+ requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
+vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
+const run=x=>vm.runInContext(x,context,{timeout:5000});
+const read=x=>vm.runInContext(x,context,{timeout:5000});
+assert.equal(touch.children.length,4,'four touch controls');
+assert.equal(tones,0,'audio is not created before opt-in');sound.emit('click');assert.equal(sound.textContent,'Sound: on');
+run('for(let i=0;i<100;i++)update(1/60)');assert(tones>0,'opt-in plays firing sounds');
+run('for(const enemy of enemies)enemy.hp=0;update(.05)');assert(noises>0,'defeated enemy plays noise');
+sound.emit('click');assert.equal(sound.textContent,'Sound: off');run('resetGame()');
+let x=read('player.x');
+win.emit('keydown',{code:'KeyD',repeat:false,preventDefault(){}});run('update(.05)');
+assert(read('player.x')>x,'keyboard movement');
+win.emit('blur');x=read('player.x');run('update(.05)');assert.equal(read('player.x'),x,'blur releases movement');
+const right=touch.children[1];right.emit('pointerdown',{pointerId:42,preventDefault(){}});
+x=read('player.x');run('update(.05)');assert(read('player.x')>x,'touch movement');
+win.emit('pointerup',{pointerId:42});x=read('player.x');run('update(.05)');assert.equal(read('player.x'),x,'touch release outside control');
+pad={axes:[1,0],buttons:[]};x=read('player.x');run('update(.05)');assert(read('player.x')>x,'gamepad moves player');
+pad={axes:[.05,0],buttons:[]};x=read('player.x');run('update(.05)');assert.equal(read('player.x'),x,'gamepad deadzone prevents drift');pad=null;
+run('player.x=721; update(.01)');assert.equal(read('player.x'),0,'wrap movement');
+run('resetGame(); for(let i=0;i<40;i++)update(1/60)');
+assert.equal(read('waves.wave()'),1);assert(read('enemies.length')>0);
+run('for(let i=0;i<30;i++)update(1/60)');
+assert(read('weapon.state().ammo')<18 || read('combo.score()')>0,'automatic gun fired');
+run('resetGame(); hitPlayer(); hitPlayer()');assert.equal(read('player.lives'),4,'invulnerability prevents repeat damage');
+run('for(let i=0;i<70;i++)update(1/60); hitPlayer()');assert.equal(read('player.lives'),3,'invulnerability expires');
+run('resetGame();powerups.activate("spread",1);update(.05)');assert(read('powerups.isActive("spread")'));
+run('for(let i=0;i<22;i++)update(.05)');assert(!read('powerups.isActive("spread")'),'powerup expires');
+// Exercise boss phases, radial attack and homing update through the game loop.
+run(`resetGame(); waves=createWaveSpawner(1,0,()=>{},0); enemies=[{x:100,y:100,vx:0,vy:0,maxSpeed:1,radius:26,hp:30,maxHp:180,boss:true,phases:createBossPhaseController(),shotTimer:0}]; update(.05)`);
+assert.equal(read('enemies[0].phases.phase()'),3);assert(read('hostile.length')>0,'boss emits radial bullets');
+assert(read('hostile.some(b=>b.homing)'),'late-phase boss emits homing missiles');run('update(.05); render()');
+run('resetGame(); invuln=createInvulnTimer(0); for(let i=0;i<5;i++)hitPlayer();render()');
+assert.equal(read('outcome'),'lost');assert(status.textContent.includes('Game over'));
+run('resetGame(); for(let i=0;i<1600 && outcome==="playing";i++){update(.05); for(const e of enemies)e.hp=0; player.lives=5;} render()');
+assert.equal(read('outcome'),'won','wave progression ends in victory after wave 3');
+assert(read('combo.score()')>0,'kills award score');assert(status.textContent.includes('You win'));
+restart.emit('click');assert.equal(read('outcome'),'playing');
+console.log('Arena shooter movement, touch, waves, projectiles, boss, win/loss passed');

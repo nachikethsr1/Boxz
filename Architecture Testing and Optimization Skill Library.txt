@@ -139,7 +139,7 @@ function createSaveSlot(key, defaultData = {}) {
     load() {
       try {
         const raw = window.localStorage.getItem(key);
-        if (!raw) return structuredClone ? structuredClone(defaultData) : { ...defaultData };
+        if (!raw) return typeof structuredClone === 'function' ? structuredClone(defaultData) : { ...defaultData };
         return { ...defaultData, ...JSON.parse(raw) };
       } catch (_) {
         return { ...defaultData };
