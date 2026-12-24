@@ -17,6 +17,8 @@ REVIEWED = {
     'compute_rubber_band_speed': '04eff85d29a2e2244c7df4ffe9320e6d74c1f9f860428ac2eb7de4cb2f71612d',
     'steer_ai_racing_line': '545be64e34d5b9f63e1344b3a3f59c99f7d0d0454f867850aa011e9dcfb7ad5c',
     'create_physics_world_bounds': 'c5fcd407a8e4f5bbf58a11677f54d35d25c9e20e53f620c551df42448fd419a1',
+    'create_ring_buffer': '2aa6d2824ec572c6a8afb9287e296b1b41bb2bac7c1885403f127f00d5c146e6',
+    'damp_value': '50a17fd34f919c6bc76a904fc822bfab1f94db15b56b23e16c9c197ae3c61df1',
     'draw_motion_trail': '0884d90c0f1713c3ec33007c577186afdfb335a7e28029acbc5ec255ca0f8185',
     'draw_minimap_radar': '804b586771a0661e1ae459afceb11d1a0495bc92ed39190c739129b31d0f3bcb',
     'compute_day_night_tint': 'cff37b1c584349b50d7b63af76f5ddb0964635b1bf08e1221cfe78992dbe57cb',
@@ -71,10 +73,10 @@ const parent=document.getElementById('touch');
 const touch={left:createTouchButton(parent,'←',{right:'160px',bottom:'24px',size:'56px'}),right:createTouchButton(parent,'→',{right:'24px',bottom:'24px',size:'56px'}),
  up:createTouchButton(parent,'↑',{right:'92px',bottom:'90px',size:'56px'}),down:createTouchButton(parent,'↓',{right:'92px',bottom:'24px',size:'56px'})};
 const checkpoints=[{x:240,y:100},{x:600,y:100},{x:600,y:380},{x:120,y:380},{x:120,y:100}];
-let player,rival,playerLap,rivalLap,timer,clock,outcome,trail;
+let player,rival,playerLap,rivalLap,timer,clock,outcome,trail,displaySpeed;
 function car(x,y){return{x,y,vx:0,vy:0,angle:0,accel:210,maxSpeed:155,turnRate:2.8,radius:12};}
 function resetGame(){player=car(145,95);rival=car(145,125);playerLap=createLapTracker(checkpoints.length,3);rivalLap=createLapTracker(checkpoints.length,3);
- timer=createMatchClock(180);clock=createWorldClock(120);outcome='playing';trail=[];}
+ timer=createMatchClock(180);clock=createWorldClock(120);outcome='playing';trail=createRingBuffer(12);displaySpeed=0;}
 function progress(lap){const s=lap.state();return (s.lap-1)*checkpoints.length+s.nextCp;}
 function surface(c){return c.x<185||c.x>535||c.y<160||c.y>320?'asphalt':'grass';}
 function moveCar(c,throttle,steer,dt){
@@ -99,7 +101,7 @@ function update(rawDt){
  rival.baseSpeed=computeRubberBandSpeed(112,progress(rivalLap)*100,progress(playerLap)*100,.1);
  moveCar(rival,1,aiSteer,dt);
  checkCheckpoint(player,playerLap);checkCheckpoint(rival,rivalLap);
- trail.push({x:player.x,y:player.y});if(trail.length>12)trail.shift();
+ trail.push({x:player.x,y:player.y});displaySpeed=dampValue(displaySpeed,Math.hypot(player.vx,player.vy),8,dt);
  if(playerLap.state().finished)outcome='won';else if(rivalLap.state().finished)outcome='lost';else if(timer.isOver())outcome='timeout';
  input.endFrame();
 }
@@ -107,13 +109,13 @@ function render(){
  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#286747';ctx.fillRect(0,0,canvas.width,canvas.height);
  ctx.fillStyle='#475569';ctx.fillRect(60,40,600,400);ctx.fillStyle='#286747';ctx.fillRect(185,160,350,160);
  const cp=checkpoints[playerLap.state().nextCp];ctx.fillStyle='rgba(250,204,21,.55)';ctx.beginPath();ctx.arc(cp.x,cp.y,38,0,Math.PI*2);ctx.fill();
- drawMotionTrail(ctx,trail,'#38bdf8',8);
+ drawMotionTrail(ctx,trail.toArray(),'#38bdf8',8);
  for(const [c,color] of [[player,'#38bdf8'],[rival,'#fb7185']]){
   drawDropShadow(ctx,c.x,c.y+12,14,5,.3);drawArrow(ctx,c.x,c.y,c.angle,16,color);
  }
  ctx.fillStyle=getDayNightAmbient(clock.cycle01()).rgba;ctx.fillRect(0,0,canvas.width,canvas.height);
  drawRadarMinimap(ctx,{x:canvas.width-100,y:10,size:88,worldW:canvas.width,worldH:canvas.height,player,blips:[{x:rival.x,y:rival.y,color:'#fb7185'}]});
- const speed=Math.hypot(player.vx,player.vy),scale=computeHudScale(canvas.width,canvas.height,720,480);
+ const speed=displaySpeed,scale=computeHudScale(canvas.width,canvas.height,720,480);
  drawProgressArc(ctx,40,40,25,mapRange(speed,0,170,0,1),'#38bdf8',4*scale);
  const state=playerLap.state();
  status.textContent=`Lap ${state.lap}/3 · Checkpoint ${state.nextCp+1}/${checkpoints.length} · Time ${timer.formatted()} · Speed ${Math.round(speed)}`+

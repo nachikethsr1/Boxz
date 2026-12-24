@@ -31,6 +31,8 @@ REVIEWED = {
     'create_input_mapper': '678d0ffc70263c4ad4fe1fff5eb29b889bdd15c4b0dc9b8455ef37f73564e757',
     'vec2_create': '01c7af9015a86cdde56863f4edae2aae6685262990d6fdd1709d280f77f23d56',
     'vec2_length': '65ef689daa9d5e83691aa172a3b89dc0287d51a084d75ff7af012968a8db089c',
+    'vec2_distance_sq': '986776035fa2e98ff1d7059d0d6f79437681372c6a1763d78d19e61c348ccbe8',
+    'create_object_pool': 'b19a75a441cd5d01b43233f366fee2a1b270eef766f81fd5a5c8b02613de5c5d',
     'vec2_normalize': 'd4b649c9bca0457d4cb0507637ecc25d7d238636898b7eef967cec289b4e2088',
     'clamp_delta_time': '6b781f603c496c2fb647616a3721a038447650d05c79bc75ca90c3fc528d9d72',
     'create_screen_shake': '0af7fe05c7ff5d8a3298280ff6ba9bc43a377ed3008534bdc2780a57d653bdab',
@@ -85,10 +87,11 @@ const touch={left:createTouchButton(touchParent,'←',{right:'160px',bottom:'24p
   up:createTouchButton(touchParent,'↑',{right:'92px',bottom:'90px',size:'56px'}),
   down:createTouchButton(touchParent,'↓',{right:'92px',bottom:'24px',size:'56px'})};
 let player,enemies,bullets,hostile,waves,weapon,invuln,combo,powerups,particles,outcome;
-let shake,hitstop,squash,banner,elapsed,audio=null,soundEnabled=false;
+let shake,hitstop,squash,banner,elapsed,bulletPool,audio=null,soundEnabled=false;
 const soundButton=document.getElementById('sound');
 function resetGame(){
   player={x:360,y:210,radius:12,lives:5};enemies=[];bullets=[];hostile=[];
+  bulletPool=createObjectPool(()=>({}),(obj,source)=>{for(const key of Object.keys(obj))delete obj[key];Object.assign(obj,source);},32);
   weapon=createWeaponController({fireRate:6,magSize:18,reloadSec:.7});invuln=createInvulnTimer(1);
   combo=createComboSystem();powerups=createPowerupManager();particles=createParticleEmitter(160);outcome='playing';
   shake=createScreenShake();hitstop=createHitstop();squash=createSquashStretch();banner=createToastBanner();elapsed=0;
@@ -112,10 +115,10 @@ function update(rawDt){
   if(waves.wave()>=3 && enemies.length===0){outcome='won';return;}
   const started=waves.update(enemies.length,dt);if(started){banner.show('Wave '+waves.wave());if(waves.wave()===2)powerups.activate('spread',10);}
   let target=null,nearest=Infinity;
-  for(const e of enemies){const d=Math.hypot(e.x-player.x,e.y-player.y);if(d<nearest){nearest=d;target=e;}}
+  for(const e of enemies){const d=vec2DistSq(e,player);if(d<nearest){nearest=d;target=e;}}
   if(target && weapon.tryFire()){
     const angle=Math.atan2(target.y-player.y,target.x-player.x);
-    bullets.push(...spawnSpreadBullets(player.x,player.y,angle,powerups.isActive('spread')?3:1,.4,380,14));
+    bullets.push(...spawnSpreadBullets(player.x,player.y,angle,powerups.isActive('spread')?3:1,.4,380,14).map(b=>bulletPool.acquire(b)));
     if(soundEnabled && audio?.ctx)playToneSfx(audio.ctx,{startFreq:440,endFreq:620,duration:.06,volume:.03});
   }
   for(const e of enemies){
@@ -139,7 +142,7 @@ function update(rawDt){
     b.life-=dt;
     if(pointInCircle(b.x,b.y,player.x,player.y,player.radius+b.radius)){hitPlayer();b.life=0;}
   }
-  bullets=bullets.filter(b=>b.life>0 && b.x>=0 && b.y>=0 && b.x<=canvas.width && b.y<=canvas.height);
+  bullets=bullets.filter(b=>{const live=b.life>0 && b.x>=0 && b.y>=0 && b.x<=canvas.width && b.y<=canvas.height;if(!live)bulletPool.release(b);return live;});
   hostile=hostile.filter(b=>b.life>0 && b.x>=0 && b.y>=0 && b.x<=canvas.width && b.y<=canvas.height);
   for(const e of enemies)if(e.hp<=0){combo.registerHit(e.boss?500:100);particles.emit(e.x,e.y,12,{color:'#38bdf8'});if(soundEnabled && audio?.ctx)playNoiseBurst(audio.ctx,.08,.025);}
   enemies=enemies.filter(e=>e.hp>0);input.endFrame();

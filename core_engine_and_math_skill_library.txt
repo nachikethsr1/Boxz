@@ -941,6 +941,7 @@ EXPLANATION:
 Overwrites the oldest entry modulo capacity once full.
 IMPLEMENTATION:
 function createRingBuffer(capacity) {
+  if (!Number.isSafeInteger(capacity) || capacity <= 0) throw new RangeError('capacity must be a positive integer');
   const buf = new Array(capacity);
   let head = 0, count = 0;
   return {

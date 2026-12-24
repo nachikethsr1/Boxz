@@ -8,8 +8,12 @@ const context=vm.createContext({console,window:win,document:{getElementById:id=>
 vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:5000});const read=x=>vm.runInContext(x,context,{timeout:5000});
 assert.equal(touch.children.length,4);
+assert.throws(()=>run('createRingBuffer(0)'),/positive integer/);
+run('let ring=createRingBuffer(2);ring.push(1);ring.push(2);ring.push(3)');
+assert.equal(read('JSON.stringify(ring.toArray())'),'[2,3]','ring preserves latest values in order');
+run('ring.clear()');assert.equal(read('ring.toArray().length'),0,'ring clears');
 let x=read('player.x');win.emit('keydown',{code:'KeyW',repeat:false,preventDefault(){}});run('for(let i=0;i<60;i++)update(1/60)');
-assert(read('player.x')>x,'keyboard accelerates');assert(read('playerLap.state().nextCp')>0,'checkpoint reached');
+assert(read('player.x')>x,'keyboard accelerates');assert(read('trail.toArray().length')<=12,'trail bounded');assert(read('displaySpeed')>0,'speed display follows car');assert(read('playerLap.state().nextCp')>0,'checkpoint reached');
 win.emit('keyup',{code:'KeyW'});let angle=read('player.angle');
 win.emit('keydown',{code:'KeyD',repeat:false,preventDefault(){}});run('for(let i=0;i<25;i++)update(1/60)');win.emit('blur');assert.notEqual(read('player.angle'),angle,'steering turns car');
 restart.emit('click');const up=touch.children[2];up.emit('pointerdown',{pointerId:11,preventDefault(){}});x=read('player.x');run('for(let i=0;i<30;i++)update(1/60)');assert(read('player.x')>x,'touch accelerates');win.emit('pointerup',{pointerId:11});
