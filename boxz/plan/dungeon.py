@@ -15,6 +15,7 @@ REVIEWED = {
     'carve_corridor_l': 'fecbd75c8f7a8fd3c31592cf7c8c21414864a75297eb8943dcbb72a688660aa9',
     'create_seed_generator': 'f67e5accd121476dc47381101f5c07e2f29a70febf698eb838ebc67b006184b2',
     'flood_count_region': 'c95bc232a74142d9fab0a0142a57ffa0466d5e15805e072f8a8720c6595f99f5',
+    'dijkstra_weighted_grid': '518f867d3891baae1c980f36bfc1d0718931a773693b43041dea3f6c35d32f8b',
     'bfs_shortest_grid_path': '7da464b18e41e55ea174f430717f5d2c93eb63c023f493b14c0361d9821c1803',
     'build_flow_field': '654c366847d31ecc9d4a321b27d443dfc35816a1ff44bf020357cfb3af38ad0a',
     'check_line_of_sight_grid': 'dc35e170b1e29323366a9d2075dec47b214fb0f1ae7107fde3ef554681da0210',
@@ -136,7 +137,10 @@ function guardTurn(){
  if(!guard.engaged)return;
  let dc=0,dr=0;
  if(sees){const field=buildFlowField(grid,player.col,player.row);({dx:dc,dy:dr}=field[guard.row][guard.col]);}
- else {const p=memory.lastPos(),path=findBfsPath(grid,guard,{col:p.x,row:p.y});if(path.length>1){dc=path[1].col-guard.col;dr=path[1].row-guard.row;}}
+ else {const p=memory.lastPos();
+  // Guards prefer darker floor tiles while searching for the last seen player.
+  const costs=grid.map((row,r)=>row.map((tile,c)=>tile===0?(noise(c,r)>.5?3:1):Infinity));
+  const path=findWeightedPath(costs,guard,{col:p.x,row:p.y}).path;if(path.length>1){dc=path[1].col-guard.col;dr=path[1].row-guard.row;}}
  const nc=guard.col+dc,nr=guard.row+dr;
  if(nc===player.col&&nr===player.row){player.hp--;hitIndicator.trigger(Math.atan2(guard.row-player.row,guard.col-player.col));combatText.spawn((player.col+.5)*TILE,(player.row+.5)*TILE,'-1','#fb7185');if(player.hp<=0){player.hp=0;outcome='lost';}}
  else if(grid[nr]?.[nc]===0){guard.col=nc;guard.row=nr;}

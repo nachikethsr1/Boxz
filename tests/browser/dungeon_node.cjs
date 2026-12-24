@@ -14,11 +14,26 @@ assert.equal(touch.children.length,4);assert.equal(read('level.stage'),1);
 assert(gradients>0&&composites>0,'lighting layers are invoked');
 assert(read('findBfsPath(grid,player,level.goal).length')>1,'exit is reachable');
 assert(read('fog[player.row][player.col]')===2,'player reveals tiles');
+assert.equal(read('findWeightedPath([[1,9,1],[1,1,1]],{col:0,row:0},{col:2,row:0}).cost'),5,'weighted route prefers lower total cost');
+assert.equal(read('findWeightedPath([[Infinity]],{col:0,row:0},{col:0,row:0}).path.length'),0,'blocked endpoint rejected');
+assert.equal(read('findWeightedPath([[1]],{col:-1,row:0},{col:0,row:0}).path.length'),0,'out-of-bounds endpoint rejected');
+assert.throws(()=>run('findWeightedPath([[1,-1]],{col:0,row:0},{col:1,row:0})'),/non-negative/);
+assert.throws(()=>run('findWeightedPath([[1],[1,2]],{col:0,row:0},{col:0,row:1})'),/rectangular/);
 assert.equal(read('findBfsPath([[1,0]],{col:0,row:0},{col:1,row:0}).length'),0,'blocked starting cell is rejected');
 assert.equal(read('findBfsPath([[0]],{col:-1,row:0},{col:0,row:0}).length'),0,'out of range start is rejected');
 assert.equal(read('buildFlowField([[0]],-1,0)[0][0].dx'),0,'invalid flow target returns neutral field');
 assert.equal(read('hasLineOfSightGrid([[0]],0,0,3,0,32)'),false,'line of sight cannot leave grid');
 assert.equal(read('hasLineOfSightGrid([[0]],0,0,0,0,0)'),false,'zero samples are rejected');
+// A guard with a remembered but occluded target actually uses weighted search.
+run(`let weightedCalls=0; const originalWeighted=findWeightedPath;
+findWeightedPath=(...args)=>{weightedCalls++;return originalWeighted(...args)};
+grid=[[0,1,0],[0,0,0],[0,0,0]];player={col:2,row:0,hp:5};
+guard={col:0,row:0,hp:2,alive:true,engaged:true};noise=()=>0;
+memory=createTargetMemory(4);memory.see(2,0);alert=createAlertMeter(80,40);
+guardTurn();`);
+assert.equal(read('weightedCalls'),1,'guard searches using weighted route');
+assert.equal(read('guard.row'),1,'guard follows route around obstruction');
+run('resetGame()');
 // Generate a variety of seeds and prove both floors have walkable routes and separate guards.
 run(`for(let i=0;i<100;i++)for(let stage=1;stage<=2;stage++){
  let f=makeLevel('seed-'+i,stage),path=findBfsPath(f.grid,f.start,f.goal);

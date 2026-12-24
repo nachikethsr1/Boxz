@@ -231,7 +231,10 @@ EXPLANATION:
 Prefers highways (low cost) over mud/rough terrain (high cost).
 IMPLEMENTATION:
 function findWeightedPath(costGrid, start, goal) {
+  if (!Array.isArray(costGrid) || !costGrid.length || !Array.isArray(costGrid[0]) || !costGrid[0].length) return { path: [], cost: Infinity };
   const rows = costGrid.length, cols = costGrid[0].length;
+  if (!costGrid.every(row => Array.isArray(row) && row.length === cols && row.every(cost => cost === Infinity || (Number.isFinite(cost) && cost >= 0)))) throw new RangeError('Costs must be non-negative finite numbers or Infinity in a rectangular grid');
+  if (!start || !goal || !Number.isInteger(start.row) || !Number.isInteger(start.col) || !Number.isInteger(goal.row) || !Number.isInteger(goal.col) || !Number.isFinite(costGrid[start.row]?.[start.col]) || !Number.isFinite(costGrid[goal.row]?.[goal.col])) return { path: [], cost: Infinity };
   const key = (c, r) => `${c},${r}`;
   const dist = new Map([[key(start.col, start.row), costGrid[start.row][start.col] ?? 1]]);
   const prev = new Map();
@@ -276,7 +279,7 @@ const res = findWeightedPath(roadCosts, { col: 0, row: 0 }, { col: 5, row: 5 });
 CONFIGURATION:
 Set cell cost to Infinity for impassable walls.
 LIMITATIONS:
-Uses linear scan for small/medium grids; use a binary heap for huge maps.
+Requires a rectangular grid with non-negative finite costs; Infinity marks impassable cells. Uses linear scan for small/medium grids; use a binary heap for huge maps.
 EXAMPLE:
 Routing traffic or strategy units along roads rather than muddy fields.
 VALIDATION:
