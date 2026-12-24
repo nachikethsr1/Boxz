@@ -152,7 +152,8 @@ def test_new_platformer_skills_are_pinned_and_fail_closed():
     registry = TextRegistry.load()
     assert set(load_reviewed_2d(registry)) == {
         'create_coyote_timer', 'create_jump_buffer', 'create_checkpoint_system',
-        'apply_variable_jump_cut', 'update_horizontal_accel', 'create_dash_ability'}
+        'apply_variable_jump_cut', 'update_horizontal_accel', 'create_dash_ability',
+        'resolve_one_way_platform', 'update_moving_platform', 'update_ladder_climb', 'update_wall_slide_jump'}
     skill = registry.skills['create_jump_buffer']
     registry.skills['create_jump_buffer'] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(TextGameError, match='needs review'):
@@ -214,6 +215,36 @@ reset(); keys.x=false; update(); keys.x=true; const restartX=player.x; update();
 assert(player.x>restartX+4, 'reset clears dash cooldown');
 '''
     script = tmp_path / 'dash.cjs'
+    script.write_text(prefix + app + suffix, encoding='utf-8')
+    result = subprocess.run(['node', str(script)], capture_output=True, text=True, timeout=20)
+    assert result.returncode == 0, result.stderr
+
+
+def test_connected_platformer_ladder_one_way_and_wall_skills(tmp_path):
+    if not shutil.which('node'):
+        pytest.skip('node not available')
+    app = build_platformer().files['app.js']
+    prefix = '''const assert = require('assert');
+const window = {addEventListener(){}};
+const ctxStub = {clearRect(){},fillRect(){},fillText(){}};
+const document = {getElementById:()=>({width:800,height:400,getContext:()=>ctxStub})};
+function requestAnimationFrame(){}\n'''
+    suffix = '''
+reset(); player.x=750;player.y=260;player.vy=0;player.onGround=false;
+keys.ArrowUp=true;const beforeClimb=player.y;update();
+assert(player.y < beforeClimb, 'up climbs ladder rather than applying gravity');
+keys.ArrowUp=false;reset();
+player.x=moving.x+5;player.y=moving.y-player.height-1;player.vy=3;player.onGround=false;update();
+assert(player.onGround && player.y===moving.y-player.height,'lands on moving one-way platform');
+const beforeRide=player.x;update();assert(player.x>beforeRide,'moving platform carries a grounded player');
+keys.ArrowDown=true;const beforeDrop=player.y;update();keys.ArrowDown=false;
+assert(player.y>beforeDrop,'down drops through the one-way platform');
+reset();player.x=164;player.y=260;player.vy=8;player.onGround=false;update();
+assert(player.vy<6,'wall slide caps falling speed');
+reset();player.x=164;player.y=260;player.vy=8;player.onGround=false;keys[' ']=true;update();
+assert(player.vx<0 && player.vy<0,'wall jump pushes away and upward');
+'''
+    script = tmp_path / 'movement.cjs'
     script.write_text(prefix + app + suffix, encoding='utf-8')
     result = subprocess.run(['node', str(script)], capture_output=True, text=True, timeout=20)
     assert result.returncode == 0, result.stderr

@@ -55,6 +55,10 @@ PLATFORMER_2D = {
     "apply_variable_jump_cut": "012842f7dbdd5141b9a02b00ad7d150598484129b5aa46fa7be12a7cfcec5960",
     "update_horizontal_accel": "9457afd7ee9a58cfdb9ad8d5b33cb759720e7b3fa246bc95121d44d7fcf44668",
     "create_dash_ability": "273cc3946c0ef96c7eedcba059112ae377ab6d4a3e7afcbe998421f98be85e9f",
+    "resolve_one_way_platform": "4c591672075d2e22f0e996636b75982e9bf792ff89cdaf290c3b9e7b3d427350",
+    "update_moving_platform": "8291c1d88cae4b8fd14a48fb2672e536077aa1377cfa5ccf03d1a7b4c421a22f",
+    "update_ladder_climb": "5ed684a3d51afa35c762cc814b1a7432af6f4dd6eb5548fcf5583c04917da60e",
+    "update_wall_slide_jump": "3b194b4a30038bf64cd0d0b6a268861b2e9e5a2b8fd6f76975ccff59172130c5",
 }
 
 
@@ -127,17 +131,30 @@ let coyote = createCoyoteTimer(), jumpBuffer = createJumpBuffer(), jumpWasHeld =
 let dash = createDashAbility(7, 0.14, 0.9), dashWasHeld = false;
 const checkpoint = createCheckpointSystem(player.startX, player.startY);
 const goal = {x: 680, y: 90, width: 25, height: 50};
+const ladder = {x: 742, y: 160, width: 38, height: 200};
+const moving = {x: 20, y: 175, width: 65, height: 12, t: 0, dir: 1};
+function wallDirection() {
+  if (platforms.some(p => rectsOverlap({...player, x: player.x + 1}, p))) return 1;
+  if (platforms.some(p => rectsOverlap({...player, x: player.x - 1}, p))) return -1;
+  return 0;
+}
 function reset() {
   checkpoint.respawn(player);
   player.onGround = false; won = false;
   coyote = createCoyoteTimer(); jumpBuffer = createJumpBuffer(); jumpWasHeld = false;
   dash = createDashAbility(7, 0.14, 0.9); dashWasHeld = false;
+  Object.assign(moving, {x: 20, y: 175, t: 0, dir: 1});
 }
 window.addEventListener("keydown", e => { if (e.key.toLowerCase() === "r") reset(); });
 function update() {
   if (won) return;
   const controls = readControls(keys);
   const dt = 1 / 60;
+  const previousBottom = player.y + player.height;
+  const riding = player.onGround && Math.abs(previousBottom - moving.y) < 0.01 &&
+    player.x + player.width > moving.x && player.x < moving.x + moving.width;
+  const movement = updateMovingPlatform(moving, 20, 175, 120, 175, 60, dt);
+  if (riding && !controls.down) player.x += movement.dx;
   const moveDir = Number(controls.right) - Number(controls.left);
   if (moveDir) player.facing = moveDir;
   // Legacy movement is measured in pixels per fixed frame, not pixels/second.
@@ -148,16 +165,26 @@ function update() {
   if (controls.jump && !jumpWasHeld) jumpBuffer.press();
   if (!controls.jump && jumpWasHeld) applyVariableJumpCut(player, false, 0.5);
   jumpWasHeld = controls.jump;
-  if (jumpBuffer.isActive() && (player.onGround || coyote.canJump())) {
-    // Reuse the legacy jump constant, whose velocity is measured per fixed frame.
-    player.vy = -JUMP_POWER; player.onGround = false;
+  const climbDir = Number(controls.down) - Number(controls.up);
+  const climbing = climbDir !== 0 && rectsOverlap(player, ladder);
+  const wall = updateWallSlide(player, wallDirection(), 4.5);
+  if (climbing) jumpBuffer.consume();
+  else if (jumpBuffer.isActive() && (player.onGround || coyote.canJump() || wall.sliding)) {
+    // These velocities are measured in pixels per fixed frame.
+    if (wall.sliding && !player.onGround && !coyote.canJump()) wall.wallJump(5, JUMP_POWER);
+    else { player.vy = -JUMP_POWER; player.onGround = false; }
     coyote.consume(); jumpBuffer.consume();
   }
   const dashHeld = !!(keys.x || keys.X);
-  if (dashHeld && !dashWasHeld) dash.trigger(player.facing, 0);
+  if (dashHeld && !dashWasHeld && !climbing) dash.trigger(player.facing, 0);
   dashWasHeld = dashHeld;
-  if (!dash.update(player, dt)) applyGravity(player);
+  const dashing = dash.update(player, dt);
+  if (climbing && !dashing) {
+    // Ladder snippet uses pixels per second, unlike the older velocity loop.
+    updateLadderClimb(player, true, climbDir, 120, dt);
+  } else if (!dashing) applyGravity(player);
   moveAndCollide(player, platforms);
+  resolveOneWayPlatform(player, previousBottom, moving, controls.down);
   player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
   if (player.y > canvas.height) reset();
   if (rectsOverlap(player, goal)) won = true;
@@ -165,6 +192,8 @@ function update() {
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   drawPlatforms(ctx, platforms);
+  drawBox(ctx, ladder.x, ladder.y, ladder.width, ladder.height, "#9a7049");
+  drawBox(ctx, moving.x, moving.y, moving.width, moving.height, "#38bdf8");
   drawBox(ctx, player.x, player.y, player.width, player.height, player.color);
   drawBox(ctx, goal.x, goal.y, goal.width, goal.height, "gold");
   if (won) { ctx.fillStyle = "white"; ctx.font = "28px sans-serif";
@@ -190,7 +219,7 @@ def build_platformer(path: Path = SOURCE) -> GeneratedProject:
     if html.count("</head>") != 1 or html.count("</body>") != 1:
         raise TextGameError("Unexpected HTML skeleton")
     html = html.replace("</head>", skills["link_css"] + "</head>")
-    html = html.replace("</body>", '<p>Move: arrows or A/D. Jump: space, W, or up; release early for a shorter jump. Dash: X. Reach the gold flag. R restarts.</p>\n' + skills["add_canvas"] + skills["link_js"] + "</body>")
+    html = html.replace("</body>", '<p>Move: arrows or A/D. Jump: space, W, or up; release early for a shorter jump. Dash: X. Climb the ladder with up/down; down drops through the moving platform. Reach the gold flag. R restarts.</p>\n' + skills["add_canvas"] + skills["link_js"] + "</body>")
     js = "\n".join("// Skill: " + sid + "\n" + skills[sid] for sid in JS_PLAN) + "\n" + "\n".join("// Skill: " + sid + "\n" + code for sid, code in reviewed_2d.items()) + "\n" + _GLUE
     css = skills["css_reset"] + "\n" + skills["style_canvas"] + "\nbody { color: white; background: #222; font: 16px sans-serif; }\np { padding: 1rem; }\ncanvas { max-width: 100%; height: auto; }\n"
     return GeneratedProject(template_id="text_skills_platformer", files={"index.html": html, "style.css": css, "app.js": js},

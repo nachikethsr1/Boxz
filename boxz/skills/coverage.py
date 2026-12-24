@@ -12,10 +12,11 @@ ORIGINAL_LIBRARIES = {'skills_basic_medium.txt', 'skills_advanced.txt', 'skills_
 
 
 def report(registry: TextRegistry | None = None) -> dict:
-    from ..plan import gta_city, grid_games, tower_defense, arcade_shooter, turn_based_rpg, racing, dungeon, falling_blocks
+    from ..plan import gta_city, grid_games, tower_defense, arcade_shooter, turn_based_rpg, racing, dungeon, falling_blocks, brick_breaker
     from ..coding import text_game
     registry = registry or TextRegistry.load()
     plans = {
+        'brick_breaker': (list(brick_breaker.REVIEWED), lambda: brick_breaker.reviewed_code(registry)),
         'falling_blocks': (list(falling_blocks.REVIEWED), lambda: falling_blocks.reviewed_code(registry)),
         'dungeon': (list(dungeon.REVIEWED), lambda: dungeon.reviewed_code(registry)),
         'racing': (list(racing.REVIEWED), lambda: racing.reviewed_code(registry)),

@@ -27,7 +27,7 @@ Python/JavaScript incompatibility. It does not infer interface contracts,
 implicit globals, HTML/JS insertion semantics, versions, environments, or
 missing integration logic. Any parse issue on a selected skill blocks a clean
 resolution. Only explicit, pinned fixed-plan adapters (city, platformer, grid games,
-tower defense, arena shooter, racing, dungeon, RPG, and falling blocks) use
+tower defense, arena shooter, racing, dungeon, RPG, falling blocks, and brick breaker) use
 text-skill code; arbitrary text skills are never routed
 into the manifest builder. `python -m boxz.skills.coverage` reports current
 connected and unconnected uploaded skills, and fails closed for changed plans.
@@ -107,9 +107,12 @@ fulfilment.
 
 The existing simple platformer adapter also uses pinned versions of
 `create_coyote_timer`, `create_jump_buffer`, `create_checkpoint_system`,
-`apply_variable_jump_cut`, `update_horizontal_accel`, and `create_dash_ability`.
+`apply_variable_jump_cut`, `update_horizontal_accel`, `create_dash_ability`,
+`resolve_one_way_platform`, `update_moving_platform`, `update_ladder_climb`,
+and `update_wall_slide_jump`.
 They provide grace-period and buffered jumps, reset-to-start, short jumps,
-fixed-step acceleration, and an X-key dash. The current level has no additional
+fixed-step acceleration, an X-key dash, a moving one-way platform, ladder
+climbing and wall sliding/jumping. The current level has no additional
 checkpoint pickup. Velocity still uses the legacy pixels-per-frame convention;
 the acceleration and dash parameters are explicitly adapted to that convention.
 The adapter resolves and checks the exact hashes before including these skills. Tests use a Node DOM
@@ -152,3 +155,12 @@ not real-browser, real-device, visual, security, or comprehensive gameplay
 tests. Each new build performs syntax checking, not automatic behaviour testing.
 The remaining unconnected snippets still need review and compatible integration;
 run `python -m boxz.skills.coverage` for the current count and per-skill routes.
+
+### Brick breaker
+
+A fixed, hash-pinned brick-breaker plan provides paddle controls, ball spin,
+brick collisions, scoring, lives, restart and win/loss. It uses reviewed
+physics and sports snippets with authored adapter code. The platformer and
+brick-breaker additions have Node DOM/canvas-stub tests, not real-browser or
+visual verification. Coverage currently reports 153 of 219 new skills
+connected; 66 remain unconnected. This is not general skill composition.

@@ -1,0 +1,30 @@
+// Node DOM/canvas stubs: logic tests, not a real browser or device.
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+class Target{constructor(){this.listeners={};this.textContent='';}addEventListener(n,f){(this.listeners[n] ||= new Set()).add(f)}removeEventListener(n,f){this.listeners[n]?.delete(f)}emit(n,e={}){for(const f of [...(this.listeners[n]||[])])f(e)}contains(){return true}setPointerCapture(){}}
+const win=new Target(),canvas=new Target(),status=new Target(),controls=new Target();canvas.width=640;canvas.height=480;
+canvas.getBoundingClientRect=()=>({left:10,top:20,width:320,height:240});
+canvas.getContext=()=>new Proxy({},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
+const nodes={game:canvas,status,controls};const context=vm.createContext({console,window:win,document:{getElementById:id=>nodes[id]},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
+vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
+const run=x=>vm.runInContext(x,context,{timeout:3000});const read=x=>vm.runInContext(x,context,{timeout:3000});
+assert.equal(read('bricks.length'),32);assert(!read('launched'));let x=read('paddle.x');
+win.emit('keydown',{code:'ArrowRight',repeat:false,preventDefault(){}});run('update(.05)');assert(read('paddle.x')>x);win.emit('blur');
+canvas.emit('pointerdown',{clientX:170,pointerId:1});assert(Math.abs(read('paddle.x')-270)<.001,'scaled pointer mapping');
+run('action("launch")');assert(read('launched'));
+// A fast ball travels through a brick in a single tick; swept ray must catch it.
+run(`bricks=[{x:100,y:100,width:68,height:20,alive:true,color:'red'}, {x:500,y:100,width:68,height:20,alive:true,color:'red'}];rebuildGrid();
+ ball={x:130,y:155,vx:0,vy:-1200,spin:0};launched=true;update(.05);`);
+assert(!read('bricks[0].alive'),'swept collision prevents tunneling');assert(read('ball.vy')>0,'brick collision reflects velocity');assert.equal(read('score'),100);
+// If starting overlapped and traveling inward, the MTV pushes it outside and reflects it.
+run(`bricks=[{x:100,y:100,width:68,height:20,alive:true,color:'red'},{x:500,y:100,width:68,height:20,alive:true,color:'red'}];rebuildGrid();
+ ball={x:134,y:124,vx:0,vy:-100,spin:0};update(.01);`);
+assert(!read('bricks[0].alive'));assert(read('ball.vy')>0);
+// Paddle rebound and spin should preserve finite speed.
+run('resetGame(); launched=true; ball={x:310,y:430,vx:0,vy:300,spin:0};update(.05)');
+assert(read('ball.vy')<0,'paddle rebounds upward');assert(Number.isFinite(read('ball.vx')));
+run('let spinning={vx:100,vy:50,spin:1};const initialSpeed=Math.hypot(spinning.vx,spinning.vy);for(let i=0;i<100;i++)applyBallSpin(spinning,.8,.01)');
+assert(Math.abs(read('Math.hypot(spinning.vx,spinning.vy)-initialSpeed'))<1e-8,'spin rotates without injecting energy');
+run('resetGame(); launched=true; ball.x=300;ball.y=479;ball.vx=0;ball.vy=250;update(.05)');assert.equal(read('lives'),2);assert(!read('launched'));
+run('launched=true;lives=1;ball.x=300;ball.y=479;ball.vx=0;ball.vy=250;update(.05);render()');assert.equal(read('outcome'),'lost');assert(status.textContent.includes('Game over'));
+run('resetGame(); bricks=[{x:100,y:100,width:68,height:20,alive:true,color:"red"}];rebuildGrid();launched=true;ball={x:130,y:155,vx:0,vy:-1200,spin:0};update(.05);render()');assert.equal(read('outcome'),'won');assert(status.textContent.includes('You win'));
+console.log('Brick breaker controls, swept collisions, spin, paddle, score, win and loss passed');

@@ -257,8 +257,13 @@ Applies perpendicular acceleration proportional to spin and decays spin graduall
 IMPLEMENTATION:
 function applyBallSpin(ball, strength = 0.8, dt = 1 / 60) {
   if (!ball.spin) return;
-  ball.vx += -ball.vy * ball.spin * strength * dt;
-  ball.vy += ball.vx * ball.spin * strength * dt;
+  // Rotate the original velocity rather than reusing a partially updated vx.
+  // Rotation changes direction without artificially adding kinetic energy.
+  const angle = ball.spin * strength * dt;
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const vx = ball.vx, vy = ball.vy;
+  ball.vx = vx * c - vy * s;
+  ball.vy = vx * s + vy * c;
   ball.spin *= Math.pow(0.45, dt);
 }
 USAGE:

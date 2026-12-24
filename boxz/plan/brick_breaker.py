@@ -1,0 +1,146 @@
+"""Reviewed brick-breaker plan; only hash-pinned text skills are assembled."""
+from __future__ import annotations
+import hashlib
+import re
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+from ..coding.engine import validate
+from ..skills.text_registry import TextRegistry
+from .orchestrator import RunResult
+
+REVIEWED={
+    'aabb_mtv': 'fac96e8fdfa732eb7a0875b0a10cdbe3916f811a17cd39b87884ee6baa9297ec',
+    'integrate_velocity_drag': '4b60af288a21761cd176c541a613da5239586bb0248761de1d3348860e14a115',
+    'line_segment_intersect': '2c020fbc75eff422de3915458c1bb22b5be0308183d5a501032c1ce6d511d199',
+    'raycast_aabb': '423b72cba34d975421222badf7d6e9d429125646566a79c45a7bc5e2e518a404',
+    'reflect_velocity': 'c0c504057dc8f40d20a664dfe11131fbad7412050de88318129770984addfcab',
+    'apply_ball_spin_magnus': '04e30af5e581181ce66df652ee043fcdbc009f3aa435dc8910294f3afbf03fea',
+    'check_goal_scored': '6842672c66cd4d7c8af103e3fc7d054e80733778582e404687b1456167f494ea',
+    'compute_paddle_deflection': '0b06e3fab6ffc9bb56a6006f5a90b2cad1d97f9009928ade5e7a92e8a13fe33a',
+    'create_spatial_grid_broadphase': 'd768bf6e43bf87030c4945465038c7ec2fd87576e8c7229a0d8d9b10599efa81',
+    'vec2_create': '01c7af9015a86cdde56863f4edae2aae6685262990d6fdd1709d280f77f23d56',
+    'vec2_length': '65ef689daa9d5e83691aa172a3b89dc0287d51a084d75ff7af012968a8db089c',
+    'vec2_normalize': 'd4b649c9bca0457d4cb0507637ecc25d7d238636898b7eef967cec289b4e2088',
+    'create_fixed_timestep_loop': '2742998d6dfbebcc3fa5fc00f9113f5846ad6e487d15755763ab9963faae2df3',
+    'create_input_mapper': '678d0ffc70263c4ad4fe1fff5eb29b889bdd15c4b0dc9b8455ef37f73564e757',
+    'draw_outlined_rect': '06c2985d32bf9596e5f6a154ae5b7d54daed9484bf755d290107bf2669e6b621',
+    'create_floating_popups': '80b3b9b14a1e1bb861f4b94f6f7e1c08ef48445c661edc1ae8d5ac656e49cd93',
+    'create_score_ticker': '1cc09685f3feb41475de7b5f6a4483e9cecbb5f2c384444dab8a2de939a2fc7c',
+}
+
+
+def matches(message:str)->bool:
+    text=re.sub(r'\s+(?:build|make|create)\s+(?:it|this|that)[.!?]*\s*$','',message,flags=re.I)
+    return bool(re.fullmatch(r'\s*(?:(?:can you|please)\s+)?(?:make|build|create)\s+'
+        r'(?:(?:me|us)\s+)?(?:(?:a|an)\s+)?(?:simple\s+|basic\s+)?'
+        r'(?:brick[ -]breaker|breakout)(?:\s+game)?[.!?]*\s*',text,re.I))
+
+
+def is_request(message:str)->bool:
+    return bool(re.search(r'\b(?:make|build|create)\b',message,re.I) and re.search(r'\b(?:brick[ -]breaker|breakout)\b',message,re.I))
+
+
+def reviewed_code(registry:TextRegistry|None=None)->tuple[list[str],str]:
+    registry=registry or TextRegistry.load();resolved=registry.resolve_dependencies(REVIEWED)
+    if not resolved['ok'] or resolved['order']!=list(REVIEWED):raise ValueError('Brick-breaker dependencies changed or are unresolved; review required')
+    parts=[]
+    for sid,expected in REVIEWED.items():
+        skill=registry.get_skill(sid);code=skill.fields.get('IMPLEMENTATION','')
+        if not skill.fields.get('LANGUAGE','').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest()!=expected:raise ValueError(f'{sid} changed; review required')
+        parts.append('// Original text skill: '+sid+'\n'+code)
+    return list(REVIEWED),'\n\n'.join(parts)
+
+HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Brick Breaker</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Brick Breaker</h1><p>Move with arrows or A/D, or drag across the board. Launch with Space or Launch. Clear every brick; R restarts.</p><p id="status" aria-live="polite"></p><canvas id="game" width="640" height="480" aria-label="Brick breaker board"></canvas><div id="controls"><button data-action="left">←</button><button data-action="launch">Launch</button><button data-action="right">→</button><button data-action="restart">Restart</button></div></main><script src="game.js"></script></body></html>'''
+CSS='''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:680px;margin:auto;padding:1rem}canvas{display:block;max-width:100%;height:auto;border:2px solid #64748b;touch-action:none}button{font:inherit;padding:.65rem;margin:.35rem .3rem 0 0}#status{min-height:1.5em}'''
+GLUE=r'''
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status'),controls=document.getElementById('controls');
+const input=createInputMapper({left:['ArrowLeft','KeyA'],right:['ArrowRight','KeyD']});
+const W=canvas.width,H=canvas.height,R=7;
+let paddle,ball,bricks,spatial,popups,ticker,score,lives,outcome,launched;
+function resetBall(){ball={x:paddle.x+paddle.width/2,y:paddle.y-R-1,vx:100,vy:-260,spin:0};launched=false;}
+function rebuildGrid(){spatial.clear();for(const brick of bricks)if(brick.alive)spatial.insertRect(brick);}
+function resetGame(){
+ paddle={x:270,y:440,width:100,height:14,vx:0};bricks=[];
+ for(let r=0;r<4;r++)for(let c=0;c<8;c++)bricks.push({x:28+c*74,y:60+r*27,width:68,height:20,alive:true,color:['#f87171','#fb923c','#facc15','#4ade80'][r]});
+ spatial=createSpatialGrid(80);rebuildGrid();popups=createFloatingPopups();ticker=createScoreTicker();score=0;lives=3;outcome='playing';resetBall();
+}
+function setPaddle(x){paddle.x=Math.max(0,Math.min(W-paddle.width,x));if(!launched)ball.x=paddle.x+paddle.width/2;}
+function action(name){if(name==='restart'){resetGame();return;}if(outcome!=='playing')return;
+ if(name==='launch')launched=true;else if(name==='left')setPaddle(paddle.x-35);else if(name==='right')setPaddle(paddle.x+35);}
+controls.addEventListener('click',e=>{const btn=e.target.closest('button[data-action]');if(btn&&controls.contains(btn))action(btn.dataset.action);});
+function pointer(e){const rect=canvas.getBoundingClientRect();if(rect.width>0)setPaddle((e.clientX-rect.left)*W/rect.width-paddle.width/2);}
+canvas.addEventListener('pointerdown',e=>{pointer(e);try{canvas.setPointerCapture(e.pointerId);}catch(_){}});
+canvas.addEventListener('pointermove',e=>{if(e.buttons)pointer(e);});
+window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.repeat)return;if(e.code==='Space')action('launch');else if(e.code==='KeyR')action('restart');});
+function normalAt(x,y,rect){
+ const faces=[{d:Math.abs(x-rect.x),x:-1,y:0},{d:Math.abs(x-(rect.x+rect.width)),x:1,y:0},
+ {d:Math.abs(y-rect.y),x:0,y:-1},{d:Math.abs(y-(rect.y+rect.height)),x:0,y:1}];
+ faces.sort((a,b)=>a.d-b.d);return faces[0];
+}
+function update(dt){
+ if(outcome!=='playing')return;
+ dt=Math.max(0,Math.min(dt,.05));popups.update(dt);ticker.update(dt);
+ const dir=Number(input.isHeld('right'))-Number(input.isHeld('left'));
+ paddle.vx=dir*340;setPaddle(paddle.x+paddle.vx*dt);
+ if(!launched){ball.y=paddle.y-R-1;input.endFrame();return;}
+ applyBallSpin(ball,.3,dt);
+ const old={x:ball.x,y:ball.y};integrateBody(ball,dt,0,0);
+ const delta={x:ball.x-old.x,y:ball.y-old.y},distance=Math.hypot(delta.x,delta.y),direction=vec2Normalize(delta);
+ // Broad-phase includes the entire swept path, not just the final ball position.
+ const area={x:Math.min(old.x,ball.x)-R,y:Math.min(old.y,ball.y)-R,width:Math.abs(delta.x)+2*R,height:Math.abs(delta.y)+2*R};
+ let hit=null;
+ for(const brick of spatial.queryRect(area)){
+  if(!brick.alive)continue;
+  const expanded={x:brick.x-R,y:brick.y-R,width:brick.width+2*R,height:brick.height+2*R};
+  const overlap=aabbMtv({x:old.x-R,y:old.y-R,width:2*R,height:2*R},brick);
+  let candidate;
+  if(overlap){const len=Math.hypot(overlap.x,overlap.y);candidate={distance:0,x:old.x+overlap.x,y:old.y+overlap.y,normal:{x:overlap.x/len,y:overlap.y/len}};}
+  else {const ray=raycastAabb(old,direction,distance,expanded);if(!ray)continue;candidate={...ray,normal:normalAt(ray.x,ray.y,expanded)};}
+  if(ball.vx*candidate.normal.x+ball.vy*candidate.normal.y>=0)continue;
+  if(!hit||candidate.distance<hit.distance)hit={...candidate,brick};
+ }
+ if(hit){
+  ball.x=hit.x+hit.normal.x*.1;ball.y=hit.y+hit.normal.y*.1;
+  Object.assign(ball,reflectVelocity(ball.vx,ball.vy,hit.normal.x,hit.normal.y,1));
+  hit.brick.alive=false;score+=100;popups.spawn(hit.brick.x+hit.brick.width/2,hit.brick.y,'+100','#facc15');rebuildGrid();
+ }
+ if(ball.x<R){ball.x=R;ball.vx=Math.abs(ball.vx);}else if(ball.x>W-R){ball.x=W-R;ball.vx=-Math.abs(ball.vx);}
+ if(ball.y<R){ball.y=R;ball.vy=Math.abs(ball.vy);}
+ if(ball.vy>0 && old.y+R<=paddle.y && ball.y+R>=paddle.y && ball.x+R>=paddle.x && ball.x-R<=paddle.x+paddle.width){
+  ball.y=paddle.y-R;Object.assign(ball,computePaddleBounce(ball.x,paddle.x,paddle.width,Math.max(280,Math.hypot(ball.vx,ball.vy))));
+  ball.spin=Math.max(-2,Math.min(2,paddle.vx/340));
+ }
+ if(checkGoalScored(ball,{x:0,y:H,width:W,height:100,awardTo:'miss'})){
+  lives--;if(lives<=0){lives=0;outcome='lost';}else resetBall();
+ }
+ ticker.setTarget(score);if(bricks.every(b=>!b.alive))outcome='won';input.endFrame();
+}
+function render(){
+ ctx.fillStyle='#111827';ctx.fillRect(0,0,W,H);
+ for(const brick of bricks)if(brick.alive)drawStyledBox(ctx,brick.x,brick.y,brick.width,brick.height,brick.color);
+ drawStyledBox(ctx,paddle.x,paddle.y,paddle.width,paddle.height,'#38bdf8');
+ if(!launched){const end=segmentIntersect({x:ball.x,y:ball.y},{x:ball.x+ball.vx*4,y:ball.y+ball.vy*4},{x:0,y:0},{x:W,y:0});
+  if(end){ctx.strokeStyle='rgba(255,255,255,.3)';ctx.beginPath();ctx.moveTo(ball.x,ball.y);ctx.lineTo(end.x,end.y);ctx.stroke();}}
+ ctx.fillStyle='#f8fafc';ctx.beginPath();ctx.arc(ball.x,ball.y,R,0,Math.PI*2);ctx.fill();popups.draw(ctx);
+ status.textContent=`Lives ${lives} · Score ${ticker.value()} · Bricks ${bricks.filter(b=>b.alive).length}`+(outcome==='won'?' · You win!':outcome==='lost'?' · Game over.':!launched?' · Launch to play.':'');
+}
+resetGame();render();const loop=createFixedTimestepLoop(update,render);loop.start();
+'''
+
+
+def build(workspace:Path)->RunResult:
+    result=RunResult(ok=False,stage='validate',trace=['reviewed_brick_breaker_adapter'])
+    try:
+        order,code=reviewed_code();js=code+'\n'+GLUE;syntax=validate(js,'javascript')
+        if syntax.status!='passed':raise ValueError('JavaScript syntax could not be verified: '+str(syntax))
+        workspace.mkdir(parents=True,exist_ok=True);path=Path(tempfile.mkdtemp(prefix='brick-breaker-',dir=str(workspace)))
+        for name,body in {'index.html':HTML,'style.css':CSS,'game.js':js}.items():(path/name).write_text(body,encoding='utf-8')
+        result.project=SimpleNamespace(order=order);result.path,result.ok,result.stage=path,True,'assembled'
+        result.trace.extend(['resolved reviewed dependencies','javascript syntax passed','behaviour not verified for this build','real browser not tested'])
+        result.message=('Built a basic brick-breaker game from reviewed text skills and adapter code. '
+                        'Move the paddle and clear the bricks. JavaScript syntax passed; this build '
+                        'was not behaviour-tested or tested in a real browser.')
+    except (ValueError,OSError,UnicodeError) as exc:
+        result.problems.append(str(exc));result.message='Could not assemble brick breaker: '+str(exc)
+    return result
