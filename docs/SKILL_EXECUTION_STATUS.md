@@ -26,8 +26,10 @@ checks declared missing IDs, cycles, declared conflicts and a limited
 Python/JavaScript incompatibility. It does not infer interface contracts,
 implicit globals, HTML/JS insertion semantics, versions, environments, or
 missing integration logic. Any parse issue on a selected skill blocks a clean
-resolution. Only the explicitly reviewed GTA city adapter below uses text-skill
-code; arbitrary text skills are never routed into the manifest builder.
+resolution. Only the explicit, pinned fixed-plan adapters (city, platformer,
+and grid games) use text-skill code; arbitrary text skills are never routed
+into the manifest builder. `python -m boxz.skills.coverage` reports current
+connected and unconnected uploaded skills, and fails closed for changed plans.
 
 ## Reviewed GTA-style city prototype
 
@@ -110,3 +112,17 @@ pickup. Its original fixed-frame movement remains in use: the seconds-based
 horizontal-acceleration snippet is not mixed into that loop. The adapter resolves
 and checks the exact hashes before including these skills. Tests use a Node DOM
 stub; this is not evidence of a real-browser test or broad composition support.
+
+
+### Reviewed grid-game plans
+
+Simple requests for 2048, Sokoban, or match-3 have fixed, hash-pinned plans in
+`boxz.plan.grid_games`. These use nine additional 2D text skills for merging,
+matrix rotation, random ranges, undo/redo, Sokoban pushes and goals, and match-3
+swaps, matching and gravity. The adapter supplies board rendering, input and
+game-specific integration. The prototypes are intentionally small (Sokoban has
+one level); rich requests are not silently claimed as implemented. Match-3
+cascades are bounded and fall back to a stable board if necessary. The chat
+format choice supports both single-file and split downloads for these plans.
+Node DOM-stub regressions exercise the game logic; they are not real-browser or
+visual verification, and a fresh build only receives a syntax check.

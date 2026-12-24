@@ -95,6 +95,18 @@ class PlannerAdapter:
                     "Ask for that simpler prototype if you want to try it."))
             run = gta_city.build(Path(self.orchestrator.workspace))
             return PlannerReply(handled=True, text=run.message, outcome=run.stage, run=run)
+        # Explicit, feature-free requests only; more ambitious grid games must
+        # not be silently replaced with these small, fixed reviewed plans.
+        from . import grid_games
+        grid_kind = grid_games.matches(self._city_chat_request) or grid_games.matches(message)
+        if grid_kind:
+            run = grid_games.build(grid_kind, Path(self.orchestrator.workspace))
+            return PlannerReply(handled=True, text=run.message, outcome=run.stage, run=run)
+        if grid_games.is_grid_build_request(self._city_chat_request or message):
+            return PlannerReply(handled=True, outcome="refuse", text=(
+                "I can build a basic 2048, Sokoban, or match-3 prototype, but "
+                "I cannot promise the additional requirements in that request. "
+                "Ask for the basic game if you want to try it."))
         ctx = dict(context or {})
         if self.current_project is not None:
             ctx.setdefault("project", type("ProjectRef", (), self.current_project))
