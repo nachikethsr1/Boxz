@@ -1,0 +1,325 @@
+================================================================================
+BOXZ AI — 2D MOBILE GAME SKILL LIBRARY (FRESH 10-FILE EDITION)
+FILE 08: AI & GAME LOGIC (08_ai_and_game_logic_85.txt)
+TARGET: 85%
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Combine with File 01 (vectors, timers) and File 03 (collision checks).
+- Validation notes are marked PROPOSED TEST because execution is unavailable here.
+
+=== SKILL: ai_chase_target
+NAME: Direct Chase Steering
+LEVEL: BASIC
+CATEGORY: Enemy AI
+PURPOSE: Move an enemy straight toward a target { x, y } at a constant speed.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/behaviors.js
+DEPENDS_ON: NONE
+INPUTS: agent ({ x, y, vx, vy }), target ({ x, y }), speed, dt
+OUTPUTS: number (distance to target)
+IMPLEMENTATION:
+function chaseTarget(agent, target, speed, dt) {
+  const dx = target.x - agent.x, dy = target.y - agent.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1) { agent.vx = 0; agent.vy = 0; return 0; }
+  agent.vx = (dx / dist) * speed;
+  agent.vy = (dy / dist) * speed;
+  agent.x += agent.vx * dt;
+  agent.y += agent.vy * dt;
+  return dist;
+}
+USAGE:
+chaseTarget(zombie, player, 95, dt);
+VALIDATION:
+PROPOSED TEST: Decreases distance between agent and target.
+=== END SKILL
+
+=== SKILL: ai_flee_target
+NAME: Direct Flee Away From Threat
+LEVEL: BASIC
+CATEGORY: Enemy AI
+PURPOSE: Move an agent away from a threat when within panicRadius.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/behaviors.js
+DEPENDS_ON: NONE
+INPUTS: agent ({ x, y, vx, vy }), threat ({ x, y }), speed, panicRadius, dt
+OUTPUTS: boolean (true if fleeing)
+IMPLEMENTATION:
+function fleeTarget(agent, threat, speed, panicRadius, dt) {
+  const dx = agent.x - threat.x, dy = agent.y - threat.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist === 0 || dist > panicRadius) return false;
+  agent.vx = (dx / dist) * speed;
+  agent.vy = (dy / dist) * speed;
+  agent.x += agent.vx * dt;
+  agent.y += agent.vy * dt;
+  return true;
+}
+USAGE:
+fleeTarget(rabbit, player, 130, 140, dt);
+VALIDATION:
+PROPOSED TEST: Returns false when distance exceeds panicRadius.
+=== END SKILL
+
+=== SKILL: ai_patrol_waypoints
+NAME: Looping Waypoint Patrol
+LEVEL: BASIC
+CATEGORY: Enemy AI
+PURPOSE: Walk an enemy through an ordered loop of { x, y } patrol waypoints.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/behaviors.js
+DEPENDS_ON: NONE
+INPUTS: agent ({ x, y, wpIdx }), waypoints (Array<{x, y}>), speed, dt
+OUTPUTS: void
+IMPLEMENTATION:
+function patrolWaypoints(agent, waypoints, speed, dt) {
+  if (!waypoints.length) return;
+  const idx = agent.wpIdx || 0;
+  const wp = waypoints[idx];
+  const dx = wp.x - agent.x, dy = wp.y - agent.y;
+  const dist = Math.hypot(dx, dy);
+  const step = speed * dt;
+  if (dist <= step) {
+    agent.x = wp.x; agent.y = wp.y;
+    agent.wpIdx = (idx + 1) % waypoints.length;
+  } else {
+    agent.x += (dx / dist) * step;
+    agent.y += (dy / dist) * step;
+  }
+}
+USAGE:
+patrolWaypoints(guard, guardRoute, 70, dt);
+VALIDATION:
+PROPOSED TEST: Wraps wpIdx back to 0 after reaching final waypoint.
+=== END SKILL
+
+=== SKILL: ai_in_range
+NAME: Fast Range Check
+LEVEL: BASIC
+CATEGORY: Perception
+PURPOSE: Check whether target is within range without calling Math.sqrt.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/perception.js
+DEPENDS_ON: NONE
+INPUTS: a ({ x, y }), b ({ x, y }), range (number)
+OUTPUTS: boolean
+IMPLEMENTATION:
+function isInRange(a, b, range) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  return dx * dx + dy * dy <= range * range;
+}
+USAGE:
+if (isInRange(enemy, player, 180)) enemy.state = 'chase';
+VALIDATION:
+PROPOSED TEST: Distance 5 with range 5 returns true.
+=== END SKILL
+
+=== SKILL: ai_bfs_grid_path
+NAME: Shortest 4-Way Grid Path (BFS)
+LEVEL: INTERMEDIATE
+CATEGORY: Pathfinding
+PURPOSE: Find the shortest unweighted grid path avoiding wall cells (1).
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/path.js
+DEPENDS_ON: NONE
+INPUTS: grid (0=open, 1=wall), start ({c, r}), goal ({c, r})
+OUTPUTS: Array<{c, r}>
+IMPLEMENTATION:
+function bfsPath(grid, start, goal) {
+  const rows = grid.length, cols = grid[0].length;
+  const key = (c, r) => `${c},${r}`;
+  if (grid[goal.r]?.[goal.c] !== 0) return [];
+  const q = [{ c: start.c, r: start.r }];
+  const prev = new Map([[key(start.c, start.r), null]]);
+  let head = 0;
+  while (head < q.length) {
+    const cur = q[head++];
+    if (cur.c === goal.c && cur.r === goal.r) {
+      const path = [];
+      let k = key(cur.c, cur.r);
+      while (k) {
+        const [c, r] = k.split(',').map(Number);
+        path.push({ c, r });
+        k = prev.get(k);
+      }
+      return path.reverse();
+    }
+    for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nc = cur.c + dc, nr = cur.r + dr;
+      if (nc < 0 || nc >= cols || nr < 0 || nr >= rows || grid[nr][nc] !== 0) continue;
+      const nk = key(nc, nr);
+      if (!prev.has(nk)) { prev.set(nk, key(cur.c, cur.r)); q.push({ c: nc, r: nr }); }
+    }
+  }
+  return [];
+}
+USAGE:
+const steps = bfsPath(levelGrid, { c: 0, r: 0 }, { c: 4, r: 4 });
+VALIDATION:
+PROPOSED TEST: Blocked goal returns empty array [].
+=== END SKILL
+
+=== SKILL: create_wave_spawner
+NAME: Progressive Enemy Wave Spawner
+LEVEL: INTERMEDIATE
+CATEGORY: Game Logic
+PURPOSE: Escalate enemy waves with a short pause between cleared waves.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/waves.js
+DEPENDS_ON: NONE
+INPUTS: baseCount, growth, spawnOne(wave, idx), delaySec
+OUTPUTS: { update(aliveCount, dt), wave() }
+IMPLEMENTATION:
+function createWaveSpawner(baseCount = 4, growth = 2, spawnOne = () => {}, delaySec = 1.5) {
+  let wave = 0, timer = 0.5;
+  return {
+    update(aliveCount, dt) {
+      if (aliveCount > 0) return false;
+      timer -= dt;
+      if (timer <= 0) {
+        wave += 1;
+        const count = baseCount + (wave - 1) * growth;
+        for (let i = 0; i < count; i++) spawnOne(wave, i);
+        timer = delaySec;
+        return true;
+      }
+      return false;
+    },
+    wave: () => wave
+  };
+}
+USAGE:
+spawner.update(enemies.length, dt);
+VALIDATION:
+PROPOSED TEST: With aliveCount=0 and dt >= 0.5, wave advances to 1.
+=== END SKILL
+
+=== SKILL: pick_nearest_entity
+NAME: Find Nearest Active Entity
+LEVEL: BASIC
+CATEGORY: Targeting
+PURPOSE: Return the closest entity in a list relative to { x, y }.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/targeting.js
+DEPENDS_ON: NONE
+INPUTS: origin ({ x, y }), list (Array<{ x, y }>)
+OUTPUTS: entity | null
+IMPLEMENTATION:
+function findNearest(origin, list) {
+  let best = null, bestSq = Infinity;
+  for (const item of list) {
+    const dx = item.x - origin.x, dy = item.y - origin.y;
+    const dSq = dx * dx + dy * dy;
+    if (dSq < bestSq) { bestSq = dSq; best = item; }
+  }
+  return best;
+}
+USAGE:
+const target = findNearest(turret, enemies);
+VALIDATION:
+PROPOSED TEST: Empty list returns null.
+=== END SKILL
+
+=== SKILL: ai_wander_timer
+NAME: Periodic Random Wander Direction
+LEVEL: BASIC
+CATEGORY: Enemy AI
+PURPOSE: Pick a random unit direction periodically for roaming NPCs or critters.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/behaviors.js
+DEPENDS_ON: NONE
+INPUTS: agent ({ x, y, wanderAngle, wanderTimer }), speed, dt
+OUTPUTS: void
+IMPLEMENTATION:
+function wanderStep(agent, speed, dt) {
+  agent.wanderTimer = (agent.wanderTimer ?? 0) - dt;
+  if (agent.wanderTimer <= 0) {
+    agent.wanderAngle = Math.random() * Math.PI * 2;
+    agent.wanderTimer = 1.2 + Math.random() * 1.5;
+  }
+  agent.x += Math.cos(agent.wanderAngle) * speed * dt;
+  agent.y += Math.sin(agent.wanderAngle) * speed * dt;
+}
+USAGE:
+wanderStep(slime, 55, dt);
+VALIDATION:
+PROPOSED TEST: Updates agent position smoothly and refreshes wanderTimer when <= 0.
+=== END SKILL
+
+=== SKILL: check_win_loss_state
+NAME: Evaluate Standard Win/Loss Condition
+LEVEL: BASIC
+CATEGORY: Game Logic
+PURPOSE: Return 'win', 'lose', or 'playing' based on HP, lives, and goal state.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/rules.js
+DEPENDS_ON: NONE
+INPUTS: state ({ hp, lives, goalReached })
+OUTPUTS: 'win' | 'lose' | 'playing'
+IMPLEMENTATION:
+function evaluateMatchState(state) {
+  if (state.goalReached) return 'win';
+  if ((state.hp !== undefined && state.hp <= 0) || (state.lives !== undefined && state.lives <= 0)) {
+    return 'lose';
+  }
+  return 'playing';
+}
+USAGE:
+const status = evaluateMatchState({ hp: player.hp, goalReached });
+VALIDATION:
+PROPOSED TEST: goalReached=true returns 'win'; hp=0 returns 'lose'.
+=== END SKILL
+
+=== SKILL: create_grid_neighbors
+NAME: Get Walkable 4-Way Grid Neighbors
+LEVEL: BASIC
+CATEGORY: Pathfinding
+PURPOSE: Return all valid adjacent walkable cells around (c, r).
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/ai/path.js
+DEPENDS_ON: NONE
+INPUTS: grid (0=walkable), c, r
+OUTPUTS: Array<{ c, r }>
+IMPLEMENTATION:
+function getOpenNeighbors(grid, c, r) {
+  const out = [];
+  for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+    const nc = c + dc, nr = r + dr;
+    if (grid[nr]?.[nc] === 0) out.push({ c: nc, r: nr });
+  }
+  return out;
+}
+USAGE:
+const opts = getOpenNeighbors(map, unit.c, unit.r);
+VALIDATION:
+PROPOSED TEST: Skips out-of-bounds and wall cells.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 08_ai_and_game_logic_85.txt
+================================================================================
+ai_chase_target      | BASIC        | Enemy AI    | Direct chase steering           | NONE
+ai_flee_target       | BASIC        | Enemy AI    | Flee away within panic radius   | NONE
+ai_patrol_waypoints  | BASIC        | Enemy AI    | Looping waypoint patrol         | NONE
+ai_in_range          | BASIC        | Perception  | Fast squared-distance check     | NONE
+ai_bfs_grid_path     | INTERMEDIATE | Pathfinding | Shortest 4-way BFS grid path    | NONE
+create_wave_spawner  | INTERMEDIATE | Game Logic  | Escalating enemy wave spawner   | NONE
+pick_nearest_entity  | BASIC        | Targeting   | Closest entity lookup           | NONE
+ai_wander_timer      | BASIC        | Enemy AI    | Periodic random wander move     | NONE
+check_win_loss_state | BASIC        | Game Logic  | Win/lose/playing evaluator      | NONE
+create_grid_neighbors| BASIC        | Pathfinding | Open 4-way adjacent cells       | NONE
+================================================================================
+END OF FILE: 08_ai_and_game_logic_85.txt
+================================================================================

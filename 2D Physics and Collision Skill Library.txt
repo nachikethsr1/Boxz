@@ -1,0 +1,308 @@
+================================================================================
+BOXZ AI — 2D MOBILE GAME SKILL LIBRARY (FRESH 10-FILE EDITION)
+FILE 03: 2D PHYSICS & COLLISION (03_physics_and_collision_95.txt)
+TARGET: 95%
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Shared shapes: { x, y, width, height, vx, vy } and { x, y, radius, vx, vy }.
+- Validation notes are marked PROPOSED TEST because execution is unavailable here.
+
+=== SKILL: aabb_overlap
+NAME: AABB Overlap Check
+LEVEL: BASIC
+CATEGORY: Collision Detection
+PURPOSE: Test whether two axis-aligned rectangles overlap.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/physics/aabb.js
+DEPENDS_ON: NONE
+INPUTS: a, b ({ x, y, width, height })
+OUTPUTS: boolean
+IMPLEMENTATION:
+function aabbOverlap(a, b) {
+  return a.x < b.x + b.width &&
+         a.x + a.width > b.x &&
+         a.y < b.y + b.height &&
+         a.y + a.height > b.y;
+}
+USAGE:
+if (aabbOverlap(player, wall)) handleHit();
+VALIDATION:
+PROPOSED TEST: {x:0,y:0,width:10,height:10} and {x:5,y:5,width:10,height:10} return true.
+=== END SKILL
+
+=== SKILL: aabb_push_out
+NAME: AABB Minimum Separation Push-Out
+LEVEL: INTERMEDIATE
+CATEGORY: Collision Resolution
+PURPOSE: Push dynamic box a out of static box b along the shortest overlap axis.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/physics/aabb.js
+DEPENDS_ON: NONE
+INPUTS: a, b ({ x, y, width, height, vx?, vy? })
+OUTPUTS: { x, y } | null
+IMPLEMENTATION:
+function resolveAabbStatic(a, b) {
+  const ox = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const oy = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  if (ox <= 0 || oy <= 0) return null;
+  if (ox < oy) {
+    const dx = (a.x + a.width / 2 < b.x + b.width / 2) ? -ox : ox;
+    a.x += dx;
+    if ('vx' in a) a.vx = 0;
+    return { x: dx, y: 0 };
+  }
+  const dy = (a.y + a.height / 2 < b.y + b.height / 2) ? -oy : oy;
+  a.y += dy;
+  if ('vy' in a) a.vy = 0;
+  return { x: 0, y: dy };
+}
+USAGE:
+resolveAabbStatic(player, wall);
+VALIDATION:
+PROPOSED TEST: Non-overlapping boxes return null without moving a.
+=== END SKILL
+
+=== SKILL: circle_overlap
+NAME: Circle vs Circle Overlap
+LEVEL: BASIC
+CATEGORY: Collision Detection
+PURPOSE: Test if two circles overlap without calling Math.sqrt.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/physics/circle.js
+DEPENDS_ON: NONE
+INPUTS: a, b ({ x, y, radius })
+OUTPUTS: boolean
+IMPLEMENTATION:
+function circleOverlap(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const r = a.radius + b.radius;
+  return dx * dx + dy * dy < r * r;
+}
+USAGE:
+if (circleOverlap(player, gem)) collectGem();
+VALIDATION:
+PROPOSED TEST: Distance 5 with radii 3 and 3 returns true.
+=== END SKILL
+
+=== SKILL: circle_bounce_resolve
+NAME: Circle vs Circle Elastic Bounce
+LEVEL: INTERMEDIATE
+CATEGORY: Collision Resolution
+PURPOSE: Separate two overlapping circles and bounce velocities along collision normal.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/physics/circle.js
+DEPENDS_ON: NONE
+INPUTS: a, b ({ x, y, radius, vx, vy }), restitution (0..1)
+OUTPUTS: boolean
+IMPLEMENTATION:
+function resolveCircleBounce(a, b, restitution = 0.7) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const dist = Math.hypot(dx, dy);
+  const minDist = a.radius + b.radius;
+  if (dist === 0 || dist >= minDist) return false;
+  const nx = dx / dist, ny = dy / dist;
+  const push = (minDist - dist) * 0.5;
+  a.x -= nx * push; a.y -= ny * push;
+  b.x += nx * push; b.y += ny * push;
+  const rvx = (b.vx || 0) - (a.vx || 0), rvy = (b.vy || 0) - (a.vy || 0);
+  const vn = rvx * nx + rvy * ny;
+  if (vn > 0) return true;
+  const j = -(1 + restitution) * vn * 0.5;
+  a.vx = (a.vx || 0) - j * nx; a.vy = (a.vy || 0) - j * ny;
+  b.vx = (b.vx || 0) + j * nx; b.vy = (b.vy || 0) + j * ny;
+  return true;
+}
+USAGE:
+resolveCircleBounce(ballA, ballB, 0.85);
+VALIDATION:
+PROPOSED TEST: Overlapping balls moving toward each other separate and reverse normal velocity.
+=== END SKILL
+
+=== SKILL: circle_vs_rect
+NAME: Circle vs Rectangle Overlap
+LEVEL: INTERMEDIATE
+CATEGORY: Collision Detection
+PURPOSE: Test whether a circle overlaps an axis-aligned rectangle.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/physics/shapes.js
+DEPENDS_ON: NONE
+INPUTS: circle ({ x, y, radius }), rect ({ x, y, width, height })
+OUTPUTS: boolean
+IMPLEMENTATION:
+function circleRectOverlap(circle, rect) {
+  const cx = Math.max(rect.x, Math.min(circle.x, rect.x + rect.width));
+  const cy = Math.max(rect.y, Math.min(circle.y, rect.y + rect.height));
+  const dx = circle.x - cx, dy = circle.y - cy;
+  return dx * dx + dy * dy <= circle.radius * circle.radius;
+}
+USAGE:
+if (circleRectOverlap(ball, brick)) breakBrick();
+VALIDATION:
+PROPOSED TEST: Circle centered inside rect returns true.
+=== END SKILL
+
+=== SKILL: integrate_motion
+NAME: Integrate Velocity, Gravity and Drag
+LEVEL: BASIC
+CATEGORY: Kinematics
+PURPOSE: Apply gravity, frame-rate-independent drag, and velocity to advance { x, y }.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/physics/kinematics.js
+DEPENDS_ON: NONE
+INPUTS: body ({ x, y, vx, vy }), dt, gravity (default 0), drag (0..1)
+OUTPUTS: void
+IMPLEMENTATION:
+function integrateMotion(body, dt, gravity = 0, drag = 0) {
+  body.vy += gravity * dt;
+  if (drag > 0) {
+    const damp = Math.pow(Math.max(0, 1 - drag), dt);
+    body.vx *= damp;
+    body.vy *= damp;
+  }
+  body.x += body.vx * dt;
+  body.y += body.vy * dt;
+}
+USAGE:
+integrateMotion(player, dt, 980, 0.05);
+VALIDATION:
+PROPOSED TEST: body at (0,0), vx=100, dt=0.5 moves to x=50.
+=== END SKILL
+
+=== SKILL: clamp_arena_bounds
+NAME: Keep Entity Inside Arena Bounds
+LEVEL: BASIC
+CATEGORY: Collision Resolution
+PURPOSE: Clamp a rectangular or circular body inside [0, worldW] x [0, worldH] with optional bounce.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/physics/bounds.js
+DEPENDS_ON: NONE
+INPUTS: body ({ x, y, width?, height?, radius?, vx?, vy? }), worldW, worldH, bounce (0..1)
+OUTPUTS: void
+IMPLEMENTATION:
+function keepInsideBounds(body, worldW, worldH, bounce = 0) {
+  if (body.radius !== undefined) {
+    const r = body.radius;
+    if (body.x - r < 0) { body.x = r; body.vx = Math.abs(body.vx || 0) * bounce; }
+    if (body.x + r > worldW) { body.x = worldW - r; body.vx = -Math.abs(body.vx || 0) * bounce; }
+    if (body.y - r < 0) { body.y = r; body.vy = Math.abs(body.vy || 0) * bounce; }
+    if (body.y + r > worldH) { body.y = worldH - r; body.vy = -Math.abs(body.vy || 0) * bounce; }
+  } else {
+    if (body.x < 0) { body.x = 0; body.vx = Math.abs(body.vx || 0) * bounce; }
+    if (body.x + body.width > worldW) { body.x = worldW - body.width; body.vx = -Math.abs(body.vx || 0) * bounce; }
+    if (body.y < 0) { body.y = 0; body.vy = Math.abs(body.vy || 0) * bounce; }
+    if (body.y + body.height > worldH) { body.y = worldH - body.height; body.vy = -Math.abs(body.vy || 0) * bounce; }
+  }
+}
+USAGE:
+keepInsideBounds(player, worldW, worldH, 0);
+VALIDATION:
+PROPOSED TEST: Box at x=-10 snaps to x=0.
+=== END SKILL
+
+=== SKILL: substep_movement
+NAME: Sub-Stepped Anti-Tunneling Motion
+LEVEL: INTERMEDIATE
+CATEGORY: Kinematics
+PURPOSE: Split fast movement into smaller sub-steps so entities never tunnel through thin walls.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/physics/kinematics.js
+DEPENDS_ON: NONE
+INPUTS: body ({ x, y, vx, vy }), dt, maxStepDist, onStepFn(subDt)
+OUTPUTS: number (steps executed)
+IMPLEMENTATION:
+function substepMotion(body, dt, maxStepDist = 8, onStepFn = () => {}) {
+  const dist = Math.hypot((body.vx || 0) * dt, (body.vy || 0) * dt);
+  const steps = Math.max(1, Math.min(8, Math.ceil(dist / Math.max(1, maxStepDist))));
+  const subDt = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    body.x += (body.vx || 0) * subDt;
+    body.y += (body.vy || 0) * subDt;
+    onStepFn(subDt);
+  }
+  return steps;
+}
+USAGE:
+substepMotion(bullet, dt, 6, () => checkWallHits(bullet));
+VALIDATION:
+PROPOSED TEST: Fast bullet moving 30px with maxStepDist=6 executes 5 steps.
+=== END SKILL
+
+=== SKILL: apply_friction_stop
+NAME: Ground Friction Deceleration
+LEVEL: BASIC
+CATEGORY: Kinematics
+PURPOSE: Reduce horizontal or 2D velocity smoothly to zero without overshooting.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/physics/kinematics.js
+DEPENDS_ON: NONE
+INPUTS: velocity (number), decel (px/s^2), dt
+OUTPUTS: number
+IMPLEMENTATION:
+function approachZero(velocity, decel, dt) {
+  const step = Math.max(0, decel * dt);
+  if (Math.abs(velocity) <= step) return 0;
+  return velocity - Math.sign(velocity) * step;
+}
+USAGE:
+player.vx = approachZero(player.vx, 900, dt);
+VALIDATION:
+PROPOSED TEST: approachZero(5, 100, 0.1) returns 0 cleanly.
+=== END SKILL
+
+=== SKILL: resolve_platform_landing
+NAME: One-Way Platform Top Landing
+LEVEL: INTERMEDIATE
+CATEGORY: Collision Resolution
+PURPOSE: Land on top of a thin platform only when falling from above.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/physics/platform.js
+DEPENDS_ON: NONE
+INPUTS: body ({ x, y, width, height, vy, onGround }), prevBottom, plat ({ x, y, width })
+OUTPUTS: boolean (true if landed)
+IMPLEMENTATION:
+function landOnOneWay(body, prevBottom, plat) {
+  if (body.vy < 0) return false;
+  const xHit = body.x + body.width > plat.x && body.x < plat.x + plat.width;
+  const currBottom = body.y + body.height;
+  if (xHit && prevBottom <= plat.y + 2 && currBottom >= plat.y) {
+    body.y = plat.y - body.height;
+    body.vy = 0;
+    body.onGround = true;
+    return true;
+  }
+  return false;
+}
+USAGE:
+landOnOneWay(player, prevY + player.height, ledge);
+VALIDATION:
+PROPOSED TEST: Rising player (vy < 0) passes cleanly through platform.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 03_physics_and_collision_95.txt
+================================================================================
+aabb_overlap             | BASIC        | Collision Detection  | AABB overlap check              | NONE
+aabb_push_out            | INTERMEDIATE | Collision Resolution | Push box out along min axis     | NONE
+circle_overlap           | BASIC        | Collision Detection  | Fast circle-circle overlap      | NONE
+circle_bounce_resolve    | INTERMEDIATE | Collision Resolution | Elastic circle bounce           | NONE
+circle_vs_rect           | INTERMEDIATE | Collision Detection  | Circle vs AABB overlap          | NONE
+integrate_motion         | BASIC        | Kinematics           | Gravity, drag & velocity step   | NONE
+clamp_arena_bounds       | BASIC        | Collision Resolution | Keep body in arena w/ bounce    | NONE
+substep_movement         | INTERMEDIATE | Kinematics           | Anti-tunneling sub-step motion  | NONE
+apply_friction_stop      | BASIC        | Kinematics           | Decelerate velocity to zero     | NONE
+resolve_platform_landing | INTERMEDIATE | Collision Resolution | One-way top platform landing    | NONE
+================================================================================
+END OF FILE: 03_physics_and_collision_95.txt
+================================================================================

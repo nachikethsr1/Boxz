@@ -1,0 +1,308 @@
+================================================================================
+BOXZ AI — 2D MOBILE GAME SKILL LIBRARY (FRESH 10-FILE EDITION)
+FILE 05: HTML & CANVAS 2D (05_html_and_canvas_95.txt)
+TARGET: 95%
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Designed for crisp, high-DPI mobile and desktop HTML5 Canvas 2D games.
+- Validation notes are marked PROPOSED TEST because execution is unavailable here.
+
+=== SKILL: setup_hidpi_canvas
+NAME: Responsive High-DPI Canvas Setup
+LEVEL: INTERMEDIATE
+CATEGORY: Canvas Setup
+PURPOSE: Size a <canvas> cleanly to its CSS box with devicePixelRatio sharpness.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser DOM & Canvas 2D
+FILE: src/canvas/setup.js
+DEPENDS_ON: NONE
+INPUTS: canvas (HTMLCanvasElement), cssW, cssH
+OUTPUTS: { ctx, width, height, dpr }
+IMPLEMENTATION:
+function resizeHiDpiCanvas(canvas, cssW = window.innerWidth, cssH = window.innerHeight) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.style.width = `${cssW}px`;
+  canvas.style.height = `${cssH}px`;
+  canvas.width = Math.max(1, Math.floor(cssW * dpr));
+  canvas.height = Math.max(1, Math.floor(cssH * dpr));
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, width: cssW, height: cssH, dpr };
+}
+USAGE:
+const { ctx, width, height } = resizeHiDpiCanvas(canvas);
+VALIDATION:
+PROPOSED TEST: Caps dpr at 2 for smooth mobile GPU performance.
+=== END SKILL
+
+=== SKILL: clear_canvas
+NAME: Clear Canvas Background
+LEVEL: BASIC
+CATEGORY: Canvas Primitives
+PURPOSE: Clear canvas transparently or fill with a solid background color.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/canvas/primitives.js
+DEPENDS_ON: NONE
+INPUTS: ctx, width, height, bgColor (optional)
+OUTPUTS: void
+IMPLEMENTATION:
+function clearCanvas(ctx, width, height, bgColor = null) {
+  if (bgColor) {
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, width, height);
+  } else {
+    ctx.clearRect(0, 0, width, height);
+  }
+}
+USAGE:
+clearCanvas(ctx, width, height, '#0f172a');
+VALIDATION:
+PROPOSED TEST: Uses fillRect when bgColor is set, clearRect otherwise.
+=== END SKILL
+
+=== SKILL: draw_round_rect
+NAME: Draw Rounded Rectangle
+LEVEL: BASIC
+CATEGORY: Canvas Primitives
+PURPOSE: Draw a smooth rounded rectangle with optional fill and stroke.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/canvas/primitives.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x, y, w, h, r, fillColor, strokeColor
+OUTPUTS: void
+IMPLEMENTATION:
+function drawRoundRect(ctx, x, y, w, h, r = 8, fillColor = '#38bdf8', strokeColor = null) {
+  const rad = Math.min(r, w * 0.5, h * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+  if (fillColor) { ctx.fillStyle = fillColor; ctx.fill(); }
+  if (strokeColor) { ctx.strokeStyle = strokeColor; ctx.lineWidth = 2; ctx.stroke(); }
+}
+USAGE:
+drawRoundRect(ctx, 20, 20, 120, 40, 10, '#22c55e', '#0f172a');
+VALIDATION:
+PROPOSED TEST: Clamps radius safely when r > w/2 or h/2.
+=== END SKILL
+
+=== SKILL: draw_circle
+NAME: Draw Filled/Stroked Circle
+LEVEL: BASIC
+CATEGORY: Canvas Primitives
+PURPOSE: Draw a circle centered at (x, y) with radius r.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/canvas/primitives.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x, y, r, fillColor, strokeColor, lineWidth
+OUTPUTS: void
+IMPLEMENTATION:
+function drawCircle(ctx, x, y, r, fillColor = '#ffffff', strokeColor = null, lineWidth = 2) {
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(0.5, r), 0, Math.PI * 2);
+  if (fillColor) { ctx.fillStyle = fillColor; ctx.fill(); }
+  if (strokeColor) { ctx.strokeStyle = strokeColor; ctx.lineWidth = lineWidth; ctx.stroke(); }
+}
+USAGE:
+drawCircle(ctx, ball.x, ball.y, ball.radius, '#facc15', '#713f12');
+VALIDATION:
+PROPOSED TEST: Runs cleanly on mock 2D context.
+=== END SKILL
+
+=== SKILL: draw_line
+NAME: Draw Line Segment
+LEVEL: BASIC
+CATEGORY: Canvas Primitives
+PURPOSE: Draw a clean line segment between two points.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/canvas/primitives.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x1, y1, x2, y2, color, lineWidth
+OUTPUTS: void
+IMPLEMENTATION:
+function drawLine(ctx, x1, y1, x2, y2, color = '#94a3b8', lineWidth = 2) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+  ctx.restore();
+}
+USAGE:
+drawLine(ctx, 0, groundY, width, groundY, '#475569', 3);
+VALIDATION:
+PROPOSED TEST: Runs cleanly on mock 2D context.
+=== END SKILL
+
+=== SKILL: draw_text_outlined
+NAME: Draw Readable Outlined Text
+LEVEL: BASIC
+CATEGORY: Canvas Text
+PURPOSE: Render crisp HUD or game text with a dark outline so it stays readable on any background.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/canvas/text.js
+DEPENDS_ON: NONE
+INPUTS: ctx, text, x, y, opts ({ size, color, stroke, align })
+OUTPUTS: void
+IMPLEMENTATION:
+function drawTextOutlined(ctx, text, x, y, opts = {}) {
+  ctx.save();
+  ctx.font = `bold ${opts.size ?? 18}px system-ui, sans-serif`;
+  ctx.textAlign = opts.align || 'left';
+  ctx.textBaseline = opts.baseline || 'top';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = opts.stroke || '#020617';
+  ctx.strokeText(String(text), x, y);
+  ctx.fillStyle = opts.color || '#f8fafc';
+  ctx.fillText(String(text), x, y);
+  ctx.restore();
+}
+USAGE:
+drawTextOutlined(ctx, `Score: ${score}`, 16, 16, { size: 20 });
+VALIDATION:
+PROPOSED TEST: Converts numeric values to string safely before drawing.
+=== END SKILL
+
+=== SKILL: load_image_asset
+NAME: Async Image Loader Helper
+LEVEL: BASIC
+CATEGORY: Assets
+PURPOSE: Load an image URL cleanly as a Promise for sprite rendering.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser
+FILE: src/canvas/assets.js
+DEPENDS_ON: NONE
+INPUTS: url (string)
+OUTPUTS: Promise<HTMLImageElement>
+IMPLEMENTATION:
+function loadImage(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Failed to load image: ${url}`));
+    img.src = url;
+  });
+}
+USAGE:
+const playerImg = await loadImage('assets/player.png');
+VALIDATION:
+PROPOSED TEST: Resolves on onload and rejects on onerror.
+=== END SKILL
+
+=== SKILL: create_offscreen_canvas
+NAME: Create Offscreen Canvas Buffer
+LEVEL: BASIC
+CATEGORY: Canvas Layers
+PURPOSE: Allocate an offscreen canvas for caching static layers or light masks.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser DOM & Canvas 2D
+FILE: src/canvas/offscreen.js
+DEPENDS_ON: NONE
+INPUTS: width, height
+OUTPUTS: { canvas, ctx }
+IMPLEMENTATION:
+function createOffscreen(width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.floor(width));
+  canvas.height = Math.max(1, Math.floor(height));
+  return { canvas, ctx: canvas.getContext('2d') };
+}
+USAGE:
+const bgLayer = createOffscreen(1024, 1024);
+VALIDATION:
+PROPOSED TEST: Guarantees minimum 1x1 dimensions.
+=== END SKILL
+
+=== SKILL: draw_progress_bar
+NAME: Canvas Progress / Health Bar
+LEVEL: BASIC
+CATEGORY: Canvas HUD
+PURPOSE: Draw a simple bordered progress bar from a 0..1 ratio.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/canvas/hud.js
+DEPENDS_ON: NONE
+INPUTS: ctx, x, y, w, h, ratio (0..1), fillColor, bgColor
+OUTPUTS: void
+IMPLEMENTATION:
+function drawBar(ctx, x, y, w, h, ratio, fillColor = '#22c55e', bgColor = '#1e293b') {
+  const r = Math.max(0, Math.min(1, ratio));
+  ctx.save();
+  ctx.fillStyle = bgColor;
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = fillColor;
+  ctx.fillRect(x, y, w * r, h);
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, w, h);
+  ctx.restore();
+}
+USAGE:
+drawBar(ctx, 16, 48, 160, 14, player.hp / player.maxHp);
+VALIDATION:
+PROPOSED TEST: Clamps ratio safely inside [0, 1].
+=== END SKILL
+
+=== SKILL: bind_canvas_resize
+NAME: Auto-Resize Canvas on Viewport Change
+LEVEL: BASIC
+CATEGORY: Canvas Setup
+PURPOSE: Keep a canvas full-screen cleanly on mobile orientation changes and window resizes.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser DOM
+FILE: src/canvas/setup.js
+DEPENDS_ON: NONE
+INPUTS: canvas, onResized(info)
+OUTPUTS: function cleanup()
+IMPLEMENTATION:
+function bindCanvasResize(canvas, onResized) {
+  const apply = () => {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = window.innerWidth, h = window.innerHeight;
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+    canvas.width = Math.max(1, Math.floor(w * dpr));
+    canvas.height = Math.max(1, Math.floor(h * dpr));
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (typeof onResized === 'function') onResized({ ctx, width: w, height: h, dpr });
+  };
+  apply();
+  window.addEventListener('resize', apply);
+  return () => window.removeEventListener('resize', apply);
+}
+USAGE:
+const stopResize = bindCanvasResize(canvas, ({ width, height }) => cam.resize(width, height));
+VALIDATION:
+PROPOSED TEST: Returned cleanup removes the resize event listener.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 05_html_and_canvas_95.txt
+================================================================================
+setup_hidpi_canvas      | INTERMEDIATE | Canvas Setup     | Responsive DPR canvas sizing  | NONE
+clear_canvas            | BASIC        | Canvas Primitives| Clear or fill canvas          | NONE
+draw_round_rect         | BASIC        | Canvas Primitives| Rounded rectangle helper      | NONE
+draw_circle             | BASIC        | Canvas Primitives| Filled/stroked circle         | NONE
+draw_line               | BASIC        | Canvas Primitives| Crisp line segment            | NONE
+draw_text_outlined      | BASIC        | Canvas Text      | Outlined readable text        | NONE
+load_image_asset        | BASIC        | Assets           | Promise-based image loader    | NONE
+create_offscreen_canvas | BASIC        | Canvas Layers    | Offscreen buffer canvas       | NONE
+draw_progress_bar       | BASIC        | Canvas HUD       | Clamped bordered progress bar | NONE
+bind_canvas_resize      | BASIC        | Canvas Setup     | Auto-resize listener cleanup  | NONE
+================================================================================
+END OF FILE: 05_html_and_canvas_95.txt
+================================================================================

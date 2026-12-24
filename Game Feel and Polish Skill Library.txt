@@ -1,0 +1,346 @@
+================================================================================
+BOXZ AI — 2D MOBILE GAME SKILL LIBRARY (FRESH 10-FILE EDITION)
+FILE 10: GAME FEEL & POLISH (10_game_feel_and_polish_90.txt)
+TARGET: 90%
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Combine with File 02 (rendering), File 03 (collisions), and File 07 (mobile).
+- All audio uses built-in Web Audio API (zero external sound files needed).
+- Validation notes are marked PROPOSED TEST because execution is unavailable here.
+
+=== SKILL: create_screen_shake
+NAME: Decaying Screen Shake
+LEVEL: BASIC
+CATEGORY: Game Juice
+PURPOSE: Add snappy decaying camera shake on hits, jumps, or explosions.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/feel/shake.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { add(power), update(dt), offset() }
+IMPLEMENTATION:
+function createShake() {
+  let power = 0;
+  return {
+    add(p = 6) { power = Math.min(24, power + p); },
+    update(dt) { power *= Math.pow(0.015, dt); if (power < 0.05) power = 0; },
+    offset: () => power <= 0
+      ? { x: 0, y: 0 }
+      : { x: (Math.random() * 2 - 1) * power, y: (Math.random() * 2 - 1) * power }
+  };
+}
+USAGE:
+shake.add(8);
+const off = shake.offset();
+VALIDATION:
+PROPOSED TEST: Decays to {x:0, y:0} after sufficient update(dt).
+=== END SKILL
+
+=== SKILL: create_hitstop
+NAME: Brief Impact Hitstop Freeze
+LEVEL: BASIC
+CATEGORY: Game Juice
+PURPOSE: Freeze motion briefly (30–60ms) on heavy impacts for punchy arcade weight.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/feel/hitstop.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { freeze(sec), update(dt), active() }
+IMPLEMENTATION:
+function createHitstop() {
+  let left = 0;
+  return {
+    freeze(sec = 0.045) { left = Math.max(left, sec); },
+    update(dt) { if (left <= 0) return false; left = Math.max(0, left - dt); return true; },
+    active: () => left > 0
+  };
+}
+USAGE:
+if (!hitstop.update(dt)) updateWorld(dt);
+VALIDATION:
+PROPOSED TEST: freeze(0.05) keeps active() true until elapsed.
+=== END SKILL
+
+=== SKILL: create_squash_spring
+NAME: Squash & Stretch Scale Spring
+LEVEL: INTERMEDIATE
+CATEGORY: Game Juice
+PURPOSE: Deform scaleX and scaleY on jumps/landings and spring back to (1, 1).
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/feel/squash.js
+DEPENDS_ON: NONE
+INPUTS: stiffness (default 180), damping (default 14)
+OUTPUTS: { pop(sx, sy), update(dt), scale() }
+IMPLEMENTATION:
+function createSquashSpring(stiffness = 180, damping = 14) {
+  let sx = 1, sy = 1, vx = 0, vy = 0;
+  return {
+    pop(nsx, nsy) { sx = nsx; sy = nsy; },
+    update(dt) {
+      vx += ((1 - sx) * stiffness - vx * damping) * dt;
+      vy += ((1 - sy) * stiffness - vy * damping) * dt;
+      sx += vx * dt; sy += vy * dt;
+    },
+    scale: () => ({ scaleX: sx, scaleY: sy })
+  };
+}
+USAGE:
+squash.pop(1.28, 0.74);
+VALIDATION:
+PROPOSED TEST: pop(1.2, 0.8) immediately changes scale().
+=== END SKILL
+
+=== SKILL: create_hit_flash
+NAME: White Damage Hit Flash
+LEVEL: BASIC
+CATEGORY: Game Juice
+PURPOSE: Track a short white flash timer when an entity takes damage.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/feel/flash.js
+DEPENDS_ON: NONE
+INPUTS: sec (default 0.08)
+OUTPUTS: { trigger(), update(dt), on() }
+IMPLEMENTATION:
+function createHitFlash(sec = 0.08) {
+  let t = 0;
+  return {
+    trigger() { t = sec; },
+    update(dt) { t = Math.max(0, t - dt); },
+    on: () => t > 0
+  };
+}
+USAGE:
+flash.trigger();
+if (flash.on()) drawWhiteTint();
+VALIDATION:
+PROPOSED TEST: on() becomes false after update(sec).
+=== END SKILL
+
+=== SKILL: create_particle_burst
+NAME: Radial Particle Burst Manager
+LEVEL: INTERMEDIATE
+CATEGORY: VFX
+PURPOSE: Spawn, update, and draw fading spark/confetti bursts for hits and pickups.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/feel/particles.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { burst(x, y, count, color, speed), update(dt), draw(ctx) }
+IMPLEMENTATION:
+function createParticles() {
+  const list = [];
+  return {
+    burst(x, y, count = 10, color = '#facc15', speed = 160) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const s = speed * (0.35 + Math.random() * 0.65);
+        list.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, color, life: 0.45, maxLife: 0.45, size: 3 + Math.random() * 3 });
+      }
+    },
+    update(dt) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        const p = list[i];
+        p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        p.vx *= Math.pow(0.2, dt); p.vy *= Math.pow(0.2, dt);
+        if (p.life <= 0) list.splice(i, 1);
+      }
+    },
+    draw(ctx) {
+      ctx.save();
+      for (const p of list) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.5, p.size, p.size);
+      }
+      ctx.restore();
+    }
+  };
+}
+USAGE:
+particles.burst(coin.x, coin.y, 12, '#fde047', 180);
+VALIDATION:
+PROPOSED TEST: burst() adds particles; update(0.6) removes expired ones.
+=== END SKILL
+
+=== SKILL: create_floating_text
+NAME: Floating Score & Damage Popups
+LEVEL: BASIC
+CATEGORY: Visual Feedback
+PURPOSE: Float rising fading text popups like "+10" or "-25" above game objects.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/feel/popups.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { spawn(x, y, text, color), update(dt), draw(ctx) }
+IMPLEMENTATION:
+function createFloatingText() {
+  const items = [];
+  return {
+    spawn(x, y, text, color = '#fff') {
+      items.push({ x, y, text: String(text), color, life: 0.7, maxLife: 0.7, vy: -52 });
+    },
+    update(dt) {
+      for (let i = items.length - 1; i >= 0; i--) {
+        const p = items[i];
+        p.life -= dt; p.y += p.vy * dt;
+        if (p.life <= 0) items.splice(i, 1);
+      }
+    },
+    draw(ctx) {
+      ctx.save();
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      for (const p of items) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, p.x, p.y);
+      }
+      ctx.restore();
+    }
+  };
+}
+USAGE:
+popups.spawn(enemy.x, enemy.y - 12, '-15', '#f87171');
+VALIDATION:
+PROPOSED TEST: spawn() adds an item and update(1) clears it.
+=== END SKILL
+
+=== SKILL: play_sfx_tone
+NAME: Zero-Asset Web Audio SFX Synthesizer
+LEVEL: INTERMEDIATE
+CATEGORY: Audio
+PURPOSE: Play jump, coin, hit, or laser beeps with Web Audio API oscillators.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Web Audio API
+FILE: src/feel/audio.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { unlock(), play(opts) }
+IMPLEMENTATION:
+function createSfxSynth() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const ctx = AudioCtx ? new AudioCtx() : null;
+  return {
+    unlock() { if (ctx && ctx.state === 'suspended') ctx.resume(); },
+    play({ type = 'sine', from = 320, to = 640, dur = 0.12, vol = 0.14 } = {}) {
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(from, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(now); osc.stop(now + dur);
+    }
+  };
+}
+USAGE:
+sfx.play({ type: 'square', from: 500, to: 880, dur: 0.08 });
+VALIDATION:
+PROPOSED TEST: Calls safely even when AudioContext is unavailable.
+=== END SKILL
+
+=== SKILL: create_coyote_time
+NAME: Coyote Time Ledge Grace Timer
+LEVEL: BASIC
+CATEGORY: Controls Feel
+PURPOSE: Allow jumping briefly after leaving a platform edge for forgiving controls.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/feel/coyote.js
+DEPENDS_ON: NONE
+INPUTS: graceSec (default 0.12)
+OUTPUTS: { update(grounded, dt), ready(), consume() }
+IMPLEMENTATION:
+function createCoyoteTime(graceSec = 0.12) {
+  let left = 0;
+  return {
+    update(grounded, dt) { left = grounded ? graceSec : Math.max(0, left - dt); },
+    ready: () => left > 0,
+    consume() { left = 0; }
+  };
+}
+USAGE:
+coyote.update(player.onGround, dt);
+if (jumpPressed && coyote.ready()) { player.jump(); coyote.consume(); }
+VALIDATION:
+PROPOSED TEST: Leaving ground keeps ready() true for graceSec.
+=== END SKILL
+
+=== SKILL: create_input_buffer
+NAME: Action Input Buffer Window
+LEVEL: BASIC
+CATEGORY: Controls Feel
+PURPOSE: Remember a tap (jump/attack) made slightly early and trigger it when allowed.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/feel/buffer.js
+DEPENDS_ON: NONE
+INPUTS: windowSec (default 0.12)
+OUTPUTS: { press(), update(dt), active(), consume() }
+IMPLEMENTATION:
+function createInputBuffer(windowSec = 0.12) {
+  let left = 0;
+  return {
+    press() { left = windowSec; },
+    update(dt) { left = Math.max(0, left - dt); },
+    active: () => left > 0,
+    consume() { left = 0; }
+  };
+}
+USAGE:
+if (jumpBtn.justPressed()) jumpBuf.press();
+VALIDATION:
+PROPOSED TEST: active() stays true until windowSec elapses or consume() is called.
+=== END SKILL
+
+=== SKILL: ease_out_back
+NAME: Bouncy Overshoot Easing Curve
+LEVEL: BASIC
+CATEGORY: Motion Curves
+PURPOSE: Ease animations from 0 to 1 with a playful slight overshoot for juicy UI/popups.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/feel/easing.js
+DEPENDS_ON: NONE
+INPUTS: t (number in [0, 1])
+OUTPUTS: number
+IMPLEMENTATION:
+function easeOutBack(t) {
+  const x = Math.max(0, Math.min(1, t));
+  const c1 = 1.70158, c3 = c1 + 1;
+  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+}
+USAGE:
+const s = easeOutBack(progress);
+VALIDATION:
+PROPOSED TEST: easeOutBack(0) === 0 and easeOutBack(1) === 1.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 10_game_feel_and_polish_90.txt
+================================================================================
+create_screen_shake   | BASIC        | Game Juice      | Decaying camera shake          | NONE
+create_hitstop        | BASIC        | Game Juice      | Brief impact freeze timer      | NONE
+create_squash_spring  | INTERMEDIATE | Game Juice      | Springy squash/stretch scale   | NONE
+create_hit_flash      | BASIC        | Game Juice      | Short damage white flash       | NONE
+create_particle_burst | INTERMEDIATE | VFX             | Radial fading particle burst   | NONE
+create_floating_text  | BASIC        | Visual Feedback | Rising fading score popups     | NONE
+play_sfx_tone         | INTERMEDIATE | Audio           | Web Audio SFX synthesizer      | NONE
+create_coyote_time    | BASIC        | Controls Feel   | Ledge jump grace window        | NONE
+create_input_buffer   | BASIC        | Controls Feel   | Pre-land input buffer window   | NONE
+ease_out_back         | BASIC        | Motion Curves   | Playful overshoot easing curve | NONE
+================================================================================
+END OF FILE: 10_game_feel_and_polish_90.txt
+================================================================================

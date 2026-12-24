@@ -1,0 +1,326 @@
+================================================================================
+BOXZ AI — 2D MOBILE GAME SKILL LIBRARY (FRESH 10-FILE EDITION)
+FILE 02: GAME LOOPS & RENDERING (02_game_loops_and_rendering_100.txt)
+TARGET: 100%
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Combine with File 01 (clamp_value, lerp_value) and File 05 (canvas setup).
+- Validation notes are marked PROPOSED TEST because execution is unavailable here.
+
+=== SKILL: create_raf_loop
+NAME: requestAnimationFrame Game Loop
+LEVEL: BASIC
+CATEGORY: Game Loop
+PURPOSE: Drive update(dt) and render() each frame with clamped delta time and stop/start control.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser
+FILE: src/loop/raf_loop.js
+DEPENDS_ON: NONE
+INPUTS: onUpdate(dt), onRender(), maxDt (default 0.05)
+OUTPUTS: { start(), stop(), isRunning() }
+IMPLEMENTATION:
+function createGameLoop(onUpdate, onRender, maxDt = 0.05) {
+  let rafId = 0, lastTime = 0, running = false;
+  function frame(now) {
+    if (!running) return;
+    const rawDt = lastTime ? (now - lastTime) / 1000 : 1 / 60;
+    lastTime = now;
+    const dt = Math.min(maxDt, Math.max(0, rawDt));
+    if (typeof onUpdate === 'function') onUpdate(dt);
+    if (typeof onRender === 'function') onRender();
+    rafId = window.requestAnimationFrame(frame);
+  }
+  return {
+    start() {
+      if (running) return;
+      running = true;
+      lastTime = 0;
+      rafId = window.requestAnimationFrame(frame);
+    },
+    stop() {
+      running = false;
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    },
+    isRunning: () => running
+  };
+}
+USAGE:
+const loop = createGameLoop(update, render, 0.05);
+loop.start();
+VALIDATION:
+PROPOSED TEST: stop() sets isRunning() to false.
+=== END SKILL
+
+=== SKILL: create_fixed_timestep
+NAME: Fixed-Timestep Accumulator
+LEVEL: INTERMEDIATE
+CATEGORY: Game Loop
+PURPOSE: Run physics updates at a steady fixed dt (e.g. 60Hz) regardless of screen refresh rate.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/loop/fixed_step.js
+DEPENDS_ON: NONE
+INPUTS: fixedDt (default 1/60), maxSteps (default 6)
+OUTPUTS: { step(rawDt, fn), alpha() }
+IMPLEMENTATION:
+function createFixedTimestep(fixedDt = 1 / 60, maxSteps = 6) {
+  let acc = 0;
+  return {
+    step(rawDt, fn) {
+      acc += Math.min(0.05, Math.max(0, rawDt));
+      let count = 0;
+      while (acc >= fixedDt && count < maxSteps) {
+        fn(fixedDt);
+        acc -= fixedDt;
+        count++;
+      }
+      return count;
+    },
+    alpha: () => acc / fixedDt
+  };
+}
+USAGE:
+fixed.step(dt, (stepDt) => updatePhysics(stepDt));
+VALIDATION:
+PROPOSED TEST: step(1/60, fn) invokes fn exactly once when fixedDt = 1/60.
+=== END SKILL
+
+=== SKILL: create_camera_2d
+NAME: 2D Follow Camera With World Bounds
+LEVEL: INTERMEDIATE
+CATEGORY: Camera
+PURPOSE: Smoothly follow a target { x, y } while clamping camera view inside world bounds.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/render/camera.js
+DEPENDS_ON: NONE
+INPUTS: viewW, viewH, worldW, worldH
+OUTPUTS: { x, y, resize(vw, vh), follow(target, dt, smooth) }
+IMPLEMENTATION:
+function createCamera2D(viewW, viewH, worldW, worldH) {
+  const cam = { x: 0, y: 0, viewW, viewH, worldW, worldH };
+  return {
+    get x() { return cam.x; },
+    get y() { return cam.y; },
+    resize(vw, vh) { cam.viewW = vw; cam.viewH = vh; },
+    follow(target, dt = 1 / 60, smooth = 8) {
+      const tx = target.x - cam.viewW * 0.5;
+      const ty = target.y - cam.viewH * 0.5;
+      const k = Math.min(1, smooth * dt);
+      cam.x += (tx - cam.x) * k;
+      cam.y += (ty - cam.y) * k;
+      const maxX = Math.max(0, cam.worldW - cam.viewW);
+      const maxY = Math.max(0, cam.worldH - cam.viewH);
+      cam.x = Math.max(0, Math.min(maxX, cam.x));
+      cam.y = Math.max(0, Math.min(maxY, cam.y));
+    }
+  };
+}
+USAGE:
+camera.follow(player, dt, 10);
+VALIDATION:
+PROPOSED TEST: camera.x never drops below 0 or exceeds worldW - viewW.
+=== END SKILL
+
+=== SKILL: screen_to_world
+NAME: Convert Screen Coordinates to World
+LEVEL: BASIC
+CATEGORY: Camera
+PURPOSE: Translate touch/mouse viewport coordinates into world-space coordinates.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/render/camera.js
+DEPENDS_ON: NONE
+INPUTS: screenX, screenY, cam ({ x, y })
+OUTPUTS: { x, y }
+IMPLEMENTATION:
+function screenToWorld(screenX, screenY, cam) {
+  return { x: screenX + (cam.x || 0), y: screenY + (cam.y || 0) };
+}
+USAGE:
+const aim = screenToWorld(touch.x, touch.y, camera);
+VALIDATION:
+PROPOSED TEST: screenToWorld(50, 60, {x:100,y:200}) returns {x:150,y:260}.
+=== END SKILL
+
+=== SKILL: apply_camera_transform
+NAME: Apply Camera Offset to Canvas Context
+LEVEL: BASIC
+CATEGORY: Rendering
+PURPOSE: Wrap world rendering between ctx.save() and ctx.restore() with camera translation.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/render/camera.js
+DEPENDS_ON: NONE
+INPUTS: ctx, cam ({ x, y }), drawWorldFn()
+OUTPUTS: void
+IMPLEMENTATION:
+function withCamera(ctx, cam, drawWorldFn) {
+  ctx.save();
+  ctx.translate(-Math.round(cam.x || 0), -Math.round(cam.y || 0));
+  drawWorldFn();
+  ctx.restore();
+}
+USAGE:
+withCamera(ctx, camera, () => drawEntities(ctx));
+VALIDATION:
+PROPOSED TEST: Calls drawWorldFn once between save() and restore().
+=== END SKILL
+
+=== SKILL: draw_parallax_band
+NAME: Horizontal Parallax Background Strip
+LEVEL: BASIC
+CATEGORY: Rendering
+PURPOSE: Draw a seamless scrolling background band moving slower than the foreground camera.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/render/parallax.js
+DEPENDS_ON: NONE
+INPUTS: ctx, img, camX, factor (0..1), viewW, y, height
+OUTPUTS: void
+IMPLEMENTATION:
+function drawParallaxBand(ctx, img, camX, factor, viewW, y, height) {
+  if (!img || !img.width) return;
+  const tileW = img.width;
+  const offset = -(((camX * factor) % tileW) + tileW) % tileW;
+  for (let x = offset; x < viewW; x += tileW) {
+    ctx.drawImage(img, x, y, tileW, height);
+  }
+}
+USAGE:
+drawParallaxBand(ctx, hillsImg, camera.x, 0.3, viewW, 120, 200);
+VALIDATION:
+PROPOSED TEST: Returns safely when img is null or unloaded.
+=== END SKILL
+
+=== SKILL: create_sprite_animator
+NAME: Frame-Based Sprite Sheet Animator
+LEVEL: INTERMEDIATE
+CATEGORY: Sprite Animation
+PURPOSE: Advance frame index at fixed FPS and return current source frame rectangle.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/render/sprite_anim.js
+DEPENDS_ON: NONE
+INPUTS: frameCount, fps (default 10), loop (default true)
+OUTPUTS: { update(dt), reset(), frameIndex(), isFinished() }
+IMPLEMENTATION:
+function createSpriteAnimator(frameCount, fps = 10, loop = true) {
+  let time = 0;
+  const step = 1 / Math.max(1, fps);
+  const total = Math.max(1, frameCount);
+  return {
+    update(dt) { time += Math.max(0, dt); },
+    reset() { time = 0; },
+    frameIndex() {
+      const raw = Math.floor(time / step);
+      return loop ? raw % total : Math.min(total - 1, raw);
+    },
+    isFinished: () => !loop && Math.floor(time / step) >= total
+  };
+}
+USAGE:
+anim.update(dt);
+const sx = anim.frameIndex() * frameW;
+VALIDATION:
+PROPOSED TEST: fps=10, update(0.25) gives frameIndex() === 2.
+=== END SKILL
+
+=== SKILL: draw_sprite_frame
+NAME: Draw Rotated/Flipped Sprite Frame
+LEVEL: BASIC
+CATEGORY: Rendering
+PURPOSE: Draw an image frame centered at (x, y) with optional rotation and horizontal flip.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/render/sprite_draw.js
+DEPENDS_ON: NONE
+INPUTS: ctx, img, sx, sy, sw, sh, x, y, dw, dh, angle, flipX
+OUTPUTS: void
+IMPLEMENTATION:
+function drawSpriteFrame(ctx, img, sx, sy, sw, sh, x, y, dw, dh, angle = 0, flipX = false) {
+  if (!img) return;
+  ctx.save();
+  ctx.translate(x, y);
+  if (angle) ctx.rotate(angle);
+  if (flipX) ctx.scale(-1, 1);
+  ctx.drawImage(img, sx, sy, sw, sh, -dw * 0.5, -dh * 0.5, dw, dh);
+  ctx.restore();
+}
+USAGE:
+drawSpriteFrame(ctx, heroImg, fx, 0, 32, 32, p.x, p.y, 48, 48, 0, p.facing < 0);
+VALIDATION:
+PROPOSED TEST: Returns safely when img is null.
+=== END SKILL
+
+=== SKILL: draw_sorted_layers
+NAME: Y-Sorted Layer Render Pass
+LEVEL: BASIC
+CATEGORY: Rendering
+PURPOSE: Sort entities by bottom Y coordinate for clean 2.5D top-down depth overlap.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/render/layers.js
+DEPENDS_ON: NONE
+INPUTS: entities (Array<{ y, height? }>), drawFn(entity)
+OUTPUTS: void
+IMPLEMENTATION:
+function drawYSorted(entities, drawFn) {
+  const ordered = [...entities].sort((a, b) => (a.y + (a.height || 0)) - (b.y + (b.height || 0)));
+  for (const e of ordered) drawFn(e);
+}
+USAGE:
+drawYSorted(propsAndActors, (e) => e.draw(ctx));
+VALIDATION:
+PROPOSED TEST: Entity with larger bottom Y draws after entity with smaller bottom Y.
+=== END SKILL
+
+=== SKILL: draw_tilemap_culled
+NAME: Viewport-Culled 2D Tilemap Renderer
+LEVEL: INTERMEDIATE
+CATEGORY: Rendering
+PURPOSE: Draw only the tile grid cells visible inside the current camera viewport.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/render/tilemap.js
+DEPENDS_ON: NONE
+INPUTS: ctx, grid, tileSize, cam ({ x, y, viewW, viewH }), drawTileFn(ctx, tile, c, r, x, y, size)
+OUTPUTS: void
+IMPLEMENTATION:
+function drawVisibleTilemap(ctx, grid, tileSize, cam, drawTileFn) {
+  const rows = grid.length, cols = grid[0].length;
+  const startC = Math.max(0, Math.floor(cam.x / tileSize));
+  const endC = Math.min(cols - 1, Math.ceil((cam.x + cam.viewW) / tileSize));
+  const startR = Math.max(0, Math.floor(cam.y / tileSize));
+  const endR = Math.min(rows - 1, Math.ceil((cam.y + cam.viewH) / tileSize));
+  for (let r = startR; r <= endR; r++) {
+    for (let c = startC; c <= endC; c++) {
+      drawTileFn(ctx, grid[r][c], c, r, c * tileSize, r * tileSize, tileSize);
+    }
+  }
+}
+USAGE:
+drawVisibleTilemap(ctx, map, 32, camera, drawTile);
+VALIDATION:
+PROPOSED TEST: Clamps start/end indices cleanly to grid boundaries.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 02_game_loops_and_rendering_100.txt
+================================================================================
+create_raf_loop        | BASIC        | Game Loop        | Clamped rAF update/render loop | NONE
+create_fixed_timestep  | INTERMEDIATE | Game Loop        | Fixed-dt physics accumulator   | NONE
+create_camera_2d       | INTERMEDIATE | Camera           | Smooth bounded follow camera   | NONE
+screen_to_world        | BASIC        | Camera           | Screen -> world coords         | NONE
+apply_camera_transform | BASIC        | Rendering        | Camera translate save/restore  | NONE
+draw_parallax_band     | BASIC        | Rendering        | Seamless scrolling parallax    | NONE
+create_sprite_animator | INTERMEDIATE | Sprite Animation | FPS-driven frame animator      | NONE
+draw_sprite_frame      | BASIC        | Rendering        | Rotated/flipped sprite draw    | NONE
+draw_sorted_layers     | BASIC        | Rendering        | Y-sorted depth draw pass       | NONE
+draw_tilemap_culled    | INTERMEDIATE | Rendering        | Camera-culled tilemap draw     | NONE
+================================================================================
+END OF FILE: 02_game_loops_and_rendering_100.txt
+================================================================================

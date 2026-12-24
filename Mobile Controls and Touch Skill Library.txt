@@ -1,0 +1,406 @@
+================================================================================
+BOXZ AI — 2D MOBILE GAME SKILL LIBRARY (FRESH 10-FILE EDITION)
+FILE 07: MOBILE CONTROLS & TOUCH (07_mobile_controls_and_touch.txt)
+TARGET: MOBILE CORE
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Built for thumb-friendly multi-touch gameplay on phones and tablets.
+- Uses Pointer Events and Touch Events safely with touch-action: none.
+- Validation notes are marked PROPOSED TEST because execution is unavailable here.
+
+=== SKILL: create_virtual_joystick
+NAME: Multi-Touch Virtual Thumb Joystick
+LEVEL: INTERMEDIATE
+CATEGORY: Mobile Controls
+PURPOSE: Render a thumb joystick on the left side and output normalized { x, y } in [-1, 1].
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser DOM
+FILE: src/mobile/joystick.js
+DEPENDS_ON: NONE
+INPUTS: parent, opts ({ size, maxRadius, bottom, left })
+OUTPUTS: { getVector(), isActive(), destroy() }
+IMPLEMENTATION:
+function createVirtualJoystick(parent, opts = {}) {
+  const size = opts.size ?? 116;
+  const maxR = opts.maxRadius ?? 44;
+  let activeId = null, cx = 0, cy = 0, vx = 0, vy = 0;
+
+  const base = document.createElement('div');
+  Object.assign(base.style, {
+    position: 'fixed', left: opts.left || '20px', bottom: opts.bottom || '24px',
+    width: `${size}px`, height: `${size}px`, borderRadius: '50%',
+    background: 'rgba(15, 23, 42, 0.45)', border: '2px solid rgba(255,255,255,0.35)',
+    touchAction: 'none', zIndex: '20'
+  });
+  const knob = document.createElement('div');
+  const kSize = Math.round(size * 0.44);
+  Object.assign(knob.style, {
+    position: 'absolute', left: '50%', top: '50%',
+    width: `${kSize}px`, height: `${kSize}px`, borderRadius: '50%',
+    transform: 'translate(-50%, -50%)',
+    background: 'rgba(56, 189, 248, 0.85)', pointerEvents: 'none'
+  });
+  base.appendChild(knob);
+  parent.appendChild(base);
+
+  const onDown = (e) => {
+    if (activeId !== null) return;
+    e.preventDefault();
+    activeId = e.pointerId;
+    base.setPointerCapture?.(activeId);
+    const rect = base.getBoundingClientRect();
+    cx = rect.left + rect.width * 0.5;
+    cy = rect.top + rect.height * 0.5;
+    update(e);
+  };
+  const update = (e) => {
+    if (e.pointerId !== activeId) return;
+    const dx = e.clientX - cx, dy = e.clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(dist, maxR);
+    const nx = dist > 0 ? dx / dist : 0;
+    const ny = dist > 0 ? dy / dist : 0;
+    vx = (nx * clamped) / maxR;
+    vy = (ny * clamped) / maxR;
+    knob.style.transform = `translate(calc(-50% + ${nx * clamped}px), calc(-50% + ${ny * clamped}px))`;
+  };
+  const onUp = (e) => {
+    if (e.pointerId !== activeId) return;
+    activeId = null; vx = 0; vy = 0;
+    knob.style.transform = 'translate(-50%, -50%)';
+  };
+  base.addEventListener('pointerdown', onDown);
+  base.addEventListener('pointermove', update);
+  base.addEventListener('pointerup', onUp);
+  base.addEventListener('pointercancel', onUp);
+
+  return {
+    getVector: () => ({ x: vx, y: vy }),
+    isActive: () => activeId !== null,
+    destroy() { base.remove(); }
+  };
+}
+USAGE:
+const joy = createVirtualJoystick(document.body);
+const move = joy.getVector();
+VALIDATION:
+PROPOSED TEST: Vector magnitude stays clamped <= 1.0.
+=== END SKILL
+
+=== SKILL: create_action_touch_btn
+NAME: Round Multi-Touch Action Button
+LEVEL: BASIC
+CATEGORY: Mobile Controls
+PURPOSE: Create an on-screen button supporting held and single-frame edge press states.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser DOM
+FILE: src/mobile/button.js
+DEPENDS_ON: NONE
+INPUTS: parent, label, opts ({ size, right, bottom, color })
+OUTPUTS: { isDown(), justPressed(), endFrame(), destroy() }
+IMPLEMENTATION:
+function createTouchActionButton(parent, label = 'A', opts = {}) {
+  const size = opts.size ?? 68;
+  let down = false, pressed = false;
+  const el = document.createElement('button');
+  el.textContent = label;
+  Object.assign(el.style, {
+    position: 'fixed', right: opts.right || '24px', bottom: opts.bottom || '28px',
+    width: `${size}px`, height: `${size}px`, borderRadius: '50%',
+    background: opts.color || 'rgba(249, 115, 22, 0.8)', color: '#fff',
+    border: '2px solid rgba(255,255,255,0.65)', font: '800 18px system-ui, sans-serif',
+    touchAction: 'none', userSelect: 'none', zIndex: '20'
+  });
+  const onDown = (e) => { e.preventDefault(); if (!down) pressed = true; down = true; };
+  const onUp = () => { down = false; };
+  el.addEventListener('pointerdown', onDown);
+  el.addEventListener('pointerup', onUp);
+  el.addEventListener('pointercancel', onUp);
+  el.addEventListener('pointerleave', onUp);
+  parent.appendChild(el);
+  return {
+    isDown: () => down,
+    justPressed: () => pressed,
+    endFrame() { pressed = false; },
+    destroy() { el.remove(); }
+  };
+}
+USAGE:
+const jumpBtn = createTouchActionButton(document.body, 'JUMP');
+if (jumpBtn.justPressed()) player.jump();
+jumpBtn.endFrame();
+VALIDATION:
+PROPOSED TEST: pointerdown sets justPressed() true once until endFrame().
+=== END SKILL
+
+=== SKILL: create_swipe_detector
+NAME: Touch Swipe Direction Detector
+LEVEL: BASIC
+CATEGORY: Gestures
+PURPOSE: Detect up, down, left, or right swipes above a minimum pixel threshold.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser DOM
+FILE: src/mobile/swipe.js
+DEPENDS_ON: NONE
+INPUTS: targetEl, onSwipe(dir), minDist (default 36)
+OUTPUTS: function destroy()
+IMPLEMENTATION:
+function createSwipeDetector(targetEl, onSwipe, minDist = 36) {
+  let sx = 0, sy = 0, tracking = false;
+  const onDown = (e) => { sx = e.clientX; sy = e.clientY; tracking = true; };
+  const onUp = (e) => {
+    if (!tracking) return;
+    tracking = false;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.hypot(dx, dy) < minDist) return;
+    const dir = Math.abs(dx) > Math.abs(dy)
+      ? (dx > 0 ? 'right' : 'left')
+      : (dy > 0 ? 'down' : 'up');
+    onSwipe(dir, { dx, dy });
+  };
+  targetEl.addEventListener('pointerdown', onDown);
+  targetEl.addEventListener('pointerup', onUp);
+  targetEl.addEventListener('pointercancel', () => { tracking = false; });
+  return () => {
+    targetEl.removeEventListener('pointerdown', onDown);
+    targetEl.removeEventListener('pointerup', onUp);
+  };
+}
+USAGE:
+createSwipeDetector(canvas, (dir) => player.dash(dir));
+VALIDATION:
+PROPOSED TEST: Drag shorter than minDist does not invoke onSwipe.
+=== END SKILL
+
+=== SKILL: create_pointer_tracker
+NAME: Multi-Touch Pointer Map Tracker
+LEVEL: INTERMEDIATE
+CATEGORY: Touch Input
+PURPOSE: Track all active fingers/pointers simultaneously with { x, y, startX, startY }.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser DOM
+FILE: src/mobile/pointers.js
+DEPENDS_ON: NONE
+INPUTS: targetEl
+OUTPUTS: { list(), count(), get(id), destroy() }
+IMPLEMENTATION:
+function createPointerTracker(targetEl) {
+  const pointers = new Map();
+  const onDown = (e) => {
+    pointers.set(e.pointerId, { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY });
+  };
+  const onMove = (e) => {
+    const p = pointers.get(e.pointerId);
+    if (p) { p.x = e.clientX; p.y = e.clientY; }
+  };
+  const onUp = (e) => { pointers.delete(e.pointerId); };
+  targetEl.addEventListener('pointerdown', onDown);
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+  return {
+    list: () => Array.from(pointers.values()),
+    count: () => pointers.size,
+    get: (id) => pointers.get(id) || null,
+    destroy() {
+      targetEl.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    }
+  };
+}
+USAGE:
+const activeFingers = tracker.list();
+VALIDATION:
+PROPOSED TEST: Tracking two pointerdown events reports count() === 2.
+=== END SKILL
+
+=== SKILL: create_dpad_controls
+NAME: Compact 4-Way Touch D-Pad
+LEVEL: BASIC
+CATEGORY: Mobile Controls
+PURPOSE: Provide a simple Up/Down/Left/Right touch pad for grid or platformer games.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser DOM
+FILE: src/mobile/dpad.js
+DEPENDS_ON: NONE
+INPUTS: parent, onDir(dx, dy)
+OUTPUTS: { state(), destroy() }
+IMPLEMENTATION:
+function createTouchDpad(parent, opts = {}) {
+  const state = { up: false, down: false, left: false, right: false };
+  const wrap = document.createElement('div');
+  Object.assign(wrap.style, {
+    position: 'fixed', left: opts.left || '18px', bottom: opts.bottom || '22px',
+    display: 'grid', gridTemplateColumns: 'repeat(3, 46px)', gap: '4px', zIndex: '20'
+  });
+  const cells = [
+    null, { label: '▲', key: 'up' }, null,
+    { label: '◀', key: 'left' }, null, { label: '▶', key: 'right' },
+    null, { label: '▼', key: 'down' }, null
+  ];
+  for (const c of cells) {
+    const slot = document.createElement('div');
+    if (c) {
+      slot.textContent = c.label;
+      Object.assign(slot.style, {
+        width: '46px', height: '46px', borderRadius: '10px', display: 'grid',
+        placeItems: 'center', background: 'rgba(15,23,42,0.72)', color: '#fff',
+        border: '1px solid rgba(255,255,255,0.4)', touchAction: 'none', userSelect: 'none'
+      });
+      slot.addEventListener('pointerdown', (e) => { e.preventDefault(); state[c.key] = true; });
+      const off = () => { state[c.key] = false; };
+      slot.addEventListener('pointerup', off);
+      slot.addEventListener('pointercancel', off);
+      slot.addEventListener('pointerleave', off);
+    }
+    wrap.appendChild(slot);
+  }
+  parent.appendChild(wrap);
+  return { state: () => ({ ...state }), destroy: () => wrap.remove() };
+}
+USAGE:
+const d = dpad.state();
+const moveX = (d.right ? 1 : 0) - (d.left ? 1 : 0);
+VALIDATION:
+PROPOSED TEST: Pressing right sets state().right === true.
+=== END SKILL
+
+=== SKILL: trigger_haptic_tap
+NAME: Safe Mobile Vibration / Haptic Pulse
+LEVEL: BASIC
+CATEGORY: Mobile Feedback
+PURPOSE: Fire a short subtle phone vibration on hit or button tap if supported.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Navigator API
+FILE: src/mobile/haptics.js
+DEPENDS_ON: NONE
+INPUTS: ms (number or array, default 20)
+OUTPUTS: boolean
+IMPLEMENTATION:
+function hapticTap(ms = 20) {
+  try {
+    if (navigator && typeof navigator.vibrate === 'function') {
+      return navigator.vibrate(ms);
+    }
+  } catch (_) {}
+  return false;
+}
+USAGE:
+hapticTap(25);
+VALIDATION:
+PROPOSED TEST: Returns false safely when navigator.vibrate is missing.
+=== END SKILL
+
+=== SKILL: apply_joystick_deadzone
+NAME: Circular Joystick Deadzone Filter
+LEVEL: BASIC
+CATEGORY: Mobile Controls
+PURPOSE: Zero out tiny accidental thumb drift and rescale remaining range smoothly to [0, 1].
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/mobile/joystick.js
+DEPENDS_ON: NONE
+INPUTS: v ({ x, y }), deadzone (default 0.15)
+OUTPUTS: { x, y }
+IMPLEMENTATION:
+function applyDeadzone(v, deadzone = 0.15) {
+  const mag = Math.hypot(v.x, v.y);
+  if (mag < deadzone) return { x: 0, y: 0 };
+  const scaled = Math.min(1, (mag - deadzone) / (1 - deadzone));
+  return { x: (v.x / mag) * scaled, y: (v.y / mag) * scaled };
+}
+USAGE:
+const clean = applyDeadzone(joy.getVector(), 0.18);
+VALIDATION:
+PROPOSED TEST: Vector inside deadzone returns { x: 0, y: 0 }.
+=== END SKILL
+
+=== SKILL: detect_is_touch_device
+NAME: Detect Touch-Capable Device
+LEVEL: BASIC
+CATEGORY: Mobile Detection
+PURPOSE: Show on-screen mobile controls only when the device supports touch input.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser
+FILE: src/mobile/detect.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: boolean
+IMPLEMENTATION:
+function isTouchDevice() {
+  return ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
+}
+USAGE:
+if (isTouchDevice()) showTouchControls();
+VALIDATION:
+PROPOSED TEST: Returns boolean without throwing.
+=== END SKILL
+
+=== SKILL: prevent_context_menu
+NAME: Disable Long-Press Context Menu on Game Area
+LEVEL: BASIC
+CATEGORY: Touch Input
+PURPOSE: Stop mobile long-press popups from interrupting held buttons or canvas controls.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser DOM
+FILE: src/mobile/touch_guards.js
+DEPENDS_ON: NONE
+INPUTS: targetEl (HTMLElement)
+OUTPUTS: function cleanup()
+IMPLEMENTATION:
+function blockContextMenu(targetEl) {
+  const handler = (e) => e.preventDefault();
+  targetEl.addEventListener('contextmenu', handler);
+  return () => targetEl.removeEventListener('contextmenu', handler);
+}
+USAGE:
+const unblock = blockContextMenu(canvas);
+VALIDATION:
+PROPOSED TEST: Returned cleanup removes contextmenu listener.
+=== END SKILL
+
+=== SKILL: unify_move_input
+NAME: Unified Keyboard + Mobile Move Vector
+LEVEL: BASIC
+CATEGORY: Mobile Controls
+PURPOSE: Merge WASD/Arrow keys and virtual joystick into one normalized { x, y } vector.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/mobile/unified.js
+DEPENDS_ON: NONE
+INPUTS: keys ({ left, right, up, down }), joyVec ({ x, y })
+OUTPUTS: { x, y }
+IMPLEMENTATION:
+function getUnifiedMove(keys = {}, joyVec = { x: 0, y: 0 }) {
+  let x = (keys.right ? 1 : 0) - (keys.left ? 1 : 0) + (joyVec.x || 0);
+  let y = (keys.down ? 1 : 0) - (keys.up ? 1 : 0) + (joyVec.y || 0);
+  const len = Math.hypot(x, y);
+  if (len > 1) { x /= len; y /= len; }
+  return { x, y };
+}
+USAGE:
+const dir = getUnifiedMove(keyState, joy.getVector());
+VALIDATION:
+PROPOSED TEST: Diagonal input length is clamped <= 1.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 07_mobile_controls_and_touch.txt
+================================================================================
+create_virtual_joystick| INTERMEDIATE | Mobile Controls | Multi-touch thumb joystick      | NONE
+create_action_touch_btn| BASIC        | Mobile Controls | Round touch button w/ edge      | NONE
+create_swipe_detector  | BASIC        | Gestures        | 4-way swipe gesture detector    | NONE
+create_pointer_tracker | INTERMEDIATE | Touch Input     | Active multi-touch pointer map  | NONE
+create_dpad_controls   | BASIC        | Mobile Controls | 4-way grid touch D-pad          | NONE
+trigger_haptic_tap     | BASIC        | Mobile Feedback | Safe phone vibration pulse      | NONE
+apply_joystick_deadzone| BASIC        | Mobile Controls | Circular deadzone filter        | NONE
+detect_is_touch_device | BASIC        | Mobile Detection| Detect touch support            | NONE
+prevent_context_menu   | BASIC        | Touch Input     | Block long-press context menu   | NONE
+unify_move_input       | BASIC        | Mobile Controls | Merge keyboard + joystick vec   | NONE
+================================================================================
+END OF FILE: 07_mobile_controls_and_touch.txt
+================================================================================

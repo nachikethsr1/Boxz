@@ -1,0 +1,330 @@
+================================================================================
+BOXZ AI — 2D MOBILE GAME SKILL LIBRARY (FRESH 10-FILE EDITION)
+FILE 09: PERFORMANCE OPTIMIZATION (09_performance_optimization_85.txt)
+TARGET: 85%
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Designed to keep 2D mobile games locked at smooth 60 FPS with low GC churn.
+- Validation notes are marked PROPOSED TEST because execution is unavailable here.
+
+=== SKILL: create_object_pool
+NAME: Reusable Entity Object Pool
+LEVEL: INTERMEDIATE
+CATEGORY: Memory Optimization
+PURPOSE: Reuse bullets and particles instead of allocating new objects every frame.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/perf/pool.js
+DEPENDS_ON: NONE
+INPUTS: makeFn(), resetFn(obj, data), initialSize (default 32)
+OUTPUTS: { get(data), release(obj), activeCount() }
+IMPLEMENTATION:
+function createPool(makeFn, resetFn = (o) => o, initialSize = 32) {
+  const free = Array.from({ length: initialSize }, () => makeFn());
+  const active = new Set();
+  return {
+    get(data) {
+      const obj = free.pop() || makeFn();
+      resetFn(obj, data);
+      active.add(obj);
+      return obj;
+    },
+    release(obj) {
+      if (!active.delete(obj)) return false;
+      free.push(obj);
+      return true;
+    },
+    activeCount: () => active.size
+  };
+}
+USAGE:
+const b = bulletPool.get({ x: p.x, y: p.y });
+VALIDATION:
+PROPOSED TEST: get() increments activeCount; release() decrements it.
+=== END SKILL
+
+=== SKILL: create_spatial_hash
+NAME: Spatial Hash Grid Broadphase
+LEVEL: ADVANCED
+CATEGORY: Collision Optimization
+PURPOSE: Group nearby entities into grid cells so collision checks scale cleanly.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/perf/spatial.js
+DEPENDS_ON: NONE
+INPUTS: cellSize (default 64)
+OUTPUTS: { clear(), insert(obj), query(obj) }
+IMPLEMENTATION:
+function createSpatialHash(cellSize = 64) {
+  const map = new Map();
+  return {
+    clear() { map.clear(); },
+    insert(obj) {
+      const cx = Math.floor(obj.x / cellSize);
+      const cy = Math.floor(obj.y / cellSize);
+      const k = `${cx},${cy}`;
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(obj);
+    },
+    query(obj) {
+      const cx = Math.floor(obj.x / cellSize);
+      const cy = Math.floor(obj.y / cellSize);
+      const out = [];
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const list = map.get(`${cx + dx},${cy + dy}`);
+          if (list) for (const item of list) if (item !== obj) out.push(item);
+        }
+      }
+      return out;
+    }
+  };
+}
+USAGE:
+grid.clear(); entities.forEach((e) => grid.insert(e));
+const nearby = grid.query(player);
+VALIDATION:
+PROPOSED TEST: Distant objects outside 3x3 cells are excluded.
+=== END SKILL
+
+=== SKILL: cull_offscreen_list
+NAME: Viewport Bounds Entity Culler
+LEVEL: BASIC
+CATEGORY: Render Optimization
+PURPOSE: Filter entities to only those visible inside the camera view plus padding.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/perf/cull.js
+DEPENDS_ON: NONE
+INPUTS: list, cam ({ x, y, viewW, viewH }), pad (default 32)
+OUTPUTS: Array
+IMPLEMENTATION:
+function cullToView(list, cam, pad = 32) {
+  const minX = cam.x - pad, maxX = cam.x + cam.viewW + pad;
+  const minY = cam.y - pad, maxY = cam.y + cam.viewH + pad;
+  const out = [];
+  for (const e of list) {
+    if (e.x + (e.width || 32) >= minX && e.x - (e.radius || 0) <= maxX &&
+        e.y + (e.height || 32) >= minY && e.y - (e.radius || 0) <= maxY) {
+      out.push(e);
+    }
+  }
+  return out;
+}
+USAGE:
+const drawList = cullToView(props, camera, 40);
+VALIDATION:
+PROPOSED TEST: Entity far outside camera view is omitted.
+=== END SKILL
+
+=== SKILL: create_fps_counter
+NAME: Smoothed FPS & Frame Time Readout
+LEVEL: BASIC
+CATEGORY: Profiling
+PURPOSE: Track smoothed FPS using an exponential moving average of dt.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/perf/fps.js
+DEPENDS_ON: NONE
+INPUTS: alpha (default 0.1)
+OUTPUTS: { tick(dt), fps(), ms() }
+IMPLEMENTATION:
+function createFpsCounter(alpha = 0.1) {
+  let avg = 1 / 60;
+  return {
+    tick(dt) { if (dt > 0 && dt < 1) avg += (dt - avg) * alpha; },
+    fps: () => Math.round(1 / Math.max(1e-5, avg)),
+    ms: () => Number((avg * 1000).toFixed(1))
+  };
+}
+USAGE:
+fps.tick(dt);
+VALIDATION:
+PROPOSED TEST: Steady dt=1/60 reports fps() === 60.
+=== END SKILL
+
+=== SKILL: create_static_cache
+NAME: Offscreen Static Layer Cache
+LEVEL: INTERMEDIATE
+CATEGORY: Render Optimization
+PURPOSE: Pre-render static tiles/art onto an offscreen canvas once instead of every frame.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/perf/cache.js
+DEPENDS_ON: NONE
+INPUTS: width, height, drawFn(ctx)
+OUTPUTS: { canvas, rebuild(fn), blit(ctx, camX, camY, vw, vh) }
+IMPLEMENTATION:
+function createStaticCache(width, height, drawFn) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, width); c.height = Math.max(1, height);
+  const octx = c.getContext('2d');
+  const rebuild = (fn = drawFn) => { octx.clearRect(0, 0, c.width, c.height); fn?.(octx); };
+  rebuild();
+  return {
+    canvas: c,
+    rebuild,
+    blit(ctx, camX, camY, vw, vh) { ctx.drawImage(c, camX, camY, vw, vh, 0, 0, vw, vh); }
+  };
+}
+USAGE:
+bgCache.blit(ctx, camera.x, camera.y, viewW, viewH);
+VALIDATION:
+PROPOSED TEST: Calls drawFn once during creation.
+=== END SKILL
+
+=== SKILL: throttle_interval
+NAME: Fixed-Interval Task Throttler
+LEVEL: BASIC
+CATEGORY: CPU Optimization
+PURPOSE: Run expensive checks (AI targeting, minimap) every N seconds instead of 60Hz.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/perf/throttle.js
+DEPENDS_ON: NONE
+INPUTS: intervalSec, fn()
+OUTPUTS: function update(dt)
+IMPLEMENTATION:
+function createIntervalTask(intervalSec, fn) {
+  let t = 0;
+  return (dt) => {
+    t += dt;
+    if (t >= intervalSec) { t %= intervalSec; fn(); return true; }
+    return false;
+  };
+}
+USAGE:
+const aiTick = createIntervalTask(0.15, updateAiTargets);
+aiTick(dt);
+VALIDATION:
+PROPOSED TEST: intervalSec=0.5 runs fn on second update(0.25).
+=== END SKILL
+
+=== SKILL: batch_fill_rects
+NAME: Color-Batched Rectangle Renderer
+LEVEL: INTERMEDIATE
+CATEGORY: Render Optimization
+PURPOSE: Group same-color rects into one path to minimize Canvas fillStyle switches.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Canvas 2D
+FILE: src/perf/batch.js
+DEPENDS_ON: NONE
+INPUTS: ctx, rects (Array<{x, y, width, height, color}>)
+OUTPUTS: number (color batches drawn)
+IMPLEMENTATION:
+function drawRectBatch(ctx, rects) {
+  const byColor = new Map();
+  for (const r of rects) {
+    const col = r.color || '#fff';
+    if (!byColor.has(col)) byColor.set(col, []);
+    byColor.get(col).push(r);
+  }
+  for (const [col, arr] of byColor.entries()) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    for (const r of arr) ctx.rect(r.x, r.y, r.width, r.height);
+    ctx.fill();
+  }
+  return byColor.size;
+}
+USAGE:
+drawRectBatch(ctx, tiles);
+VALIDATION:
+PROPOSED TEST: 4 rects of 2 colors returns 2 batches.
+=== END SKILL
+
+=== SKILL: compact_dead_items
+NAME: Zero-Allocation In-Place Filter
+LEVEL: BASIC
+CATEGORY: Memory Optimization
+PURPOSE: Remove dead entities in-place without allocating a new array every tick.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/perf/compact.js
+DEPENDS_ON: NONE
+INPUTS: list (Array), isAliveFn(item)
+OUTPUTS: number (removed count)
+IMPLEMENTATION:
+function compactAlive(list, isAliveFn) {
+  let w = 0;
+  for (let i = 0; i < list.length; i++) if (isAliveFn(list[i])) list[w++] = list[i];
+  const removed = list.length - w;
+  list.length = w;
+  return removed;
+}
+USAGE:
+compactAlive(particles, (p) => p.life > 0);
+VALIDATION:
+PROPOSED TEST: Returns exact count of removed items.
+=== END SKILL
+
+=== SKILL: clamp_max_entities
+NAME: Cap Active Entity Count Safely
+LEVEL: BASIC
+CATEGORY: Memory Optimization
+PURPOSE: Prevent mobile slowdowns by trimming oldest items when exceeding maxCount.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/perf/cap.js
+DEPENDS_ON: NONE
+INPUTS: list (Array), maxCount (number)
+OUTPUTS: void
+IMPLEMENTATION:
+function capArraySize(list, maxCount = 200) {
+  if (list.length > maxCount) list.splice(0, list.length - maxCount);
+}
+USAGE:
+capArraySize(sparks, 120);
+VALIDATION:
+PROPOSED TEST: Array of 15 items capped at 10 retains last 10 items.
+=== END SKILL
+
+=== SKILL: budget_queue_flush
+NAME: Per-Frame Task Budget Queue
+LEVEL: INTERMEDIATE
+CATEGORY: CPU Optimization
+PURPOSE: Process heavy background tasks up to a fixed count per frame.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/perf/queue.js
+DEPENDS_ON: NONE
+INPUTS: maxPerFrame (default 4)
+OUTPUTS: { push(fn), flush(), pending() }
+IMPLEMENTATION:
+function createWorkQueue(maxPerFrame = 4) {
+  const q = [];
+  return {
+    push(fn) { q.push(fn); },
+    flush() {
+      let n = 0;
+      while (q.length && n < maxPerFrame) { q.shift()(); n++; }
+      return n;
+    },
+    pending: () => q.length
+  };
+}
+USAGE:
+queue.push(() => buildChunk(id));
+queue.flush();
+VALIDATION:
+PROPOSED TEST: 6 queued tasks with cap 4 executes 4 and leaves 2 pending.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 09_performance_optimization_85.txt
+================================================================================
+create_object_pool   | INTERMEDIATE | Memory Opt.    | Reusable hot-entity pool       | NONE
+create_spatial_hash  | ADVANCED     | Collision Opt. | Spatial hash grid broadphase   | NONE
+cull_offscreen_list  | BASIC        | Render Opt.    | Viewport bounds entity culler  | NONE
+create_fps_counter   | BASIC        | Profiling      | Smoothed FPS & frame ms timer  | NONE
+create_static_cache  | INTERMEDIATE | Render Opt.    | Offscreen static layer cache   | NONE
+throttle_interval    | BASIC        | CPU Opt.       | Interval-gated task runner     | NONE
+batch_fill_rects     | INTERMEDIATE | Render Opt.    | Same-color batched rect draw   | NONE
+compact_dead_items   | BASIC        | Memory Opt.    | In-place dead entity filter    | NONE
+clamp_max_entities   | BASIC        | Memory Opt.    | Cap max active entity count    | NONE
+budget_queue_flush   | INTERMEDIATE | CPU Opt.       | Per-frame task budget queue    | NONE
+================================================================================
+END OF FILE: 09_performance_optimization_85.txt
+================================================================================

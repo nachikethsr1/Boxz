@@ -1,0 +1,333 @@
+================================================================================
+BOXZ AI — 2D MOBILE GAME SKILL LIBRARY (FRESH 10-FILE EDITION)
+FILE 06: CSS ANIMATIONS & MOBILE UI (06_css_animations_and_ui_95.txt)
+TARGET: 95%
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Designed for responsive mobile-first 2D games with clean touch zones and HUDs.
+- All snippets are plain CSS or ES2020 DOM helpers.
+- Validation notes are marked PROPOSED TEST because execution is unavailable here.
+
+=== SKILL: css_mobile_fullscreen_lock
+NAME: Fullscreen Mobile Game Viewport Lock
+LEVEL: BASIC
+CATEGORY: Mobile Layout
+PURPOSE: Prevent scrolling, bounce, and text selection during touch gameplay.
+LANGUAGE: CSS
+ENVIRONMENT: Browser
+FILE: src/ui/mobile.css
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: CSS ruleset
+IMPLEMENTATION:
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: #020617;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+VALIDATION:
+PROPOSED TEST: Viewport fills 100dvh with no scrollbars on mobile browsers.
+=== END SKILL
+
+=== SKILL: css_safe_area_hud
+NAME: Safe-Area Mobile HUD Overlay
+LEVEL: BASIC
+CATEGORY: Mobile Layout
+PURPOSE: Keep HUD elements clear of phone notches and home indicator bars.
+LANGUAGE: CSS
+ENVIRONMENT: Browser
+FILE: src/ui/hud.css
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: CSS ruleset
+IMPLEMENTATION:
+.hud-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  padding: max(12px, env(safe-area-inset-top))
+           max(12px, env(safe-area-inset-right))
+           max(12px, env(safe-area-inset-bottom))
+           max(12px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  z-index: 10;
+}
+.hud-interactive {
+  pointer-events: auto;
+}
+VALIDATION:
+PROPOSED TEST: HUD passes taps through to canvas except on .hud-interactive items.
+=== END SKILL
+
+=== SKILL: css_button_press_feedback
+NAME: Tactile Button Hover & Active Animation
+LEVEL: BASIC
+CATEGORY: UI Animations
+PURPOSE: Give mobile/desktop buttons a snappy press-down scale transition.
+LANGUAGE: CSS
+ENVIRONMENT: Browser
+FILE: src/ui/buttons.css
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: CSS ruleset
+IMPLEMENTATION:
+.game-btn {
+  padding: 12px 24px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  color: #ffffff;
+  font: 700 16px/1 system-ui, sans-serif;
+  cursor: pointer;
+  transition: transform 0.08s ease, filter 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.game-btn:active {
+  transform: scale(0.92);
+  filter: brightness(1.1);
+}
+VALIDATION:
+PROPOSED TEST: Active press smoothly scales button to 0.92.
+=== END SKILL
+
+=== SKILL: css_keyframe_pulse
+NAME: Keyframe Pulse Glow Animation
+LEVEL: BASIC
+CATEGORY: CSS Animations
+PURPOSE: Gently pulse start prompts, combo badges, or power-up icons.
+LANGUAGE: CSS
+ENVIRONMENT: Browser
+FILE: src/ui/animations.css
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: CSS ruleset
+IMPLEMENTATION:
+@keyframes uiPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.06); opacity: 0.85; }
+}
+.anim-pulse {
+  animation: uiPulse 1.4s ease-in-out infinite;
+}
+VALIDATION:
+PROPOSED TEST: Element with .anim-pulse smoothly cycles scale 1 -> 1.06 -> 1.
+=== END SKILL
+
+=== SKILL: css_keyframe_shake
+NAME: Keyframe Error / Damage Shake
+LEVEL: BASIC
+CATEGORY: CSS Animations
+PURPOSE: Shake a HUD card, heart icon, or button briefly on damage or invalid action.
+LANGUAGE: CSS
+ENVIRONMENT: Browser
+FILE: src/ui/animations.css
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: CSS ruleset
+IMPLEMENTATION:
+@keyframes uiShake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+.anim-shake {
+  animation: uiShake 0.28s ease-in-out;
+}
+VALIDATION:
+PROPOSED TEST: Adding .anim-shake triggers horizontal shake for 280ms.
+=== END SKILL
+
+=== SKILL: css_keyframe_pop_in
+NAME: Pop-In Modal & Badge Animation
+LEVEL: BASIC
+CATEGORY: CSS Animations
+PURPOSE: Animate menus, score popups, and game-over cards appearing smoothly.
+LANGUAGE: CSS
+ENVIRONMENT: Browser
+FILE: src/ui/animations.css
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: CSS ruleset
+IMPLEMENTATION:
+@keyframes uiPopIn {
+  0% { transform: scale(0.8); opacity: 0; }
+  70% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.anim-pop-in {
+  animation: uiPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+VALIDATION:
+PROPOSED TEST: Modal scales cleanly from 0.8 with slight overshoot to 1.
+=== END SKILL
+
+=== SKILL: css_progress_bar_smooth
+NAME: Smooth Animated DOM Health Bar
+LEVEL: BASIC
+CATEGORY: HUD Components
+PURPOSE: Smoothly animate health/energy bar width changes via CSS transitions.
+LANGUAGE: CSS
+ENVIRONMENT: Browser
+FILE: src/ui/hud.css
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: CSS ruleset
+IMPLEMENTATION:
+.hp-track {
+  width: 160px;
+  height: 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  overflow: hidden;
+}
+.hp-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #ef4444, #22c55e);
+  transition: width 0.18s ease-out;
+}
+VALIDATION:
+PROPOSED TEST: Updating .hp-fill style.width animates smoothly over 180ms.
+=== END SKILL
+
+=== SKILL: create_dom_hud_badge
+NAME: Create Crisp Score/Lives DOM Pill
+LEVEL: BASIC
+CATEGORY: HUD Components
+PURPOSE: Create a lightweight translucent HUD pill that updates text cleanly.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser DOM
+FILE: src/ui/hud.js
+DEPENDS_ON: NONE
+INPUTS: parent, label (string), initialValue (string|number)
+OUTPUTS: { el, set(value) }
+IMPLEMENTATION:
+function createHudBadge(parent, label, initialValue = 0) {
+  const el = document.createElement('div');
+  Object.assign(el.style, {
+    display: 'inline-flex', gap: '6px', alignItems: 'center',
+    padding: '6px 12px', borderRadius: '999px',
+    background: 'rgba(15, 23, 42, 0.72)', color: '#f8fafc',
+    border: '1px solid rgba(255,255,255,0.2)',
+    font: '700 14px/1 system-ui, sans-serif'
+  });
+  const lSpan = document.createElement('span');
+  lSpan.style.opacity = '0.7';
+  lSpan.textContent = label;
+  const vSpan = document.createElement('span');
+  vSpan.textContent = String(initialValue);
+  el.append(lSpan, vSpan);
+  parent.appendChild(el);
+  return { el, set(val) { vSpan.textContent = String(val); } };
+}
+USAGE:
+const scoreBadge = createHudBadge(hudTop, 'SCORE', 0);
+scoreBadge.set(1250);
+VALIDATION:
+PROPOSED TEST: set(100) updates value span text to '100'.
+=== END SKILL
+
+=== SKILL: create_modal_overlay
+NAME: Responsive Centered Modal Overlay
+LEVEL: BASIC
+CATEGORY: Menus & Modals
+PURPOSE: Show/hide a blurred centered overlay card for Title, Pause, or Game Over.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser DOM
+FILE: src/ui/modal.js
+DEPENDS_ON: NONE
+INPUTS: parent, title, buttonText, onAction
+OUTPUTS: { show(newTitle?), hide(), el }
+IMPLEMENTATION:
+function createModalOverlay(parent, title = 'GAME OVER', buttonText = 'PLAY', onAction = () => {}) {
+  const backdrop = document.createElement('div');
+  Object.assign(backdrop.style, {
+    position: 'fixed', inset: '0', display: 'none', placeItems: 'center',
+    background: 'rgba(2, 6, 23, 0.65)', backdropFilter: 'blur(4px)', zIndex: '30'
+  });
+  const card = document.createElement('div');
+  Object.assign(card.style, {
+    minWidth: '240px', padding: '24px', borderRadius: '16px', textAlign: 'center',
+    background: '#0f172a', border: '2px solid #38bdf8', color: '#f8fafc',
+    fontFamily: 'system-ui, sans-serif'
+  });
+  const h = document.createElement('h2');
+  h.style.margin = '0 0 16px';
+  h.textContent = title;
+  const btn = document.createElement('button');
+  btn.textContent = buttonText;
+  btn.className = 'game-btn';
+  btn.addEventListener('click', onAction);
+  card.append(h, btn);
+  backdrop.appendChild(card);
+  parent.appendChild(backdrop);
+  return {
+    el: backdrop,
+    show(newTitle) { if (newTitle) h.textContent = newTitle; backdrop.style.display = 'grid'; },
+    hide() { backdrop.style.display = 'none'; }
+  };
+}
+USAGE:
+const pauseMenu = createModalOverlay(document.body, 'PAUSED', 'RESUME', () => resumeGame());
+VALIDATION:
+PROPOSED TEST: show() sets display to 'grid'; hide() sets display to 'none'.
+=== END SKILL
+
+=== SKILL: trigger_css_anim_once
+NAME: Replay CSS Keyframe Animation Safely
+LEVEL: BASIC
+CATEGORY: UI Animations
+PURPOSE: Re-trigger a one-shot CSS animation class reliably on repeated hits or events.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser DOM
+FILE: src/ui/animations.js
+DEPENDS_ON: NONE
+INPUTS: el (HTMLElement), className (string)
+OUTPUTS: void
+IMPLEMENTATION:
+function replayCssAnim(el, className) {
+  if (!el) return;
+  el.classList.remove(className);
+  void el.offsetWidth;
+  el.classList.add(className);
+}
+USAGE:
+replayCssAnim(hpBarEl, 'anim-shake');
+VALIDATION:
+PROPOSED TEST: Removes class, forces reflow, and re-adds class without throwing.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 06_css_animations_and_ui_95.txt
+================================================================================
+css_mobile_fullscreen_lock| BASIC | Mobile Layout  | Lock viewport & prevent scroll | NONE
+css_safe_area_hud         | BASIC | Mobile Layout  | Safe-area notch-aware HUD      | NONE
+css_button_press_feedback | BASIC | UI Animations  | Snappy button active press     | NONE
+css_keyframe_pulse        | BASIC | CSS Animations | Infinite gentle pulse glow     | NONE
+css_keyframe_shake        | BASIC | CSS Animations | Damage/error horizontal shake  | NONE
+css_keyframe_pop_in       | BASIC | CSS Animations | Overshoot pop-in modal anim    | NONE
+css_progress_bar_smooth   | BASIC | HUD Components | Smooth width-transition bar    | NONE
+create_dom_hud_badge      | BASIC | HUD Components | Translucent DOM score pill     | NONE
+create_modal_overlay      | BASIC | Menus & Modals | Centered blurred modal card    | NONE
+trigger_css_anim_once     | BASIC | UI Animations  | Replay one-shot CSS animation  | NONE
+================================================================================
+END OF FILE: 06_css_animations_and_ui_95.txt
+================================================================================

@@ -1,0 +1,330 @@
+================================================================================
+BOXZ AI — 2D MOBILE GAME SKILL LIBRARY (FRESH 10-FILE EDITION)
+FILE 04: GAME ARCHITECTURE (04_game_architecture_90.txt)
+TARGET: 90%
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- Combine with File 02 (game loop) to structure clean scenes, entities, events, and saves.
+- Validation notes are marked PROPOSED TEST because execution is unavailable here.
+
+=== SKILL: create_fsm
+NAME: Finite State Machine
+LEVEL: INTERMEDIATE
+CATEGORY: State Management
+PURPOSE: Manage game states (menu, playing, paused, gameover) with enter/exit hooks.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/arch/fsm.js
+DEPENDS_ON: NONE
+INPUTS: states ({ [name]: { enter?, update?, render?, exit? } }), initial
+OUTPUTS: { set(name, data), update(dt), render(ctx), current() }
+IMPLEMENTATION:
+function createFSM(states, initial = null) {
+  let active = null;
+  function set(name, data) {
+    if (!states[name]) return false;
+    if (active && states[active].exit) states[active].exit();
+    active = name;
+    if (states[active].enter) states[active].enter(data);
+    return true;
+  }
+  if (initial) set(initial);
+  return {
+    set,
+    update(dt) { if (active && states[active].update) states[active].update(dt); },
+    render(ctx) { if (active && states[active].render) states[active].render(ctx); },
+    current: () => active
+  };
+}
+USAGE:
+fsm.set('playing', { level: 1 });
+VALIDATION:
+PROPOSED TEST: set('paused') calls exit on old state and enter on new state.
+=== END SKILL
+
+=== SKILL: create_event_emitter
+NAME: Pub/Sub Event Emitter
+LEVEL: BASIC
+CATEGORY: Communication
+PURPOSE: Broadcast events between systems (score, hit, gameover) without tight coupling.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/arch/events.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { on(name, fn), off(name, fn), emit(name, payload) }
+IMPLEMENTATION:
+function createEventEmitter() {
+  const map = new Map();
+  return {
+    on(name, fn) {
+      if (!map.has(name)) map.set(name, new Set());
+      map.get(name).add(fn);
+      return () => this.off(name, fn);
+    },
+    off(name, fn) { map.get(name)?.delete(fn); },
+    emit(name, payload) {
+      const set = map.get(name);
+      if (!set) return;
+      for (const fn of Array.from(set)) fn(payload);
+    }
+  };
+}
+USAGE:
+events.on('coin', () => score += 10);
+events.emit('coin');
+VALIDATION:
+PROPOSED TEST: Calling returned unsubscribe stops future emit calls.
+=== END SKILL
+
+=== SKILL: create_entity_manager
+NAME: Lightweight Entity List Manager
+LEVEL: BASIC
+CATEGORY: Entity Management
+PURPOSE: Add, update, draw, and remove entities cleanly each frame.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/arch/entities.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { add(e), update(dt), draw(ctx), list(), clear() }
+IMPLEMENTATION:
+function createEntityManager() {
+  const items = [];
+  return {
+    add(entity) { items.push(entity); return entity; },
+    update(dt) {
+      for (let i = items.length - 1; i >= 0; i--) {
+        const e = items[i];
+        if (e.update) e.update(dt);
+        if (e.dead) items.splice(i, 1);
+      }
+    },
+    draw(ctx) {
+      for (const e of items) if (e.draw) e.draw(ctx);
+    },
+    list: () => items,
+    clear() { items.length = 0; }
+  };
+}
+USAGE:
+entities.add({ x: 50, y: 50, dead: false, update(dt) {}, draw(ctx) {} });
+VALIDATION:
+PROPOSED TEST: Setting e.dead = true removes it on next update().
+=== END SKILL
+
+=== SKILL: create_storage_slot
+NAME: Safe localStorage Save/Load Helper
+LEVEL: BASIC
+CATEGORY: Persistence
+PURPOSE: Save and load JSON game state safely with fallback defaults.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: Browser Web Storage
+FILE: src/arch/storage.js
+DEPENDS_ON: NONE
+INPUTS: key (string), defaults (object)
+OUTPUTS: { save(obj), load(), clear() }
+IMPLEMENTATION:
+function createStorageSlot(key, defaults = {}) {
+  return {
+    save(obj) {
+      try { localStorage.setItem(key, JSON.stringify(obj)); return true; }
+      catch (_) { return false; }
+    },
+    load() {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? { ...defaults, ...JSON.parse(raw) } : { ...defaults };
+      } catch (_) { return { ...defaults }; }
+    },
+    clear() {
+      try { localStorage.removeItem(key); } catch (_) {}
+    }
+  };
+}
+USAGE:
+const save = createStorageSlot('my_2d_game_v1', { best: 0 });
+VALIDATION:
+PROPOSED TEST: load() returns defaults when key is absent or invalid JSON.
+=== END SKILL
+
+=== SKILL: create_scene_stack
+NAME: Overlay Scene Stack
+LEVEL: INTERMEDIATE
+CATEGORY: State Management
+PURPOSE: Push pause or menu overlays on top of an active game scene and pop back cleanly.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/arch/scene_stack.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { push(scene), pop(), top(), update(dt), render(ctx) }
+IMPLEMENTATION:
+function createSceneStack() {
+  const stack = [];
+  return {
+    push(scene) { stack.push(scene); scene.onEnter?.(); },
+    pop() {
+      const s = stack.pop();
+      s?.onExit?.();
+      return s || null;
+    },
+    top: () => stack[stack.length - 1] || null,
+    update(dt) { stack[stack.length - 1]?.update?.(dt); },
+    render(ctx) { for (const s of stack) s.render?.(ctx); }
+  };
+}
+USAGE:
+scenes.push(pauseOverlay);
+scenes.pop();
+VALIDATION:
+PROPOSED TEST: Only top scene receives update(), while all stack scenes render.
+=== END SKILL
+
+=== SKILL: create_score_state
+NAME: Score, High Score & Lives State
+LEVEL: BASIC
+CATEGORY: Game State
+PURPOSE: Track score, best score, and remaining lives with clean reset.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/arch/game_state.js
+DEPENDS_ON: NONE
+INPUTS: startLives (default 3), bestScore (default 0)
+OUTPUTS: { addScore(n), loseLife(), reset(), get() }
+IMPLEMENTATION:
+function createGameState(startLives = 3, bestScore = 0) {
+  let score = 0, best = bestScore, lives = startLives;
+  return {
+    addScore(n) { score += n; if (score > best) best = score; },
+    loseLife() { lives = Math.max(0, lives - 1); return lives === 0; },
+    reset() { score = 0; lives = startLives; },
+    get: () => ({ score, best, lives, gameOver: lives <= 0 })
+  };
+}
+USAGE:
+state.addScore(100);
+if (state.loseLife()) fsm.set('gameover');
+VALIDATION:
+PROPOSED TEST: loseLife() returns true when lives reach 0.
+=== END SKILL
+
+=== SKILL: create_id_generator
+NAME: Incremental Unique Entity ID
+LEVEL: BASIC
+CATEGORY: Entity Management
+PURPOSE: Assign unique numeric IDs to spawned entities without collisions.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/arch/ids.js
+DEPENDS_ON: NONE
+INPUTS: start (default 1)
+OUTPUTS: { next(), reset() }
+IMPLEMENTATION:
+function createIdGen(start = 1) {
+  let current = start;
+  return {
+    next: () => current++,
+    reset() { current = start; }
+  };
+}
+USAGE:
+const id = ids.next();
+VALIDATION:
+PROPOSED TEST: Sequential next() calls return 1, 2, 3.
+=== END SKILL
+
+=== SKILL: create_pause_toggle
+NAME: Pause Toggle Controller
+LEVEL: BASIC
+CATEGORY: State Management
+PURPOSE: Toggle paused state cleanly and ignore simulation updates when paused.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/arch/pause.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { toggle(), set(val), isPaused() }
+IMPLEMENTATION:
+function createPauseController() {
+  let paused = false;
+  return {
+    toggle() { paused = !paused; return paused; },
+    set(val) { paused = !!val; },
+    isPaused: () => paused
+  };
+}
+USAGE:
+if (!pause.isPaused()) updateGame(dt);
+VALIDATION:
+PROPOSED TEST: toggle() flips false -> true -> false.
+=== END SKILL
+
+=== SKILL: create_action_registry
+NAME: Named Command / Action Dispatcher
+LEVEL: BASIC
+CATEGORY: Architecture
+PURPOSE: Map string action names to handler functions for clean UI/input wiring.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/arch/actions.js
+DEPENDS_ON: NONE
+INPUTS: NONE
+OUTPUTS: { register(name, fn), run(name, payload) }
+IMPLEMENTATION:
+function createActionRegistry() {
+  const actions = new Map();
+  return {
+    register(name, fn) { actions.set(name, fn); },
+    run(name, payload) {
+      const fn = actions.get(name);
+      return fn ? fn(payload) : undefined;
+    }
+  };
+}
+USAGE:
+actions.register('jump', () => player.jump());
+actions.run('jump');
+VALIDATION:
+PROPOSED TEST: Unregistered action returns undefined without throwing.
+=== END SKILL
+
+=== SKILL: clone_config
+NAME: Safe Shallow Config Merge
+LEVEL: BASIC
+CATEGORY: Architecture
+PURPOSE: Merge default config with partial overrides cleanly without mutating defaults.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/arch/config.js
+DEPENDS_ON: NONE
+INPUTS: defaults (object), overrides (object)
+OUTPUTS: new merged object
+IMPLEMENTATION:
+function mergeConfig(defaults, overrides = {}) {
+  return { ...defaults, ...(overrides && typeof overrides === 'object' ? overrides : {}) };
+}
+USAGE:
+const cfg = mergeConfig({ speed: 200, lives: 3 }, { speed: 260 });
+VALIDATION:
+PROPOSED TEST: Does not mutate defaults object.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 04_game_architecture_90.txt
+================================================================================
+create_fsm             | INTERMEDIATE | State Management | FSM w/ enter/exit hooks        | NONE
+create_event_emitter   | BASIC        | Communication    | Decoupled pub/sub events       | NONE
+create_entity_manager  | BASIC        | Entity Mgmt      | Add/update/draw/remove list    | NONE
+create_storage_slot    | BASIC        | Persistence      | Safe localStorage JSON slot    | NONE
+create_scene_stack     | INTERMEDIATE | State Management | Push/pop overlay scenes        | NONE
+create_score_state     | BASIC        | Game State       | Score, best & lives tracker    | NONE
+create_id_generator    | BASIC        | Entity Mgmt      | Unique incremental IDs         | NONE
+create_pause_toggle    | BASIC        | State Management | Clean pause toggle state       | NONE
+create_action_registry | BASIC        | Architecture     | Named action handler map       | NONE
+clone_config           | BASIC        | Architecture     | Non-mutating config merge      | NONE
+================================================================================
+END OF FILE: 04_game_architecture_90.txt
+================================================================================

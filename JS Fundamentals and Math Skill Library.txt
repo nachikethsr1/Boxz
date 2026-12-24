@@ -1,0 +1,262 @@
+================================================================================
+BOXZ AI — 2D MOBILE GAME SKILL LIBRARY (FRESH 10-FILE EDITION)
+FILE 01: JAVASCRIPT FUNDAMENTALS & MATH (01_js_fundamentals_100.txt)
+TARGET: 100%
+TOTAL SKILLS: 10
+================================================================================
+
+HOW TO COMBINE SKILLS
+- All functions are plain ES2020 JavaScript for direct browser <script> or module use.
+- Shared shapes: { x, y }, { x, y, width, height }, { x, y, radius }, { vx, vy }.
+- Validation notes are marked PROPOSED TEST because execution is unavailable here.
+
+=== SKILL: clamp_value
+NAME: Clamp Number to Range
+LEVEL: BASIC
+CATEGORY: Math & Guards
+PURPOSE: Keep a number safely within [min, max].
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON: NONE
+INPUTS: value (number), min (number), max (number)
+OUTPUTS: number
+IMPLEMENTATION:
+function clamp(value, min, max) {
+  if (!Number.isFinite(value)) return min;
+  return Math.max(min, Math.min(max, value));
+}
+USAGE:
+player.x = clamp(player.x, 0, worldW - player.width);
+VALIDATION:
+PROPOSED TEST: clamp(15, 0, 10) returns 10; clamp(NaN, 0, 10) returns 0.
+=== END SKILL
+
+=== SKILL: lerp_value
+NAME: Linear Interpolation
+LEVEL: BASIC
+CATEGORY: Math & Guards
+PURPOSE: Smoothly blend between a and b using factor t in [0, 1].
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/math.js
+DEPENDS_ON: NONE
+INPUTS: a (number), b (number), t (number)
+OUTPUTS: number
+IMPLEMENTATION:
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+USAGE:
+cam.x = lerp(cam.x, targetX, 0.12);
+VALIDATION:
+PROPOSED TEST: lerp(0, 100, 0.25) returns 25.
+=== END SKILL
+
+=== SKILL: safe_number
+NAME: Safe Finite Number Guard
+LEVEL: BASIC
+CATEGORY: Math & Guards
+PURPOSE: Return a fallback if a value is NaN, Infinity, or not a number.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/guards.js
+DEPENDS_ON: NONE
+INPUTS: value (any), fallback (number, default 0)
+OUTPUTS: number
+IMPLEMENTATION:
+function safeNumber(value, fallback = 0) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+USAGE:
+const dt = safeNumber(rawDt, 0.016);
+VALIDATION:
+PROPOSED TEST: safeNumber(Infinity, 1) returns 1; safeNumber(5, 1) returns 5.
+=== END SKILL
+
+=== SKILL: vec2_add_sub
+NAME: 2D Vector Add and Subtract
+LEVEL: BASIC
+CATEGORY: 2D Vectors
+PURPOSE: Add or subtract two { x, y } vectors without mutating inputs.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/vec2.js
+DEPENDS_ON: NONE
+INPUTS: a ({x, y}), b ({x, y})
+OUTPUTS: { x, y }
+IMPLEMENTATION:
+function vecAdd(a, b) { return { x: a.x + b.x, y: a.y + b.y }; }
+function vecSub(a, b) { return { x: a.x - b.x, y: a.y - b.y }; }
+USAGE:
+const diff = vecSub(target, player);
+VALIDATION:
+PROPOSED TEST: vecAdd({x:2,y:3}, {x:4,y:1}) returns {x:6,y:4}.
+=== END SKILL
+
+=== SKILL: vec2_normalize
+NAME: Normalize 2D Vector
+LEVEL: BASIC
+CATEGORY: 2D Vectors
+PURPOSE: Convert a vector to unit length 1 while safely handling zero-length vectors.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/vec2.js
+DEPENDS_ON: NONE
+INPUTS: v ({ x, y })
+OUTPUTS: { x, y }
+IMPLEMENTATION:
+function vecNormalize(v) {
+  const len = Math.hypot(v.x, v.y);
+  if (len < 1e-8) return { x: 0, y: 0 };
+  return { x: v.x / len, y: v.y / len };
+}
+USAGE:
+const dir = vecNormalize({ x: moveX, y: moveY });
+VALIDATION:
+PROPOSED TEST: vecNormalize({x:0,y:0}) returns {x:0,y:0}; vecNormalize({x:3,y:4}) returns {x:0.6,y:0.8}.
+=== END SKILL
+
+=== SKILL: distance_between
+NAME: Euclidean Distance Between Points
+LEVEL: BASIC
+CATEGORY: 2D Vectors
+PURPOSE: Compute straight-line distance between two { x, y } points.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/vec2.js
+DEPENDS_ON: NONE
+INPUTS: a ({x, y}), b ({x, y})
+OUTPUTS: number
+IMPLEMENTATION:
+function distance(a, b) {
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}
+USAGE:
+if (distance(player, coin) < 28) collectCoin();
+VALIDATION:
+PROPOSED TEST: distance({x:0,y:0}, {x:3,y:4}) returns 5.
+=== END SKILL
+
+=== SKILL: wrap_angle_diff
+NAME: Shortest Signed Angle Difference
+LEVEL: INTERMEDIATE
+CATEGORY: Angles
+PURPOSE: Find shortest rotation delta from angle a to b inside [-PI, PI].
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/angles.js
+DEPENDS_ON: NONE
+INPUTS: fromRad (number), toRad (number)
+OUTPUTS: number (radians)
+IMPLEMENTATION:
+function angleDiff(fromRad, toRad) {
+  return Math.atan2(Math.sin(toRad - fromRad), Math.cos(toRad - fromRad));
+}
+USAGE:
+entity.angle += angleDiff(entity.angle, targetAngle) * 0.15;
+VALIDATION:
+PROPOSED TEST: angleDiff(Math.PI - 0.1, -Math.PI + 0.1) is ~0.2 radians.
+=== END SKILL
+
+=== SKILL: random_range
+NAME: Random Float and Integer Range
+LEVEL: BASIC
+CATEGORY: Randomness
+PURPOSE: Generate a random float in [min, max) or integer in [min, max].
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/random.js
+DEPENDS_ON: NONE
+INPUTS: min (number), max (number), rng (default Math.random)
+OUTPUTS: number
+IMPLEMENTATION:
+function randFloat(min, max, rng = Math.random) {
+  return min + rng() * (max - min);
+}
+function randInt(min, max, rng = Math.random) {
+  return Math.floor(min + rng() * (max - min + 1));
+}
+USAGE:
+const speed = randFloat(80, 140);
+VALIDATION:
+PROPOSED TEST: randInt(1, 3) always stays inside [1, 3].
+=== END SKILL
+
+=== SKILL: create_timer
+NAME: Reusable Countdown Timer
+LEVEL: BASIC
+CATEGORY: Timers
+PURPOSE: Track a countdown duration in seconds and report when finished.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/timer.js
+DEPENDS_ON: NONE
+INPUTS: durationSec (number)
+OUTPUTS: { reset(sec?), update(dt), isDone(), progress() }
+IMPLEMENTATION:
+function createTimer(durationSec = 1) {
+  let dur = Math.max(0.001, durationSec);
+  let left = dur;
+  return {
+    reset(newSec) {
+      if (newSec !== undefined) dur = Math.max(0.001, newSec);
+      left = dur;
+    },
+    update(dt) {
+      left = Math.max(0, left - Math.max(0, dt));
+      return left === 0;
+    },
+    isDone: () => left <= 0,
+    progress: () => 1 - left / dur
+  };
+}
+USAGE:
+if (spawnTimer.update(dt)) { spawnEnemy(); spawnTimer.reset(); }
+VALIDATION:
+PROPOSED TEST: createTimer(2).update(2) returns true and isDone() is true.
+=== END SKILL
+
+=== SKILL: remove_from_array
+NAME: Safe Array Item Removal
+LEVEL: BASIC
+CATEGORY: Data Helpers
+PURPOSE: Remove matching items from an array in-place without skipping indices.
+LANGUAGE: JavaScript (ES2020)
+ENVIRONMENT: JavaScript runtime or browser
+FILE: src/core/arrays.js
+DEPENDS_ON: NONE
+INPUTS: list (Array), predicate (fn(item) => boolean)
+OUTPUTS: number (count removed)
+IMPLEMENTATION:
+function removeWhere(list, predicate) {
+  let write = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (!predicate(list[i])) list[write++] = list[i];
+  }
+  const removed = list.length - write;
+  list.length = write;
+  return removed;
+}
+USAGE:
+removeWhere(bullets, (b) => b.life <= 0);
+VALIDATION:
+PROPOSED TEST: removeWhere([1,2,3,4], (n) => n % 2 === 0) leaves [1,3] and returns 2.
+=== END SKILL
+
+================================================================================
+SKILL INDEX — 01_js_fundamentals_100.txt
+================================================================================
+clamp_value       | BASIC        | Math & Guards | Clamp number to [min, max]      | NONE
+lerp_value        | BASIC        | Math & Guards | Linear interpolation a -> b     | NONE
+safe_number       | BASIC        | Math & Guards | Guard NaN/Infinity values       | NONE
+vec2_add_sub      | BASIC        | 2D Vectors    | Add/subtract {x, y} vectors     | NONE
+vec2_normalize    | BASIC        | 2D Vectors    | Unit-length vector normalization| NONE
+distance_between  | BASIC        | 2D Vectors    | Euclidean distance              | NONE
+wrap_angle_diff   | INTERMEDIATE | Angles        | Shortest signed angle delta     | NONE
+random_range      | BASIC        | Randomness    | Float/int range helpers         | NONE
+create_timer      | BASIC        | Timers        | Countdown timer helper          | NONE
+remove_from_array | BASIC        | Data Helpers  | In-place filtered removal       | NONE
+================================================================================
+END OF FILE: 01_js_fundamentals_100.txt
+================================================================================
