@@ -151,6 +151,12 @@ const urls = JSON.parse(process.argv[2]);
     assert((await page.locator('#status').innerText()).includes('Survival · Encounter'),'survival status is visible');
     assert(await page.evaluate('enemies.length+spawnPending.length<=24'),'encounters respect enemy cap');
     await page.click('#mode');await page.click('#restart');assert.equal(await page.evaluate('mode'),'classic','classic mode restored');
+    const shooterBox=await page.locator('#game').boundingBox();
+    const pauseX=shooterBox.x+662*shooterBox.width/720,pauseY=shooterBox.y+26*shooterBox.height/420;
+    await page.mouse.click(pauseX,pauseY);assert.equal(await page.evaluate('paused'),true,'canvas button pauses');
+    assert.equal(await page.locator('#pause').getAttribute('aria-pressed'),'true','native pause reflects canvas control');
+    await page.mouse.click(pauseX,pauseY);assert.equal(await page.evaluate('paused'),false,'canvas button resumes');
+
 
     await page.waitForFunction('waves.wave()===1',{timeout:4000});
     assert(await page.evaluate('enemies.length+spawnPending.length>0'),'wave contains enemies');
@@ -383,6 +389,11 @@ const urls = JSON.parse(process.argv[2]);
       await phone.waitForFunction('cursor.c===1',{timeout:2000});
       assert.equal(await phone.evaluate('cursor.c'),1,'emulated touchscreen swipe moves cursor');
       await phone.goto(urls.shooter);await phone.waitForSelector('[data-control="virtual-joystick"]',{state:'visible'});
+      const shooterCanvas=await phone.locator('#game').boundingBox();
+      const pauseTouchX=shooterCanvas.x+662*shooterCanvas.width/720,pauseTouchY=shooterCanvas.y+26*shooterCanvas.height/420;
+      await phone.touchscreen.tap(pauseTouchX,pauseTouchY);assert.equal(await phone.evaluate('paused'),true,'emulated touch pauses using canvas');
+      await phone.touchscreen.tap(pauseTouchX,pauseTouchY);assert.equal(await phone.evaluate('paused'),false,'emulated touch resumes using canvas');
+
       const stick=await phone.locator('[data-control="virtual-joystick"]').boundingBox();
       const sx=stick.x+stick.width/2,sy=stick.y+stick.height/2,startX=await phone.evaluate('player.x');
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:sx,y:sy,id:2}]});

@@ -28,6 +28,13 @@ vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:5000});
 const read=x=>vm.runInContext(x,context,{timeout:5000});
 assert.equal(touch.children.length,5,'joystick and four touch controls');
+assert(!read('isPointInRect(NaN,0,canvasPause)'),'invalid coordinates rejected');
+let prevented=false;canvas.emit('pointerdown',{pointerType:'mouse',button:2,clientX:105,clientY:8,preventDefault(){prevented=true}});
+assert(!read('paused')&&!prevented,'secondary click does not pause');
+canvas.emit('pointerdown',{pointerType:'touch',clientX:105,clientY:8,preventDefault(){prevented=true}});
+assert(read('paused')&&prevented,'canvas button pauses');canvas.emit('pointerdown',{pointerType:'touch',clientX:105,clientY:8,preventDefault(){}});
+assert(!read('paused'),'canvas button resumes');
+
 assert.equal(backgroundCanvases,1,'background cached once');
 perfButton.emit('click');assert(!perf.hidden,'performance toggle reveals metrics');for(let i=0;i<40;i++){perfNow+=16.667;run('render()')}assert(perf.textContent.includes('FPS'),'frame rate estimate is reported');
 assert.throws(()=>run('createPeriodicRunner(0,()=>{})'),/interval/);assert.throws(()=>run('createFpsMonitor(0)'),/alpha/);

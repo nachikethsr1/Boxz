@@ -10,6 +10,8 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
+    'draw_ui_button': '96d41a12dfea1ad3404c8dcb43210ab1947558ceb00dd76b312de3c5f206f9ce',
+    'hit_test_button_rect': '92f4de4a91afa6841cd6ce9e9f918c7af05499f779d06910fc6905e1e4e5b1d0',
     'create_encounter_director': '9267d37fe3dde624b89f99732a47341cdd89d26a52d00b98da19913b2be81010',
     'create_ecs_registry': 'ee91b3166202a4a03a7b1f36e3122992885d1763db88184c708e0a9a7a02a63d',
     'create_object_id_map': 'aac3ee47e054ac3bed1b1e1d8322671c020874a2b10d9cfca0ed833f7cb79541',
@@ -155,7 +157,7 @@ def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str], str]
     return list(REVIEWED), '\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
 
-HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Enable target lock to keep aiming at one enemy until it is defeated. When injured, every fourth defeated enemy can drop a temporary green health kit. Avoid the solid barriers, survive three waves and defeat the boss, or choose survival mode and restart for endless encounters. P pauses and R restarts.</p><p id="status" aria-live="polite"></p><div id="health" class="hp-track" role="progressbar" aria-label="Lives" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5"><div id="health-fill" class="hp-fill"></div></div><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="pause" aria-pressed="false">Pause</button> <button id="target-lock" aria-pressed="false">Target lock: off</button> <button id="mode" aria-pressed="false">Survival: off (restart to apply)</button> <button id="sound">Sound: off</button> <button id="perf-toggle" aria-pressed="false">Show performance</button><p id="perf" hidden>Estimating frame rate…</p><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Enable target lock to keep aiming at one enemy until it is defeated. When injured, every fourth defeated enemy can drop a temporary green health kit. Avoid the solid barriers, survive three waves and defeat the boss, or choose survival mode and restart for endless encounters. P or the on-screen Pause control pauses; R restarts.</p><p id="status" aria-live="polite"></p><div id="health" class="hp-track" role="progressbar" aria-label="Lives" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5"><div id="health-fill" class="hp-fill"></div></div><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="pause" aria-pressed="false">Pause</button> <button id="target-lock" aria-pressed="false">Target lock: off</button> <button id="mode" aria-pressed="false">Survival: off (restart to apply)</button> <button id="sound">Sound: off</button> <button id="perf-toggle" aria-pressed="false">Show performance</button><p id="perf" hidden>Estimating frame rate…</p><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
 CSS = '''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#101b34;border:2px solid #64748b}button{font:inherit;padding:.65rem;margin:.6rem 0}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}@media (any-pointer:coarse){#touch{display:block}}'''
 GLUE = r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status');
@@ -189,7 +191,9 @@ let player,enemies,bullets,hostile,waves,weapon,invuln,combo,powerups,particles,
 let shake,hitstop,squash,banner,elapsed,bulletPool,telemetry,spawnPending,spawnDelay,effectsQueue,enemyRegistry,collectibles,defeatedCount,director,mode='classic',survivalPreferred=false,lockedId=null,lockEnabled=false,audio=null,soundEnabled=false,paused=false;
 const soundButton=document.getElementById('sound'),pauseButton=document.getElementById('pause'),lockButton=document.getElementById('target-lock'),modeButton=document.getElementById('mode');
 const scenes=createSceneStack();
-const pauseScene={render(c){c.save();c.fillStyle='rgba(2,6,23,.7)';c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle='#f8fafc';c.font='bold 28px system-ui';c.textAlign='center';c.fillText('PAUSED',canvas.width/2,canvas.height/2);c.restore();}};
+const canvasPause={x:canvas.width-108,y:8,width:100,height:36};let pauseHover=false;
+function drawCanvasPause(c){if(outcome==='playing')drawUiButton(c,{...canvasPause,label:paused?'Resume':'Pause'},{hovered:pauseHover});}
+const pauseScene={render(c){c.save();c.fillStyle='rgba(2,6,23,.7)';c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle='#f8fafc';c.font='bold 28px system-ui';c.textAlign='center';c.fillText('PAUSED',canvas.width/2,canvas.height/2);c.restore();drawCanvasPause(c);}};
 function resetGame(){
   if(paused){scenes.pop();paused=false;pauseButton.setAttribute('aria-pressed','false');pauseButton.textContent='Pause';}
   mode=survivalPreferred?'survival':'classic';director=createEncounterDirector({startBudget:15,budgetGrowth:2,cooldownSec:3,maxBudget:80});
@@ -362,6 +366,7 @@ function render(){
   ctx.restore();drawVignette(ctx,canvas.width,canvas.height,.3);banner.draw(ctx,canvas.width);
   drawHealthPips(ctx,20,20,player.lives,5,6,18);
   if(invuln.isInvulnerable())drawScreenFlash(ctx,canvas.width,canvas.height,'#f8fafc',.05);
+  drawCanvasPause(ctx);
   const incoming=findNearest(player,hostile);
   const danger=incoming && vec2DistSq(incoming,player)<100*100;
   if(player.lives!==displayedLives){displayedLives=player.lives;healthEl.setAttribute('aria-valuenow',String(player.lives));healthFill.style.width=`${player.lives*20}%`;}
@@ -378,6 +383,16 @@ function togglePause(){
   if(paused){scenes.pop();paused=false;}else{scenes.push(pauseScene);paused=true;}
   pauseButton.textContent=paused?'Resume':'Pause';pauseButton.setAttribute('aria-pressed',String(paused));
 }
+function pausePoint(event){
+ const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return false;
+ return isPointInRect((event.clientX-rect.left)*canvas.width/rect.width,(event.clientY-rect.top)*canvas.height/rect.height,canvasPause);
+}
+canvas.addEventListener('pointermove',event=>{pauseHover=pausePoint(event);});
+canvas.addEventListener('pointerleave',()=>{pauseHover=false;});
+canvas.addEventListener('pointerdown',event=>{
+ if(event.pointerType==='mouse' && event.button!==0)return;
+ if(outcome==='playing' && pausePoint(event)){event.preventDefault();togglePause();}
+});
 pauseButton.addEventListener('click',togglePause);
 perfButton.addEventListener('click',()=>{perfEl.hidden=!perfEl.hidden;perfButton.setAttribute('aria-pressed',String(!perfEl.hidden));perfButton.textContent=perfEl.hidden?'Show performance':'Hide performance';});
 modeButton.addEventListener('click',()=>{survivalPreferred=!survivalPreferred;modeButton.setAttribute('aria-pressed',String(survivalPreferred));modeButton.textContent=survivalPreferred?'Survival: on (restart to apply)':'Survival: off (restart to apply)';});

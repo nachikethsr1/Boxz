@@ -118,3 +118,12 @@ def test_encounter_director_pin_fails_closed():
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(ValueError, match='review required'):
         arcade_shooter.reviewed_code(registry)
+
+
+@pytest.mark.parametrize('skill_id', ['draw_ui_button', 'hit_test_button_rect'])
+def test_canvas_pause_controls_are_source_pinned(skill_id):
+    registry = TextRegistry.load()
+    skill = registry.skills[skill_id]
+    registry.skills[skill_id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        arcade_shooter.reviewed_code(registry)
