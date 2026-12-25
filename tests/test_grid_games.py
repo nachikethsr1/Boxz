@@ -11,6 +11,7 @@ from boxz.skills.text_registry import TextRegistry
 
 def test_exact_routes_and_unsupported_detail():
     assert matches('Build a simple 2048 game!') == '2048'
+    assert matches('Build a simple minesweeper game!') == 'minesweeper'
     assert matches('Make a Sokoban puzzle build it') == 'sokoban'
     for message in ('What is 2048?', 'make a 2048 game with multiplayer',
                     'make a 3D sokoban game', 'create a racing game'):
@@ -57,8 +58,8 @@ def test_coverage_reports_connected_routes_and_fail_closed():
     from boxz.skills.coverage import report
     registry = TextRegistry.load()
     coverage = report(registry)
-    assert (coverage['new_total'], coverage['connected_count'], coverage['not_connected_count']) == (219, 167, 52)
-    assert coverage['connected']['create_command_history'] == ['grid_match3', 'grid_2048', 'grid_sokoban']
+    assert (coverage['new_total'], coverage['connected_count'], coverage['not_connected_count']) == (219, 170, 49)
+    assert coverage['connected']['create_command_history'] == ['grid_match3', 'grid_2048', 'grid_minesweeper', 'grid_sokoban']
     assert 'find_match3_runs' in coverage['connected']
     skill = registry.skills['find_match3_runs']
     registry.skills['find_match3_runs'] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
@@ -66,3 +67,19 @@ def test_coverage_reports_connected_routes_and_fail_closed():
     assert 'grid_match3' in changed['unavailable_plans']
     assert 'find_match3_runs' in changed['not_connected']
     assert 'create_command_history' in changed['connected']  # other plans still work
+
+
+def test_swipe_source_is_pinned_and_all_grid_plans_fail_closed(monkeypatch):
+    from boxz.plan import grid_games
+    from boxz.skills.coverage import report
+    reg = TextRegistry.load([grid_games.ROOT / 'Mobile Controls and Touch Skill Library.txt'])
+    skill = reg.skills['create_swipe_detector']
+    reg.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        grid_games.reviewed_new_code('2048', {'Mobile Controls and Touch Skill Library.txt':reg})
+    def broken(kind):
+        raise ValueError('swipe changed; review required')
+    monkeypatch.setattr(grid_games, 'reviewed_new_code', broken)
+    coverage = report()
+    assert all(f'grid_{kind}' in coverage['unavailable_plans'] for kind in PLANS)
+    assert 'Mobile Controls and Touch Skill Library.txt::create_swipe_detector' not in coverage['new_edition_connected']

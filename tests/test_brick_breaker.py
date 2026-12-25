@@ -46,8 +46,8 @@ def test_new_edition_coverage_is_source_qualified():
     from boxz.skills.coverage import report
     coverage = report()
     assert coverage['new_edition_total'] == 100
-    assert len(coverage['new_edition_connected']) == 6
-    assert len(coverage['new_edition_not_connected']) == 94
+    assert len(coverage['new_edition_connected']) == 9
+    assert len(coverage['new_edition_not_connected']) == 91
     assert not coverage['new_edition_issues']
     assert 'Game Architecture Skill Library.txt::create_pause_toggle' in coverage['new_edition_connected']
 
@@ -59,5 +59,5 @@ def test_bad_new_pin_disables_entire_plan_and_coverage(monkeypatch):
     monkeypatch.setattr(brick_breaker, 'reviewed_new_code', broken)
     coverage = report()
     assert 'brick_breaker' in coverage['unavailable_plans']
-    assert not coverage['new_edition_connected']
+    assert all('brick_breaker' not in routes for routes in coverage['new_edition_connected'].values())
     assert all('brick_breaker' not in routes for routes in coverage['connected'].values())

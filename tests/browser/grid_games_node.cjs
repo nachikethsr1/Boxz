@@ -5,9 +5,12 @@ class Element {
   appendChild(el) { this.children.push(el); }
   setAttribute() {}
   addEventListener(type, fn) { this.listeners[type] = fn; }
+  removeEventListener(type, fn) { if(this.listeners[type]===fn) delete this.listeners[type]; }
+  setPointerCapture() {}
+  releasePointerCapture() {}
   contains() { return true; }
 }
-const elements = Object.fromEntries(['board','status','title','instructions','controls','select'].map(id=>[id,new Element()]));
+const elements = Object.fromEntries(['board','status','title','instructions','controls','select','flag'].map(id=>[id,new Element()]));
 const handlers = {};
 const context = vm.createContext({console, document:{getElementById:id=>elements[id], createElement:()=>new Element()},
   window:{addEventListener:(type,fn)=>{handlers[type]=fn;}}});
@@ -46,6 +49,16 @@ if (process.argv[3] === '2048') {
   // A pathological source always producing the same tile must not hang cascades.
   run('action("restart"); randomFloat = () => 0; cursor={r:0,c:1}; action("select"); cursor={r:1,c:1}; action("select")');
   assert.equal(run('findMatchRuns(board).length'),0,'cascade guard restores a stable board');
+} else if (process.argv[3] === 'minesweeper') {
+  run('action("select")');assert.notEqual(run('outcome()'),'lose','first reveal is safe');assert.equal(run('mines.flat().filter(v=>v===-1).length'),10,'ten mines placed');
+  run('action("undo")');assert.equal(run('mines'),null,'undo first reveal restores ungenerated board');
+  run('action("redo")');assert.notEqual(run('mines'),null,'redo restores same minefield');
+  run('resetGame(); action("flag")');assert(run('flags[0][0]'));run('action("undo")');assert(!run('flags[0][0]'));run('action("redo")');assert(run('flags[0][0]'));
+  run('resetGame();mines=Array.from({length:8},(_,r)=>Array.from({length:8},(_,c)=>r*8+c<10?-1:0));action("select");render()');assert.equal(run('outcome()'),'lose');
+  assert(elements.status.textContent.includes('Mine hit'));run('action("undo")');assert.equal(run('outcome()'),'playing');
+  run('resetGame();mines=Array.from({length:8},(_,r)=>Array.from({length:8},(_,c)=>r*8+c<10?-1:0));revealed=Array.from({length:8},(_,r)=>Array.from({length:8},(_,c)=>r*8+c>=10));revealed[7][7]=false;cursor={r:7,c:7};action("select");render()');
+  assert.equal(run('outcome()'),'win');assert(elements.status.textContent.includes('Cleared'));
+  run('resetGame();mines=Array.from({length:8},(_,r)=>Array.from({length:8},(_,c)=>r*8+c<10?-1:0));revealed=Array.from({length:8},(_,r)=>Array.from({length:8},(_,c)=>r*8+c>=11));cursor={r:0,c:0};action("select")');assert.equal(run('outcome()'),'lose','mine is loss even when reveal count equals win threshold');
 } else {
   assert.equal(run('allGoalsCovered(goals,crates)'),false);
   run('action("right")'); assert.equal(run('allGoalsCovered(goals,crates)'),true);
@@ -58,5 +71,20 @@ if (process.argv[3] === '2048') {
   handlers.keydown({code:'ArrowDown',repeat:false,preventDefault(){}});
   assert.notEqual(run('JSON.stringify(snapshot())'),before,'keyboard dispatch moves');
 }
+// A board swipe drives the same game actions as buttons and keyboard.
+run('resetGame()');
+if (process.argv[3]==='2048') run('board=[[2,2,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];score=0;spawn=()=>{}');
+const boardEl=elements.board, pointer=(id,x,y)=>({pointerId:id,clientX:x,clientY:y,pointerType:'touch'});
+boardEl.listeners.pointerdown(pointer(1,10,10));
+boardEl.listeners.pointerup(pointer(2,90,10)); // Another finger cannot finish it.
+boardEl.listeners.pointerup(pointer(1,90,10));
+if(process.argv[3]==='2048') assert.equal(run('board[0][3]'),4,'right swipe merges');
+else if(process.argv[3]==='match3'||process.argv[3]==='minesweeper') assert.equal(run('cursor.c'),1,'right swipe moves cursor');
+else assert.equal(run('allGoalsCovered(goals,crates)'),true,'right swipe moves crate');
+run('resetGame()');const beforeCancel=run(process.argv[3]==='2048'?'JSON.stringify(board)':(process.argv[3]==='match3'||process.argv[3]==='minesweeper')?'JSON.stringify(cursor)':'JSON.stringify(snapshot())');
+boardEl.listeners.pointerdown(pointer(7,10,10));boardEl.listeners.pointercancel(pointer(7,10,10));boardEl.listeners.pointerup(pointer(7,90,10));
+assert.equal(run(process.argv[3]==='2048'?'JSON.stringify(board)':(process.argv[3]==='match3'||process.argv[3]==='minesweeper')?'JSON.stringify(cursor)':'JSON.stringify(snapshot())'),beforeCancel,'cancelled swipe does nothing');
+const temp=new Element();context.temp=temp;
+run('var disposeSwipe=createSwipeDetector(temp,()=>{},20)');assert(temp.listeners.pointercancel);run('disposeSwipe()');assert.deepEqual(Object.keys(temp.listeners),[],'cleanup removes every handler');
 assert(handlers.keydown && elements.controls.listeners.click);
 console.log(process.argv[3] + ' grid-game Node stub passed');

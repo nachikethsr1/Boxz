@@ -67,6 +67,7 @@ def test_new_message_and_reset_invalidate_old_choice():
 def test_examples_of_recognized_requests_and_explanation():
     for text in ['Make a game', 'Build a website', 'Write a Python function', 'Code a platformer']:
         assert is_coding_request(text)
+    assert is_coding_request('Build a minesweeper game')
     assert not is_coding_request('How do I write a Python function?')
     assert not is_coding_request('hello')
     a = app()

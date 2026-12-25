@@ -1,4 +1,4 @@
-"""Two explicit grid-game plans from reviewed text skills, not a general composer."""
+"""Explicit grid-game plans from reviewed text skills, not a general composer."""
 from __future__ import annotations
 import hashlib
 import re
@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from ..coding.engine import validate
-from ..skills.text_registry import TextRegistry
+from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
@@ -18,14 +18,45 @@ REVIEWED = {
     'rotate_matrix_cw': '11fef28be5aa9f0a51aca7ca2515a1bc4c3fc2740db6eb7ea09d32052bf545cd',
     'seeded_rng_range': '3b1b4bcdbf16ea1e885f44b355aea92e37800fae4ffa7148790336d20bbda41f',
     'create_command_history': '31b14e3934e45b19db8eaf2bdbd4b510ff215efa4ebb7f50bb306717fa064786',
+    'count_grid_neighbors_matching': 'c212ad336947198dda51fe09694f9befdb81d70cb4c0a5d472dd6f13beaacd16',
+    'parse_ascii_tilemap': '0d44f7b97765e8d5af40378f1c2eacd7528edd7112da55e5e7b20537137bb8c4',
+    'extract_spawn_markers': 'bd7839f9246d85796c4785dbdf96535c0ba2ed11a1ed31544b546dfc058c742d',
     'try_sokoban_push': 'aa305d08aaa2bd4806493a9f4f0960286b4fc91ed6ee464f02ed735b8ba5a906',
     'check_grid_win_pattern': 'd4af847c311e058ae4dc9bda5da260aac32c845e0f49a846c8533157d8a8177c',
 }
 PLANS = {
     'match3': ('swap_grid_cells', 'find_match3_runs', 'collapse_grid_gravity', 'seeded_rng_range', 'create_command_history'),
     '2048': ('slide_merge_2048_row', 'rotate_matrix_cw', 'seeded_rng_range', 'create_command_history'),
-    'sokoban': ('try_sokoban_push', 'check_grid_win_pattern', 'create_command_history'),
+    'minesweeper': ('count_grid_neighbors_matching', 'create_command_history'),
+    'sokoban': ('parse_ascii_tilemap', 'extract_spawn_markers', 'try_sokoban_push', 'check_grid_win_pattern', 'create_command_history'),
 }
+
+
+NEW_REVIEWED = {'Mobile Controls and Touch Skill Library.txt': {
+    'create_swipe_detector': '2750c5edae2ab10f02ee6f8fece3f668126a719d2e299595540f7625f2f0d3bf',
+}}
+MINES_NEW_REVIEWED = {
+    'AI and Game Logic Skill Library.txt': {'check_win_loss_state': '86a10365c55d2d959035bea2e206be730823f2f11893e882f44e0504f59f1ae5'},
+    'JS Fundamentals and Math Skill Library.txt': {'random_range': 'bfa4dc278c92c5076c20151f092dd80a2df36771f3dae8dcd19cdd808f2004e1'},
+}
+
+def new_pins_for(kind):
+    return {**NEW_REVIEWED, **(MINES_NEW_REVIEWED if kind == 'minesweeper' else {})}
+
+def reviewed_new_code(kind, registries=None):
+    parts = []
+    for filename, pins in new_pins_for(kind).items():
+        registry = registries[filename] if registries is not None else TextRegistry.load([ROOT / filename])
+        resolved = registry.resolve_dependencies(pins)
+        if not resolved['ok'] or resolved['order'] != list(pins):
+            raise ValueError(f'{filename} dependencies changed or are unresolved; review required')
+        for sid, expected in pins.items():
+            skill = registry.get_skill(sid)
+            code = skill.fields.get('IMPLEMENTATION', '')
+            if not skill.fields.get('LANGUAGE', '').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest() != expected:
+                raise ValueError(f'{sid} changed; review required')
+            parts.append('// Reviewed source: ' + filename + ' / ' + sid + '\n' + code)
+    return '\n\n'.join(parts)
 
 
 def matches(message: str) -> str | None:
@@ -33,14 +64,14 @@ def matches(message: str) -> str | None:
     text = re.sub(r'\s+(?:build|make|create)\s+(?:it|this|that)[.!?]*\s*$', '', message, flags=re.I)
     m = re.fullmatch(r'\s*(?:(?:can you|please)\s+)?(?:make|build|create)\s+'
                      r'(?:(?:me|us)\s+)?(?:a\s+)?(?:simple\s+|basic\s+)?'
-                     r'(2048|sokoban|match[ -]?3)(?:\s+(?:game|puzzle))?[.!?]*\s*', text, re.I)
+                     r'(2048|sokoban|minesweeper|match[ -]?3)(?:\s+(?:game|puzzle))?[.!?]*\s*', text, re.I)
     return re.sub(r'[ -]', '', m.group(1).lower()) if m else None
 
 
 def is_grid_build_request(message: str) -> bool:
     """Recognize specific grid-game requests that the fixed plans cannot satisfy."""
     return bool(re.search(r'\b(?:make|build|create)\b', message, re.I) and
-                re.search(r'\b(?:2048|sokoban|match[ -]?3)\b', message, re.I))
+                re.search(r'\b(?:2048|sokoban|minesweeper|match[ -]?3)\b', message, re.I))
 
 
 def reviewed_code(kind: str, registry: TextRegistry | None = None) -> tuple[list[str], str]:
@@ -60,11 +91,11 @@ def reviewed_code(kind: str, registry: TextRegistry | None = None) -> tuple[list
         if hashlib.sha256(code.encode()).hexdigest() != REVIEWED[sid]:
             raise ValueError(f'{sid} changed; review required')
         parts.append('// Original text skill: ' + sid + '\n' + code)
-    return list(plan), '\n\n'.join(parts)
+    return list(plan), '\n\n'.join(parts) + '\n\n' + reviewed_new_code(kind)
 
 
-CSS = '''*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#111827;color:#f8fafc;margin:0}main{max-width:560px;margin:auto;padding:1rem}#board{display:grid;gap:4px;background:#475569;padding:6px;border-radius:8px}.cell{display:grid;place-items:center;aspect-ratio:1;border-radius:4px;background:#cbd5e1;color:#172033;font-weight:bold;font-size:clamp(14px,5vw,26px)}.wall{background:#334155}.goal{background:#facc15}.crate{background:#d97706}.player{background:#38bdf8}button{font:inherit;padding:.55rem .8rem;margin:.2rem;border:0;border-radius:6px;cursor:pointer}#controls{margin-top:1rem}#status{min-height:1.5em}'''
-HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Grid Game</title><link rel="stylesheet" href="style.css"></head><body><main><h1 id="title">Grid game</h1><p id="instructions"></p><p id="status" aria-live="polite"></p><div id="board" role="grid" aria-label="Game board"></div><div id="controls"><button data-action="up" aria-label="Up">↑</button><button data-action="left" aria-label="Left">←</button><button data-action="down" aria-label="Down">↓</button><button data-action="right" aria-label="Right">→</button><br><button data-action="select" id="select">Select</button><button data-action="undo">Undo</button><button data-action="redo">Redo</button><button data-action="restart">Restart</button></div></main><script src="game.js"></script></body></html>'''
+CSS = '''*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#111827;color:#f8fafc;margin:0}main{max-width:560px;margin:auto;padding:1rem}#board{display:grid;touch-action:none;gap:4px;background:#475569;padding:6px;border-radius:8px}.cell{display:grid;place-items:center;aspect-ratio:1;border-radius:4px;background:#cbd5e1;color:#172033;font-weight:bold;font-size:clamp(14px,5vw,26px)}.wall{background:#334155}.goal{background:#facc15}.crate{background:#d97706}.player{background:#38bdf8}button{font:inherit;padding:.55rem .8rem;margin:.2rem;border:0;border-radius:6px;cursor:pointer}#controls{margin-top:1rem}#status{min-height:1.5em}'''
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Grid Game</title><link rel="stylesheet" href="style.css"></head><body><main><h1 id="title">Grid game</h1><p id="instructions"></p><p id="status" aria-live="polite"></p><div id="board" role="grid" aria-label="Game board"></div><div id="controls"><button data-action="up" aria-label="Up">↑</button><button data-action="left" aria-label="Left">←</button><button data-action="down" aria-label="Down">↓</button><button data-action="right" aria-label="Right">→</button><br><button data-action="select" id="select">Select</button><button data-action="flag" id="flag">Flag</button><button data-action="undo">Undo</button><button data-action="redo">Redo</button><button data-action="restart">Restart</button></div></main><script src="game.js"></script></body></html>'''
 
 COMMON = r'''
 const boardEl = document.getElementById('board');
@@ -73,7 +104,9 @@ const titleEl = document.getElementById('title');
 const instructionsEl = document.getElementById('instructions');
 const controlsEl = document.getElementById('controls');
 let history;
+createSwipeDetector(boardEl, direction => action(direction));
 if (typeof selectCell !== 'function') document.getElementById('select').hidden = true;
+if (typeof toggleFlag !== 'function') document.getElementById('flag').hidden = true;
 function cell(text, style) {
   const item = document.createElement('div');
   item.className = 'cell' + (style ? ' ' + style : '');
@@ -91,6 +124,7 @@ function action(name) {
   else if (name === 'undo') history.undo();
   else if (name === 'redo') history.redo();
   else if (name === 'select' && typeof selectCell === 'function') selectCell();
+  else if (name === 'flag' && typeof toggleFlag === 'function') toggleFlag();
   else if (['up','down','left','right'].includes(name)) move(name);
   render();
 }
@@ -100,7 +134,7 @@ controlsEl.addEventListener('click', e => {
 });
 window.addEventListener('keydown', e => {
   const keys = {ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',
-    KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right',KeyZ:'undo',KeyY:'redo',KeyR:'restart',Enter:'select',Space:'select'};
+    KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right',KeyZ:'undo',KeyY:'redo',KeyR:'restart',KeyF:'flag',Enter:'select',Space:'select'};
   const name = keys[e.code];
   if (name) { e.preventDefault(); if (!e.repeat) action(name); }
 });
@@ -197,18 +231,18 @@ function render() {
 resetGame(); render();
 '''
 GAME_SOKOBAN = r'''
-const walls = [
- [1,1,1,1,1,1,1],
- [1,0,0,0,0,0,1],
- [1,0,0,0,0,0,1],
- [1,0,0,0,0,0,1],
- [1,1,1,1,1,1,1]
-];
-const goals = ['2,4'];
+// ASCII-authored map: # wall, . floor, P player, $ crate, * goal.
+const levelGrid=parseAsciiGrid(['#######','#.....#','#.P$*.#','#.....#','#######'],
+  {'#':1,'.':0,'P':'P','$':'$','*':'*'},1);
+const markers=extractGridMarkers(levelGrid,{'P':'player','$':'crate','*':'goal'},1,0);
+const starts=markers.filter(m=>m.type==='player'),initialCrates=markers.filter(m=>m.type==='crate');
+const goals=markers.filter(m=>m.type==='goal').map(m=>`${m.row},${m.col}`);
+if(starts.length!==1||!goals.length||initialCrates.length!==goals.length)throw Error('Invalid Sokoban level markers');
+const walls=levelGrid;
 let player, crates, moves;
 function snapshot() { return {player:{...player}, crates:[...crates], moves}; }
 function restore(s) { player = {...s.player}; crates = new Set(s.crates); moves = s.moves; }
-function resetGame() { player = {r:2,c:2}; crates = new Set(['2,3']); moves = 0; history = createCommandHistory(); }
+function resetGame() { player = {r:starts[0].row,c:starts[0].col}; crates = new Set(initialCrates.map(m=>`${m.row},${m.col}`)); moves = 0; history = createCommandHistory(); }
 function move(dir) {
   const [dr,dc] = {up:[-1,0],down:[1,0],left:[0,-1],right:[0,1]}[dir];
   const before = snapshot();
@@ -231,12 +265,42 @@ function render() {
 resetGame(); render();
 '''
 
+GAME_MINESWEEPER = r'''
+const SIZE=8, MINE_COUNT=10;
+let mines, revealed, flags, cursor, exploded;
+function initialMines(safeR,safeC) {
+  const cells=[];for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++)if(r!==safeR||c!==safeC)cells.push({r,c});
+  const out=Array.from({length:SIZE},()=>Array(SIZE).fill(0));
+  for(let i=0;i<MINE_COUNT;i++){const j=randInt(i,cells.length-1);[cells[i],cells[j]]=[cells[j],cells[i]];out[cells[i].r][cells[i].c]=-1;}
+  return out;
+}
+function snapshot(){return {mines:mines&&mines.map(row=>row.slice()),revealed:revealed.map(row=>row.slice()),flags:flags.map(row=>row.slice()),exploded};}
+function restore(s){mines=s.mines&&s.mines.map(row=>row.slice());revealed=s.revealed.map(row=>row.slice());flags=s.flags.map(row=>row.slice());exploded=s.exploded;}
+function resetGame(){mines=null;revealed=Array.from({length:SIZE},()=>Array(SIZE).fill(false));flags=Array.from({length:SIZE},()=>Array(SIZE).fill(false));cursor={r:0,c:0};exploded=false;history=createCommandHistory();}
+function outcome(){return evaluateMatchState({goalReached:!exploded&&revealed.flat().filter(Boolean).length===SIZE*SIZE-MINE_COUNT,lives:exploded?0:1});}
+function move(dir){const [dr,dc]={up:[-1,0],down:[1,0],left:[0,-1],right:[0,1]}[dir];cursor.r=Math.max(0,Math.min(SIZE-1,cursor.r+dr));cursor.c=Math.max(0,Math.min(SIZE-1,cursor.c+dc));}
+function selectCell(){
+  const {r,c}=cursor;if(outcome()!=='playing'||revealed[r][c]||flags[r][c])return;
+  const before=snapshot();if(!mines)mines=initialMines(r,c);
+  if(mines[r][c]===-1){exploded=true;revealed[r][c]=true;}
+  else {const queue=[[r,c]];let head=0;while(head<queue.length){const [rr,cc]=queue[head++];
+    if(rr<0||cc<0||rr>=SIZE||cc>=SIZE||revealed[rr][cc]||flags[rr][cc]||mines[rr][cc]===-1)continue;
+    revealed[rr][cc]=true;if(countNeighbors8(mines,rr,cc,-1)===0)for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++)if(dr||dc)queue.push([rr+dr,cc+dc]);
+  }}
+  const after=snapshot();history.execute({do(){restore(after)},undo(){restore(before)}});
+}
+function toggleFlag(){const {r,c}=cursor;if(outcome()!=='playing'||revealed[r][c])return;const before=snapshot();flags[r][c]=!flags[r][c];const after=snapshot();history.execute({do(){restore(after)},undo(){restore(before)}});}
+function drawCell(r,c){let text='';if(flags[r][c])text='⚑';else if(revealed[r][c])text=mines[r][c]===-1?'✹':String(countNeighbors8(mines,r,c,-1)||'');cell(text,(cursor.r===r&&cursor.c===c?'player':revealed[r][c]?'goal':''));}
+function render(){titleEl.textContent='Minesweeper';instructionsEl.textContent='Move with arrows, WASD or swipe. Enter reveals; F flags. Z undoes, Y redoes, R restarts. First reveal is safe.';const state=outcome();statusEl.textContent=state==='win'?'Cleared!':state==='lose'?'Mine hit. Undo or restart.':`Flags: ${flags.flat().filter(Boolean).length}/${MINE_COUNT}`;renderBoard(SIZE,SIZE);}
+resetGame();render();
+'''
+
 
 def build(kind: str, workspace: Path) -> RunResult:
     result = RunResult(ok=False, stage='validate', trace=['reviewed_grid_game_adapter'])
     try:
         order, code = reviewed_code(kind)
-        js = code + '\n' + COMMON + {'2048': GAME_2048, 'sokoban': GAME_SOKOBAN, 'match3': GAME_MATCH3}[kind]
+        js = code + '\n' + COMMON + {'2048': GAME_2048, 'sokoban': GAME_SOKOBAN, 'match3': GAME_MATCH3, 'minesweeper': GAME_MINESWEEPER}[kind]
         syntax = validate(js, 'javascript')
         if syntax.status != 'passed':
             raise ValueError('JavaScript syntax could not be verified: ' + str(syntax))
@@ -249,7 +313,7 @@ def build(kind: str, workspace: Path) -> RunResult:
         result.trace.extend(['resolved reviewed dependencies', 'javascript syntax passed',
                              'behaviour not verified for this build', 'real browser not tested'])
         result.message = (f'Built a basic {kind} game from reviewed text skills and adapter code. '
-                          'Supports keyboard, on-screen controls, undo, redo and restart. '
+                          'Supports keyboard, swipe and on-screen controls, undo, redo and restart. '
                           'JavaScript syntax passed; this build was not behaviour-tested or tested in a real browser.')
     except (ValueError, OSError, UnicodeError) as exc:
         result.problems.append(str(exc))

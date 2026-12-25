@@ -167,7 +167,7 @@ class PlannerAdapter:
             return PlannerReply(handled=True, text=run.message, outcome=run.stage, run=run)
         if grid_games.is_grid_build_request(self._city_chat_request or message):
             return PlannerReply(handled=True, outcome="refuse", text=(
-                "I can build a basic 2048, Sokoban, or match-3 prototype, but "
+                "I can build a basic 2048, Sokoban, match-3, or Minesweeper prototype, but "
                 "I cannot promise the additional requirements in that request. "
                 "Ask for the basic game if you want to try it."))
         ctx = dict(context or {})

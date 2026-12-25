@@ -148,11 +148,16 @@ INPUTS: targetEl, onSwipe(dir), minDist (default 36)
 OUTPUTS: function destroy()
 IMPLEMENTATION:
 function createSwipeDetector(targetEl, onSwipe, minDist = 36) {
-  let sx = 0, sy = 0, tracking = false;
-  const onDown = (e) => { sx = e.clientX; sy = e.clientY; tracking = true; };
+  let sx = 0, sy = 0, activeId = null;
+  const onDown = (e) => {
+    if (activeId !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    activeId = e.pointerId; sx = e.clientX; sy = e.clientY;
+    try { targetEl.setPointerCapture?.(activeId); } catch (_) {}
+  };
+  const cancel = (e) => { if (e.pointerId === activeId) activeId = null; };
   const onUp = (e) => {
-    if (!tracking) return;
-    tracking = false;
+    if (e.pointerId !== activeId) return;
+    activeId = null;
     const dx = e.clientX - sx, dy = e.clientY - sy;
     if (Math.hypot(dx, dy) < minDist) return;
     const dir = Math.abs(dx) > Math.abs(dy)
@@ -162,10 +167,17 @@ function createSwipeDetector(targetEl, onSwipe, minDist = 36) {
   };
   targetEl.addEventListener('pointerdown', onDown);
   targetEl.addEventListener('pointerup', onUp);
-  targetEl.addEventListener('pointercancel', () => { tracking = false; });
+  targetEl.addEventListener('pointercancel', cancel);
+  targetEl.addEventListener('lostpointercapture', cancel);
   return () => {
+    if (activeId !== null) {
+      try { targetEl.releasePointerCapture?.(activeId); } catch (_) {}
+      activeId = null;
+    }
     targetEl.removeEventListener('pointerdown', onDown);
     targetEl.removeEventListener('pointerup', onUp);
+    targetEl.removeEventListener('pointercancel', cancel);
+    targetEl.removeEventListener('lostpointercapture', cancel);
   };
 }
 USAGE:

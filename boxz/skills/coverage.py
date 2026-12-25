@@ -61,6 +61,13 @@ def report(registry: TextRegistry | None = None) -> dict:
                 for name, pins in brick_breaker.NEW_REVIEWED.items() for sid in pins}
         except (ValueError, KeyError) as exc:
             edition_problems.append(str(exc))
+    for kind in grid_games.PLANS:
+        route = f'grid_{kind}'
+        if route in problems:
+            continue
+        for name, pins in grid_games.new_pins_for(kind).items():
+            for sid in pins:
+                edition_connected.setdefault(f'{name}::{sid}', []).append(route)
     edition_ids = {f'{Path(skill.source).name}::{skill.id}' for skill in edition.skills.values()}
     edition_connected = {k: v for k, v in edition_connected.items() if k in edition_ids}
     return {'new_edition_total': len(edition_ids), 'new_edition_connected': edition_connected,
