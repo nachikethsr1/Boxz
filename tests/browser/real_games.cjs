@@ -30,6 +30,16 @@ const urls = JSON.parse(process.argv[2]);
     await page.keyboard.press('z');assert(!(await page.evaluate('allGoalsCovered(goals,crates)')),'Sokoban undo restores crate');
     await page.keyboard.press('y');assert(await page.evaluate('allGoalsCovered(goals,crates)'),'Sokoban redo restores push');
     await page.keyboard.press('z');await page.keyboard.press('ArrowUp');assert(!(await page.evaluate('history.canRedo()')),'new move clears redo');
+    for(const suffix of ['', '_single']){
+      await page.goto(urls['2048'+suffix]);await page.waitForSelector('#board .cell');
+      await page.evaluate('board=[[2,2,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];score=0;spawn=()=>{}');
+      await page.keyboard.press('ArrowLeft');assert.equal(await page.evaluate('score'),4,`2048 merge works ${suffix}`);
+      await page.keyboard.press('z');assert.equal(await page.evaluate('score'),0,`2048 undo works ${suffix}`);
+      await page.goto(urls['match3'+suffix]);await page.waitForSelector('#board .cell');
+      await page.keyboard.press('ArrowRight');await page.keyboard.press('Enter');await page.keyboard.press('ArrowDown');await page.keyboard.press('Enter');
+      assert((await page.evaluate('score'))>=30,`match3 swap scores ${suffix}`);
+      await page.keyboard.press('z');assert.equal(await page.evaluate('score'),0,`match3 undo works ${suffix}`);
+    }
     await page.goto(urls.blocks);await page.waitForSelector('canvas');
     assert(await page.evaluate(`(() => {const cached=gridCache;if(!(cached instanceof HTMLCanvasElement))return false;gridCache=null;render();gridCache=cached;return true;})()`),'grid cache and direct-draw fallback both work');
     await page.selectOption('#speed','0.5');assert.equal(await page.evaluate('timeScaler.apply(1)'),.5,'slower option changes simulation time');
@@ -346,6 +356,24 @@ const urls = JSON.parse(process.argv[2]);
     assert((await page.evaluate('document.styleSheets.length'))>0,'runner single-file styles are embedded');
     await page.goto(urls.dungeon_single);await page.waitForSelector('canvas');
     assert(await page.evaluate('findBfsPath(grid,player,level.goal).length>0'),'single-file dungeon remains playable');
+    await page.goto(urls.shooter_single);await page.waitForSelector('#self-check');await page.click('#self-check');
+    assert((await page.locator('#self-check-status').innerText()).includes('4/4 quick checks passed'),'single-file shooter checks work');
+    await page.waitForFunction('healthKitImage && healthKitImage.complete',null,{timeout:3000});
+    await page.goto(urls.racing_single);await page.waitForSelector('#game');
+    await page.waitForFunction('checkpointImage && checkpointImage.complete',null,{timeout:3000});
+    assert.equal(await page.evaluate('outcome'),'playing','single-file racing starts');
+    await page.goto(urls.blocks_single);await page.waitForSelector('canvas');
+    await page.focus('[data-action="pause"]');await page.keyboard.press('Space');
+    assert.equal(await page.evaluate('machine.current()'),'paused','single-file falling blocks controls work');
+    await page.goto(urls.tower_single);await page.waitForSelector('#game');
+    await page.focus('#game');await page.keyboard.press('Enter');assert.equal(await page.evaluate('towers.length'),1,'single-file tower builds');
+    await page.goto(urls.brick_single);await page.waitForSelector('#game');
+    await page.click('[data-action="launch"]');assert.equal(await page.evaluate('launched'),true,'single-file brick launches');
+    await page.goto(urls.minesweeper_single);await page.waitForSelector('#board .cell');
+    await page.keyboard.press('Enter');assert.notEqual(await page.evaluate('outcome()'),'lose','single-file mines first reveal safe');
+    await page.goto(urls.sokoban_single);await page.waitForSelector('#board .cell');
+    await page.keyboard.press('ArrowRight');assert(await page.evaluate('allGoalsCovered(goals,crates)'),'single-file Sokoban moves');
+
 
     const soundContext=await browser.newContext();
     try {
@@ -449,6 +477,6 @@ const urls = JSON.parse(process.argv[2]);
 
     } finally {await mobile.close();}
     assert.deepEqual(errors,[],'no uncaught page errors');
-    console.log('Real headless Chromium: minesweeper, pointer drag, emulated touch, brick breaker, racing, dungeon, shooter, runner, falling blocks, tower defense passed');
+    console.log('Real headless Chromium: grid games, pointer drag, emulated touch, brick breaker, racing, dungeon, shooter, runner, falling blocks, tower defense, and single-file bundles passed');
   } finally {await context.close();await browser.close();}
 })().catch(e=>{console.error(e.stack||e);process.exitCode=1});

@@ -153,8 +153,8 @@ The added regression checks exercise generated JavaScript using Node DOM/canvas
 stubs, including deterministic paths and selected input edge cases; they are
 not real-browser, real-device, visual, security, or comprehensive gameplay
 tests. Each new build performs syntax checking, not automatic behaviour testing.
-The remaining unconnected snippets still need review and compatible integration;
-run `python -m boxz.skills.coverage` for the current count and per-skill routes.
+Run `python -m boxz.skills.coverage` for current counts and per-skill routes.
+A connected route does not establish comprehensive correctness or general composition.
 
 ### Brick breaker
 
@@ -237,9 +237,9 @@ adjacent to existing walkable space. Guard spawns are checked for reachability.
 
 ### Optional real-Chromium smoke tests
 
-`tests/test_real_browser_games.py` builds Minesweeper, brick breaker, racing,
-dungeon and shooter projects and exercises them in headless Chromium over a
-local HTTP server. It covers keyboard controls, a mouse swipe, pause, scoring
+`tests/test_real_browser_games.py` builds the four grid games, brick breaker,
+racing, dungeon, shooter, runner, falling blocks, and tower defense, then
+exercises split and bundled projects in headless Chromium over a local HTTP server. It covers keyboard controls, a mouse swipe, pause, scoring
 and storage, dungeon saves, racing and shooter movement, plus touchscreen
 swipes and joystick input using Chromium emulation. It does not verify visual
 quality, physical hardware, accessibility, all browsers, security, or complete
@@ -350,8 +350,8 @@ Tower-defense keyboard input preserves native activation of focused buttons.
 Selected placement, upgrade, restart and wave behavior are smoke-tested in
 headless Chromium, not on physical devices.
 
-The optional Chromium smoke suite also opens bundled single-file runner and
-dungeon builds, in addition to their split-file projects.
+The optional Chromium smoke suite also opens single-file bundles for all eleven
+listed projects, in addition to their split-file projects.
 
 Dungeon gem collection removes collected items in place using a reviewed
 array-filter helper.
