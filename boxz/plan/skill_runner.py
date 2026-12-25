@@ -41,6 +41,7 @@ NEW_REVIEWED = {
         'create_squash_spring': 'f8a0e73b0f3acfcd8126741c6361f17280dc5d0d10043d6f0bd1342a65120b8f',
     },
     'Game Architecture Skill Library.txt': {
+        'create_entity_manager': '0ca07eedd5b621004b45cfc4d0620b9a459ab4f9e35aa6d7a7c57f1823db92c7',
         'create_event_emitter': '1f57fe0fee6287922572f15f2efba8561c5bb35652c363566ca1d115170569d1',
         'create_fsm': '3974b044a22eba548aa5325dc71181662c973d48d5bf90ad0f847976db4c31de',
         'create_id_generator': '87fa0e98c3314a9afa55e32b165efcf18d566afc4392624f75a8a66a75478505',
@@ -57,6 +58,9 @@ NEW_REVIEWED = {
         'create_offscreen_canvas': '77987eb7bd92bd9d97d1755d94bd7fb191cb650faff874dcb7d168ec65367f71',
     },
     'JS Fundamentals and Math Skill Library.txt': {
+        'distance_between': '30dc84bdc2d9739f5cc04e78b9bc515dac4d8363d1ac0e1413f9025b5d0912af',
+        'vec2_add_sub': '95bc12a39d0f94304afddad654497cf93fdabd9bd294ec9c29a3344b75dbea1b',
+        'vec2_normalize': 'e88a390e74035ff7b29e67d3c913bed7bb7f8cfe94b0f1432d36aa506d8d8b45',
         'clamp_value': 'e2af86aa064626a9eb89017a74c28a03101ae066ed2f741c610c7b1757fabd19',
         'lerp_value': '36a122c8a67f706271a2315d717ac27fcdbeb19a4124a9c580b0e23c580759a5',
         'safe_number': '3ff900090a6844983beddc82de4bf297899dc0a80b17a5379659492056f9c9bd',
@@ -97,6 +101,8 @@ def _resolve(registry, pins, source):
         code = skill.fields.get('IMPLEMENTATION', '')
         if not skill.fields.get('LANGUAGE', '').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest() != expected:
             raise ValueError(f'{sid} changed; review required')
+        if sid == 'distance_between':
+            code = 'const pointDistance = (() => {\n' + code + '\nreturn distance;\n})();'
         parts.append(f'// Reviewed source: {source} / {sid}\n{code}')
     return '\n\n'.join(parts)
 
@@ -126,7 +132,7 @@ def reviewed_code(registry=None, registries=None):
     return '\n\n'.join(parts)
 
 
-HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Endless Runner</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Endless Runner</h1><p>Jump over obstacles and collect coins. Press Space, ↑, W or the Jump button. Press R to restart.</p><canvas id="game" width="720" height="360" aria-label="Endless runner game"></canvas><p id="status" aria-live="polite">Ready</p><div id="hud" aria-label="Current score"></div><button id="jump">Jump</button> <button id="restart">Restart</button></main><script src="game.js"></script></body></html>'''
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Endless Runner</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Endless Runner</h1><p>Jump over obstacles and collect coins; nearby coins are attracted to you. Press Space, ↑, W or the Jump button. Press R to restart.</p><canvas id="game" width="720" height="360" aria-label="Endless runner game"></canvas><p id="status" aria-live="polite">Ready</p><div id="hud" aria-label="Current score"></div><button id="jump">Jump</button> <button id="restart">Restart</button></main><script src="game.js"></script></body></html>'''
 CSS = '''*{box-sizing:border-box}body{font:16px system-ui;background:#172033;color:#f8fafc;margin:0}main{max-width:760px;margin:auto;padding:1rem}canvas{width:100%;height:auto;display:block;border-radius:8px;background:#93c5fd}button{font:inherit;padding:.75rem 1.25rem;touch-action:manipulation;cursor:pointer}'''
 JS = r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
@@ -144,10 +150,23 @@ let best=Math.max(0,safeNumber(bestSlot.load().best));
 const ids=createIdGen(),score=createGameState(),coyote=createCoyoteTime(.1),buffer=createInputBuffer(.12),squash=createSquashSpring(),spawnTimer=createTimer(1.4);
 const runnerAnim=createSpriteAnimator({run:{row:0,frames:4,fps:8,loop:true}});
 const obstaclePool=createPool(()=>({}), (obj,data)=>Object.assign(obj,data),8);
-const obstacles=[],coins=[],passedObstacles=new Set();
+const obstacles=[],coinEntities=createEntityManager(),coins=coinEntities.list(),passedObstacles=new Set();
 const events=createEventEmitter();let floating=createFloatingText();
 events.on('coin',coin=>{score.addScore(25);if(!reducedMotion)floating.spawn(coin.x,coin.y,'+25','#facc15');});
 events.on('obstaclePassed',()=>score.addScore(10));
+function makeCoin(x,y){return {x,y,radius:10,dead:false,
+ update(dt){
+  this.x-=speed*dt;
+  const center={x:player.x+player.width/2,y:player.y+player.height/2};
+  if(pointDistance(this,center)<70){
+   const dir=vecNormalize(vecSub(center,this)),next=vecAdd(this,{x:dir.x*90*dt,y:dir.y*90*dt});
+   this.x=next.x;this.y=next.y;
+  }
+  if(this.x+this.radius<0)this.dead=true;
+  else if(circleRectOverlap(this,player)){this.dead=true;events.emit('coin',this);}
+ },
+ draw(c){drawCircle(c,this.x,this.y,this.radius,'#facc15','#a16207');}
+};}
 let player,distance=0,speed=220,previousGround=true;
 const machine=createFSM({
   ready:{enter(){statusEl.textContent='Ready — jump to start.';canvas.classList.remove('anim-shake');if(!reducedMotion)replayCssAnim(jumpButton,'anim-pulse');}},
@@ -155,7 +174,7 @@ const machine=createFSM({
   over:{enter(){statusEl.textContent=`Game over. Score ${Math.floor(score.get().score)}. Best ${best}. Restart to play again.`;if(!reducedMotion){replayCssAnim(statusEl,'anim-pop-in');replayCssAnim(canvas,'anim-shake');}}}
 },'ready');
 function clearObstacles(){for(const item of obstacles)obstaclePool.release(item);obstacles.length=0;}
-function reset(){clearObstacles();passedObstacles.clear();coins.length=0;floating=createFloatingText();ids.reset();score.reset();distance=0;speed=220;
+function reset(){clearObstacles();passedObstacles.clear();coinEntities.clear();floating=createFloatingText();ids.reset();score.reset();distance=0;speed=220;
  player={x:100,y:ground-36,width:28,height:36,vx:0,vy:0,onGround:true};
  coyote.consume();buffer.consume();squash.pop(1,1);spawnTimer.reset(1.4);previousGround=true;machine.set('ready');}
 function jump(){if(machine.current()==='over')return;if(machine.current()==='ready')machine.set('playing');buffer.press();}
@@ -177,7 +196,7 @@ function update(dt){
  if(spawnTimer.update(dt)){
    const height=randInt(24,52);
    obstacles.push(obstaclePool.get({id:ids.next(),x:W+20,y:ground-height,width:26,height,alive:true}));
-   coins.push({x:W+180,y:ground-70,radius:10,alive:true});
+   coinEntities.add(makeCoin(W+180,ground-70));
    spawnTimer.reset(randFloat(1.1,1.6));
  }
  for(const obstacle of obstacles){obstacle.x-=speed*dt;
@@ -186,9 +205,7 @@ function update(dt){
    else if(aabbOverlap(player,obstacle)){const points=Math.floor(score.get().score);if(points>best){best=points;bestSlot.save({best});}machine.set('over');break;}}
  compactAlive(obstacles,item=>item.alive);
  if(machine.current()!=='playing')return;
- for(const coin of coins){coin.x-=speed*dt;if(coin.x+coin.radius<0)coin.alive=false;
-   else if(circleRectOverlap(coin,player)){coin.alive=false;events.emit('coin',coin);}}
- compactAlive(coins,item=>item.alive);
+ coinEntities.update(dt);
 }
 function render(){
  const points=Math.floor(score.get().score);if(points!==shownScore){scoreBadge.set(points);shownScore=points;}
@@ -198,7 +215,7 @@ function render(){
  ctx.fillStyle='#166534';ctx.fillRect(0,ground,W,H-ground);drawLine(ctx,0,ground,W,ground,'#14532d',3);
  const mark=wrapCoord(-distance,40);ctx.fillStyle='#4ade80';for(let x=mark-40;x<W;x+=40)ctx.fillRect(x,ground+14,20,4);
  for(const o of cullToView(obstacles,{x:0,y:0,viewW:W,viewH:H})){drawRoundRect(ctx,o.x,o.y,o.width,o.height,4,'#b91c1c');}
- for(const coin of coins)drawCircle(ctx,coin.x,coin.y,coin.radius,'#facc15','#a16207');
+ coinEntities.draw(ctx);
  if(!reducedMotion)floating.draw(ctx);
  const scale=reducedMotion?{scaleX:1,scaleY:1}:squash.scale();ctx.save();ctx.translate(player.x+player.width/2,player.y+player.height);ctx.scale(scale.scaleX,scale.scaleY);ctx.fillStyle='#1d4ed8';ctx.fillRect(-player.width/2,-player.height,player.width,player.height);drawCircle(ctx,6,-player.height+10,3,'#fff');
  const leg=(reducedMotion||!player.onGround)?0:(runnerAnim.frame().col%2?3:-3);ctx.fillStyle='#172554';ctx.fillRect(-10,-5,7+leg,5);ctx.fillRect(3,-5,7-leg,5);ctx.restore();
