@@ -53,6 +53,11 @@ const urls = JSON.parse(process.argv[2]);
     assert.equal(await page.evaluate('document.activeElement.textContent'),'Restart','dialog focuses its restart button');
     await page.keyboard.press('Enter');assert.equal(await page.evaluate('machine.current()'),'playing','dialog restart works with keyboard');
     assert.equal(await blockDialog.isVisible(),false,'dialog closes on restart');
+    await page.evaluate(`fixedRunner.step=()=>{throw Error('simulated loop fault')};safeFrame(performance.now())`);
+    assert(await page.evaluate('fatal'),'loop fault stops the game');
+    await page.waitForTimeout(100);
+    assert((await page.locator('#status').innerText()).includes('Reload the page'),'recovery message remains visible');
+
 
 
 

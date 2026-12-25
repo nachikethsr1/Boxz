@@ -10,6 +10,7 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED={
+    'create_safe_loop_guard': '52355d1628a296d59f24d3eb4f630673a5e2059968f27b5145c72280fd45e1a3',
     'create_timer': '30fccccd02e8b8117a814c0a0cc75380151afb61451ad2712129c3bcc7977bfa',
     'create_time_scaler': '08add667369b17919e39180eec93f425e67b00a7d0709ee015e198d5b523cb4d',
     'check_piece_fit': '3e2f5e9348dec9a0adad540a68770c22e9528339dbe8c96a315094496f3c2cd4',
@@ -86,7 +87,7 @@ const colors=['#38bdf8','#facc15','#c084fc','#fb923c','#60a5fa','#4ade80','#fb71
 const COLS=10,ROWS=20,TILE=30;
 let gridCache=null;
 try{gridCache=bakeToOffscreenCanvas(canvas.width,canvas.height,c=>drawDebugGrid(c,canvas.width,canvas.height,TILE,'rgba(255,255,255,.08)'));}catch(_){}
-let board,piece,px,py,pieceId,score,lines,fallTime,fade,machine,shake,puffs,bus,effectsQueue,clearNotice,noticeTimer;
+let board,piece,px,py,pieceId,score,lines,fallTime,fade,machine,shake,puffs,bus,effectsQueue,clearNotice,noticeTimer,fatal=false;
 const gameOverDialog=createModalOverlay(document.getElementById('game-shell'),'Game over','Restart',()=>act('restart'));
 function newPiece(){
  pieceId=Math.floor(randomFloat(0,shapes.length));piece=shapes[pieceId].map(row=>row.slice());px=Math.floor((COLS-piece[0].length)/2);py=0;
@@ -117,6 +118,7 @@ machine=createGameStateMachine({
  gameover:{enter(){fade.fadeOut(.4);gameOverDialog.show(`Game over — score ${score}`);},update(dt){fade.update(dt)}}
 },'playing');
 function act(action){
+ if(fatal){if(action==='restart')window.location.reload();return;}
  if(action==='restart'){machine.setState('playing');return;}
  if(action==='pause'){if(machine.current()==='playing'||machine.current()==='playing_resume')machine.setState('paused');else if(machine.current()==='paused')machine.setState('playing_resume');return;}
  if(machine.current()!=='playing' && machine.current()!=='playing_resume')return;
@@ -140,13 +142,17 @@ function render(){
 controls.addEventListener('click',e=>{const btn=e.target.closest('button[data-action]');if(btn&&controls.contains(btn))act(btn.dataset.action);});
 window.addEventListener('keydown',e=>{if(['SELECT','INPUT','TEXTAREA'].includes(e.target?.tagName))return;if(e.target?.tagName==='BUTTON' && (e.code==='Space'||e.code==='Enter'))return;const keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'rotate',Space:'drop',KeyP:'pause',KeyR:'restart'};
  const a=keys[e.code];if(a){e.preventDefault();if(!e.repeat||['left','right','down'].includes(a))act(a);}});
-render();const fixedRunner=createFixedRunner(1/60,.05);let lastFrame=null;
-function frame(now){
+const fixedRunner=createFixedRunner(1/60,.05);let lastFrame=null;
+const safeFrame=withErrorGuard(now=>{
+ if(fatal)return;
  const elapsed=lastFrame===null?0:Math.max(0,(now-lastFrame)/1000);lastFrame=now;
  fixedRunner.step(elapsed,dt=>machine.update(timeScaler.apply(dt)));
- render();requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
+ render();requestAnimationFrame(safeFrame);
+},error=>{
+ fatal=true;console.error('Falling blocks loop stopped:',error);
+ status.textContent='The game stopped due to an error. Reload the page to restart.';
+});
+safeFrame(0);
 '''
 
 

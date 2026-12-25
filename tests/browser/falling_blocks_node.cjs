@@ -37,4 +37,6 @@ run('act("restart"); board[0]=Array(10).fill(1);newPiece()');assert.equal(read('
 run('machine.update(.5);render()');assert(status.textContent.includes('Game over'));
 run('act("restart")');assert(!read('gameOverDialog.el.open'),'restart closes dialog');assert.equal(read('machine.current()'),'playing');assert.equal(read('score'),0);
 assert(controls.listeners.click && win.listeners.keydown);
-console.log('Falling blocks movement, rotation, pause, lines, game-over and restart passed');
+run('fixedRunner.step=()=>{throw Error("simulated failure")};safeFrame(20)');assert(read('fatal'),'frame failure stops the game');
+assert(status.textContent.includes('Reload'),'user is told how to recover');run('safeFrame(30)');assert(status.textContent.includes('Reload'),'fatal loop does not keep running');
+console.log('Falling blocks movement, rotation, pause, lines, game-over, restart and loop guard passed');

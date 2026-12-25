@@ -1054,13 +1054,15 @@ EXPLANATION:
 Prevents a single buggy entity or frame from freezing the entire game engine.
 IMPLEMENTATION:
 function withErrorGuard(fn, onError = console.error) {
+  if (typeof fn !== 'function' || typeof onError !== 'function') throw new TypeError('Invalid error guard');
   let lastError = null;
   return (...args) => {
     try {
       return fn(...args);
     } catch (err) {
-      if (err.message !== lastError) {
-        lastError = err.message;
+      const message = err && typeof err.message === 'string' ? err.message : String(err);
+      if (message !== lastError) {
+        lastError = message;
         onError(err);
       }
       return undefined;

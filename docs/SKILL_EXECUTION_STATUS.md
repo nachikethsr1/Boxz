@@ -163,8 +163,8 @@ brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
 brick-breaker additions have Node DOM/canvas-stub tests; a separate
 headless-Chromium smoke test now covers selected brick-breaker behavior, but
-not full visual verification. Coverage currently reports 209 of 219 older uploaded skills
-connected; 10 remain unconnected. This is not general skill composition.
+not full visual verification. Coverage currently reports 210 of 219 older uploaded skills
+connected; 9 remain unconnected. This is not general skill composition.
 
 The dungeon also uses pinned floating combat text and a directional damage
 indicator. These provide feedback during combat, not a full effects system.
@@ -417,3 +417,5 @@ Shooter impact effects use a bounded cosmetic queue; damage and scoring remain i
 Dungeon switches floor-specific weather through a scene manager when loading or changing floors.
 
 Shooter has an optional target lock that holds aim on one enemy until it is defeated, then reacquires.
+
+A falling-block loop error stops further frames and presents a reload recovery message instead of failing silently.
