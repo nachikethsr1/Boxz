@@ -61,6 +61,8 @@ NEW_REVIEWED = {'AI and Game Logic Skill Library.txt': {
     'ai_bfs_grid_path': '95b633a7664d0d3420b3520922bb841f7fee3c9c73af8eed733eb0b2bc788ff7',
     'ai_in_range': 'ddbbafe4e08ec23a433ac05c10d5f93fd269b15a0ea7d368fa57f6ec3716c561',
     'create_grid_neighbors': '7acdd6247480404368da2a974e94e0c9f9fbcf4d843f844bbddd6ed93bc848c6',
+}, 'JS Fundamentals and Math Skill Library.txt': {
+    'remove_from_array': 'c40143bd0d68d5876832c83033aba01d3d3bd6466673320153f93d0cea9775f0',
 }, 'Game Loops and Rendering Skill Library.txt': {
     'create_camera_2d': 'd3cebc95319e88b0c330b9c5d1ac631176dd96a3b6f36f3cce280fc5ef17f896',
     'apply_camera_transform': '8f769079ea9fafe8c7daae4a0aa0748a7482e77ffe7ecee34a25269131c1c48a',
@@ -241,8 +243,8 @@ function move(dc,dr){
  if(dc||dr)facingAngle=Math.atan2(dr,dc);
  if(guard.alive&&guard.col===col&&guard.row===row){guard.hp--;combatText.spawn((guard.col+.5)*TILE,(guard.row+.5)*TILE,'-1','#facc15');if(guard.hp<=0)guard.alive=false;}
  else {player.col=col;player.row=row;}
- const gemIndex=gems.findIndex(g=>g.col===player.col&&g.row===player.row);
- if(gemIndex!==-1){gems.splice(gemIndex,1);gemsCollected++;combatText.spawn((player.col+.5)*TILE,(player.row+.5)*TILE,'+1 gem','#67e8f9');}
+ const collected=removeWhere(gems,g=>g.col===player.col&&g.row===player.row);
+ if(collected){gemsCollected+=collected;combatText.spawn((player.col+.5)*TILE,(player.row+.5)*TILE,`+${collected} gem`,'#67e8f9');}
  if(player.col===level.goal.col&&player.row===level.goal.row){
   if(levels.next())loadLevel();else outcome='won';return;
  }

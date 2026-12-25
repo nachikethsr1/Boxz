@@ -85,6 +85,7 @@ assert(read('gems.length')>0,'test seed has at least one gem');
 run(`let chosen=gems[0];let neighbor=getOpenNeighbors(grid,chosen.col,chosen.row).find(p=>!(p.c===level.goal.col&&p.r===level.goal.row));
 player.col=neighbor.c;player.row=neighbor.r;guard.alive=false;move(chosen.col-player.col,chosen.row-player.row)`);
 assert.equal(read('gemsCollected'),1,'stepping onto a gem collects it');
+run('let values=[1,2,3,4];let removed=removeWhere(values,n=>n%2===0)');assert.equal(read('removed'),2);assert.equal(read('JSON.stringify(values)'), '[1,3]', 'in-place filtering preserves surviving order');
 run('resetGame()');assert.equal(read('gemsCollected'),0,'restart resets gem score');
 const before=read('JSON.stringify(grid)');seed.value='different seed';restart.emit('click');assert.notEqual(read('JSON.stringify(grid)'),before,'changing seed changes dungeon');
 // Keyboard input does not steal the seed field's R key.
