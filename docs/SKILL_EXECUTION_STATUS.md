@@ -305,3 +305,6 @@ so low-speed coasting reaches zero without reversing direction.
 
 Dungeon gem placement checks reachability with a validated source-specific BFS.
 The shooter HUD warns when a hostile projectile is within range.
+
+Runner obstacles have unique IDs used to award each passed-obstacle bonus
+only once; tracking is cleared when obstacles leave the screen or on restart.

@@ -90,6 +90,15 @@ const urls = JSON.parse(process.argv[2]);
     await page.waitForFunction("machine.current()==='playing' && player.y < ground-36",{timeout:3000});
     assert.equal(await page.locator('#jump').evaluate(e=>e.classList.contains('anim-pulse')),false,'ready cue stops when playing');
     await page.waitForFunction('obstacles.length>0',{timeout:4000});
+    const passedOnce=await page.evaluate(`(() => {
+      loop.stop();reset();machine.set('playing');
+      const id=ids.next();obstacles.push(obstaclePool.get({id,x:player.x-30,y:ground-30,width:26,height:30,alive:true}));
+      update(.01);const first=score.get().score;update(.01);
+      return {first,delta:score.get().score-first,tracked:passedObstacles.has(id)};
+    })()`);
+    assert(passedOnce.first>=10 && passedOnce.delta<1 && passedOnce.tracked,'obstacle bonus is awarded only once');
+    await page.evaluate('reset();loop.start();jump()');
+    await page.waitForFunction('obstacles.length>0',{timeout:4000});
     assert(await page.evaluate('runnerAnim.frame().col>=0 && runnerAnim.frame().col<4'),'runner animation advances within its clip');
     const beforeCoin=await page.evaluate('score.get().score');
     await page.evaluate('coins.push({x:player.x+14,y:player.y+18,radius:10,alive:true})');

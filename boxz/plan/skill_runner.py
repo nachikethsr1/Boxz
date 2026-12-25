@@ -144,9 +144,10 @@ let best=Math.max(0,safeNumber(bestSlot.load().best));
 const ids=createIdGen(),score=createGameState(),coyote=createCoyoteTime(.1),buffer=createInputBuffer(.12),squash=createSquashSpring(),spawnTimer=createTimer(1.4);
 const runnerAnim=createSpriteAnimator({run:{row:0,frames:4,fps:8,loop:true}});
 const obstaclePool=createPool(()=>({}), (obj,data)=>Object.assign(obj,data),8);
-const obstacles=[],coins=[];
+const obstacles=[],coins=[],passedObstacles=new Set();
 const events=createEventEmitter();let floating=createFloatingText();
 events.on('coin',coin=>{score.addScore(25);if(!reducedMotion)floating.spawn(coin.x,coin.y,'+25','#facc15');});
+events.on('obstaclePassed',()=>score.addScore(10));
 let player,distance=0,speed=220,previousGround=true;
 const machine=createFSM({
   ready:{enter(){statusEl.textContent='Ready — jump to start.';canvas.classList.remove('anim-shake');if(!reducedMotion)replayCssAnim(jumpButton,'anim-pulse');}},
@@ -154,7 +155,7 @@ const machine=createFSM({
   over:{enter(){statusEl.textContent=`Game over. Score ${Math.floor(score.get().score)}. Best ${best}. Restart to play again.`;if(!reducedMotion){replayCssAnim(statusEl,'anim-pop-in');replayCssAnim(canvas,'anim-shake');}}}
 },'ready');
 function clearObstacles(){for(const item of obstacles)obstaclePool.release(item);obstacles.length=0;}
-function reset(){clearObstacles();coins.length=0;floating=createFloatingText();ids.reset();score.reset();distance=0;speed=220;
+function reset(){clearObstacles();passedObstacles.clear();coins.length=0;floating=createFloatingText();ids.reset();score.reset();distance=0;speed=220;
  player={x:100,y:ground-36,width:28,height:36,vx:0,vy:0,onGround:true};
  coyote.consume();buffer.consume();squash.pop(1,1);spawnTimer.reset(1.4);previousGround=true;machine.set('ready');}
 function jump(){if(machine.current()==='over')return;if(machine.current()==='ready')machine.set('playing');buffer.press();}
@@ -179,7 +180,9 @@ function update(dt){
    coins.push({x:W+180,y:ground-70,radius:10,alive:true});
    spawnTimer.reset(randFloat(1.1,1.6));
  }
- for(const obstacle of obstacles){obstacle.x-=speed*dt;if(obstacle.x+obstacle.width<0){obstacle.alive=false;obstaclePool.release(obstacle);}
+ for(const obstacle of obstacles){obstacle.x-=speed*dt;
+   if(obstacle.x+obstacle.width<player.x && !passedObstacles.has(obstacle.id)){passedObstacles.add(obstacle.id);events.emit('obstaclePassed',obstacle);}
+   if(obstacle.x+obstacle.width<0){obstacle.alive=false;passedObstacles.delete(obstacle.id);obstaclePool.release(obstacle);}
    else if(aabbOverlap(player,obstacle)){const points=Math.floor(score.get().score);if(points>best){best=points;bestSlot.save({best});}machine.set('over');break;}}
  compactAlive(obstacles,item=>item.alive);
  if(machine.current()!=='playing')return;
