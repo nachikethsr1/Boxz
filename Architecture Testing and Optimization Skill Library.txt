@@ -348,9 +348,7 @@ function createTestRunner() {
   function expect(actual) {
     return {
       toBe(expected) {
-        if (actual !== expected) {
-          throw new Error(`Expected ${JSON.stringify(expected)} but got ${JSON.stringify(actual)}`);
-        }
+        if (!Object.is(actual, expected)) throw new Error(`Expected ${JSON.stringify(expected)} but got ${JSON.stringify(actual)}`);
       },
       toEqual(expected) {
         const a = JSON.stringify(actual), b = JSON.stringify(expected);
@@ -359,13 +357,22 @@ function createTestRunner() {
     };
   }
   return {
-    test(name, fn) { cases.push({ name, fn }); },
+    test(name, fn) {
+      if (typeof name !== 'string' || !name || typeof fn !== 'function' || cases.length >= 100) throw new TypeError('Invalid test case');
+      cases.push({ name, fn });
+    },
     run() {
       let passed = 0, failed = 0;
       const errors = [];
       for (const c of cases) {
-        try { c.fn(expect); passed++; }
-        catch (err) { failed++; errors.push({ name: c.name, error: err.message }); }
+        try {
+          const result = c.fn(expect);
+          if (result && typeof result.then === 'function') {
+            Promise.resolve(result).catch(() => {});
+            throw new TypeError('Async tests are not supported');
+          }
+          passed++;
+        } catch (err) { failed++; errors.push({ name: c.name, error: err?.message || String(err) }); }
       }
       return { passed, failed, total: cases.length, errors };
     }

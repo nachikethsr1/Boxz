@@ -144,6 +144,11 @@ const urls = JSON.parse(process.argv[2]);
     await page.click('#load');assert.equal(await page.evaluate('activeSeed'),'boxz');
 
     await page.goto(urls.shooter);await page.waitForSelector('canvas');
+    await page.click('#self-check');assert((await page.locator('#self-check-status').innerText()).includes('4/4 quick checks passed'),'quick checks run on request');
+    await page.evaluate('window.savedRectCheck=isPointInRect;isPointInRect=()=>false');await page.click('#self-check');
+    assert((await page.locator('#self-check-status').innerText()).includes('3/4 quick checks passed'),'quick-check failure is visible');
+    await page.evaluate('isPointInRect=window.savedRectCheck');
+
     await page.waitForFunction('healthKitImage instanceof HTMLImageElement && healthKitImage.complete',null,{timeout:3000});
     assert(await page.evaluate('healthKitImage.naturalWidth>0'),'embedded health kit art loads');
     assert(await page.evaluate(`(async()=>{try{await loadImageAsync('data:image/png;base64,invalid',1000);return false;}catch(_){return true;}})()`),'invalid image rejects');

@@ -163,8 +163,8 @@ brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
 brick-breaker additions have Node DOM/canvas-stub tests; a separate
 headless-Chromium smoke test now covers selected brick-breaker behavior, but
-not full visual verification. Coverage currently reports 217 of 219 older uploaded skills
-connected; 2 remain unconnected. This is not general skill composition.
+not full visual verification. Coverage currently reports 218 of 219 older uploaded skills
+connected; 1 remains unconnected. This is not general skill composition.
 
 The dungeon also uses pinned floating combat text and a directional damage
 indicator. These provide feedback during combat, not a full effects system.
@@ -431,3 +431,5 @@ Shooter offers opt-in survival encounters on restart, with bounded encounter bud
 Shooter also offers a canvas Pause/Resume control, with the native accessible Pause button and P shortcut retained.
 
 Shooter health-kit art is embedded locally, with vector fallback if image loading fails.
+
+Shooter includes an optional, explicitly limited quick-check button; it does not replace gameplay or device testing.

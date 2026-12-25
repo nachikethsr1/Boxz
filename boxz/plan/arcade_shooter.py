@@ -10,6 +10,7 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
+    'run_test_suite': 'ae0f15d79fa3ee58afd784ae0eae4b44e8c4249892255efe7fad53111937170e',
     'load_image_async': '37386b63c0f89811300884243f59032d22ba9f484f1df641b68b52d81ca8932d',
     'draw_ui_button': '96d41a12dfea1ad3404c8dcb43210ab1947558ceb00dd76b312de3c5f206f9ce',
     'hit_test_button_rect': '92f4de4a91afa6841cd6ce9e9f918c7af05499f779d06910fc6905e1e4e5b1d0',
@@ -158,7 +159,7 @@ def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str], str]
     return list(REVIEWED), '\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
 
-HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Enable target lock to keep aiming at one enemy until it is defeated. When injured, every fourth defeated enemy can drop a temporary green health kit. Avoid the solid barriers, survive three waves and defeat the boss, or choose survival mode and restart for endless encounters. P or the on-screen Pause control pauses; R restarts.</p><p id="status" aria-live="polite"></p><div id="health" class="hp-track" role="progressbar" aria-label="Lives" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5"><div id="health-fill" class="hp-fill"></div></div><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="pause" aria-pressed="false">Pause</button> <button id="target-lock" aria-pressed="false">Target lock: off</button> <button id="mode" aria-pressed="false">Survival: off (restart to apply)</button> <button id="sound">Sound: off</button> <button id="perf-toggle" aria-pressed="false">Show performance</button><p id="perf" hidden>Estimating frame rate…</p><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Enable target lock to keep aiming at one enemy until it is defeated. When injured, every fourth defeated enemy can drop a temporary green health kit. Avoid the solid barriers, survive three waves and defeat the boss, or choose survival mode and restart for endless encounters. P or the on-screen Pause control pauses; R restarts.</p><p id="status" aria-live="polite"></p><div id="health" class="hp-track" role="progressbar" aria-label="Lives" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5"><div id="health-fill" class="hp-fill"></div></div><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="pause" aria-pressed="false">Pause</button> <button id="target-lock" aria-pressed="false">Target lock: off</button> <button id="mode" aria-pressed="false">Survival: off (restart to apply)</button> <button id="sound">Sound: off</button> <button id="perf-toggle" aria-pressed="false">Show performance</button> <button id="self-check">Run quick checks</button><p id="self-check-status" aria-live="polite">Quick checks are limited; they do not verify full gameplay or device compatibility.</p><p id="perf" hidden>Estimating frame rate…</p><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
 CSS = '''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#101b34;border:2px solid #64748b}button{font:inherit;padding:.65rem;margin:.6rem 0}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}@media (any-pointer:coarse){#touch{display:block}}'''
 GLUE = r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status');
@@ -400,6 +401,15 @@ canvas.addEventListener('pointerleave',()=>{pauseHover=false;});
 canvas.addEventListener('pointerdown',event=>{
  if(event.pointerType==='mouse' && event.button!==0)return;
  if(outcome==='playing' && pausePoint(event)){event.preventDefault();togglePause();}
+});
+document.getElementById('self-check').addEventListener('click',()=>{
+ const checks=createTestRunner();
+ checks.test('Pause hitbox',expect=>expect(isPointInRect(canvasPause.x+1,canvasPause.y+1,canvasPause)).toBe(true));
+ checks.test('Outside hitbox',expect=>expect(isPointInRect(-1,-1,canvasPause)).toBe(false));
+ checks.test('Distance math',expect=>expect(vec2DistSq({x:0,y:0},{x:3,y:4})).toBe(25));
+ checks.test('Entity lifecycle',expect=>{const ecs=createEcsRegistry(),id=ecs.createEntity();ecs.addComponent(id,'probe',1);ecs.destroyEntity(id);expect(ecs.query('probe').length).toBe(0);});
+ const result=checks.run();
+ document.getElementById('self-check-status').textContent=`${result.passed}/${result.total} quick checks passed. Limited checks do not verify full gameplay or device compatibility.`;
 });
 pauseButton.addEventListener('click',togglePause);
 perfButton.addEventListener('click',()=>{perfEl.hidden=!perfEl.hidden;perfButton.setAttribute('aria-pressed',String(!perfEl.hidden));perfButton.textContent=perfEl.hidden?'Show performance':'Hide performance';});

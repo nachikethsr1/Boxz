@@ -8,7 +8,7 @@ class Target{
  appendChild(el){this.children.push(el)}
  setPointerCapture(){} releasePointerCapture(){} remove(){} setAttribute(){} getBoundingClientRect(){return {left:0,top:0,width:116,height:116}}
 }
-const win=new Target(), canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),sound=new Target(),pauseButton=new Target(),health=new Target(),healthFill=new Target(),perf=new Target(),perfButton=new Target(),lockButton=new Target(),modeButton=new Target();perf.hidden=true;
+const win=new Target(), canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),sound=new Target(),pauseButton=new Target(),health=new Target(),healthFill=new Target(),perf=new Target(),perfButton=new Target(),lockButton=new Target(),modeButton=new Target(),selfCheck=new Target(),checkStatus=new Target();perf.hidden=true;
 let radialGradients=0,cacheBlits=0,backgroundCanvases=0;
 const c2d=new Proxy({drawImage(){cacheBlits++},measureText:()=>({width:80}),createRadialGradient(){radialGradients++;return {addColorStop(){}}}},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
 canvas.width=720;canvas.height=420;canvas.getContext=()=>c2d;
@@ -20,7 +20,7 @@ win.AudioContext=class {constructor(){this.state='running';this.currentTime=0;th
  createBuffer(_channels,n){return {getChannelData:()=>new Float32Array(n)}}
  createBufferSource(){noises++;return {connect(){},start(){}};}
 };
-const nodes={game:canvas,status,restart,touch,sound,pause:pauseButton,health,'health-fill':healthFill,perf,'perf-toggle':perfButton,'target-lock':lockButton,mode:modeButton};
+const nodes={game:canvas,status,restart,touch,sound,pause:pauseButton,health,'health-fill':healthFill,perf,'perf-toggle':perfButton,'target-lock':lockButton,mode:modeButton,'self-check':selfCheck,'self-check-status':checkStatus};
 let pad=null,perfNow=0;
 const context=vm.createContext({console,performance:{now:()=>perfNow},window:win,navigator:{maxTouchPoints:1,getGamepads:()=>[pad]},document:{getElementById:id=>nodes[id],createElement:tag=>{if(tag==='canvas'){backgroundCanvases++;return {width:0,height:0,getContext:()=>c2d}}return new Target()}},
  requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
@@ -28,6 +28,11 @@ vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:5000});
 const read=x=>vm.runInContext(x,context,{timeout:5000});
 assert.equal(touch.children.length,5,'joystick and four touch controls');
+selfCheck.emit('click');assert(checkStatus.textContent.includes('4/4 quick checks passed'),'self-check runs four isolated cases');
+run('var savedRect=isPointInRect;isPointInRect=()=>false');selfCheck.emit('click');assert(checkStatus.textContent.includes('3/4 quick checks passed'),'self-check reports failing check');run('isPointInRect=savedRect');
+run('let runnerTest=createTestRunner();runnerTest.test("bad",()=>{throw "failure"});runnerTest.test("async",()=>Promise.resolve());var runnerResult=runnerTest.run()');
+assert.equal(read('runnerResult.failed'),2,'exceptions and asynchronous tests are not reported as passes');assert.throws(()=>run('runnerTest.test("",()=>{})'),/Invalid/);
+
 assert(!read('isPointInRect(NaN,0,canvasPause)'),'invalid coordinates rejected');
 let prevented=false;canvas.emit('pointerdown',{pointerType:'mouse',button:2,clientX:105,clientY:8,preventDefault(){prevented=true}});
 assert(!read('paused')&&!prevented,'secondary click does not pause');

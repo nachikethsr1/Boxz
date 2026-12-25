@@ -120,7 +120,7 @@ def test_encounter_director_pin_fails_closed():
         arcade_shooter.reviewed_code(registry)
 
 
-@pytest.mark.parametrize('skill_id', ['draw_ui_button', 'hit_test_button_rect', 'load_image_async'])
+@pytest.mark.parametrize('skill_id', ['draw_ui_button', 'hit_test_button_rect', 'load_image_async', 'run_test_suite'])
 def test_canvas_pause_controls_are_source_pinned(skill_id):
     registry = TextRegistry.load()
     skill = registry.skills[skill_id]
