@@ -180,6 +180,12 @@ const urls = JSON.parse(process.argv[2]);
     assert.equal(await page.locator('#game').evaluate(e=>e.classList.contains('anim-shake')),false,'reduced motion disables collision cue');
     await page.emulateMedia({reducedMotion:'no-preference'});
 
+    await page.goto(urls.runner_single);await page.waitForSelector('#jump');
+    await page.click('#jump');await page.waitForFunction("machine.current()==='playing'");
+    assert((await page.evaluate('document.styleSheets.length'))>0,'runner single-file styles are embedded');
+    await page.goto(urls.dungeon_single);await page.waitForSelector('canvas');
+    assert(await page.evaluate('findBfsPath(grid,player,level.goal).length>0'),'single-file dungeon remains playable');
+
     const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
     try {
       const phone=await mobile.newPage();phone.on('pageerror',e=>errors.push(e.message));

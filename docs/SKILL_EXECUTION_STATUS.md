@@ -349,3 +349,6 @@ implementation remains in use by the arena shooter.
 Tower-defense keyboard input preserves native activation of focused buttons.
 Selected placement, upgrade, restart and wave behavior are smoke-tested in
 headless Chromium, not on physical devices.
+
+The optional Chromium smoke suite also opens bundled single-file runner and
+dungeon builds, in addition to their split-file projects.

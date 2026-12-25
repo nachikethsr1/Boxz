@@ -10,6 +10,7 @@ import threading
 
 import pytest
 
+from boxz.app.server import inline_project
 from boxz.plan import arcade_shooter, brick_breaker, dungeon, grid_games, racing, skill_runner, falling_blocks, tower_defense
 
 
@@ -31,6 +32,11 @@ def test_generated_games_in_real_headless_chromium(tmp_path):
         'tower': tower_defense.build(tmp_path),
     }
     assert all(result.ok for result in plans.values()), {k: v.message for k, v in plans.items()}
+    # Exercise the same validated bundling path used for single-file downloads.
+    for name in ('runner', 'dungeon'):
+        root = plans[name].path
+        files = {filename: (root / filename).read_bytes() for filename in ('index.html', 'style.css', 'game.js')}
+        (root / 'single.html').write_bytes(inline_project(files))
     class QuietHandler(SimpleHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -40,6 +46,8 @@ def test_generated_games_in_real_headless_chromium(tmp_path):
     try:
         urls = {name: f'http://127.0.0.1:{server.server_port}/{result.path.name}/index.html'
                 for name, result in plans.items()}
+        for name in ('runner', 'dungeon'):
+            urls[name + '_single'] = f'http://127.0.0.1:{server.server_port}/{plans[name].path.name}/single.html'
         script = Path(__file__).parent / 'browser' / 'real_games.cjs'
         result = subprocess.run(['node', str(script), json.dumps(urls)], capture_output=True,
                                 text=True, timeout=45)
