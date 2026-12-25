@@ -12,6 +12,7 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
+    'ease_out_quad': '94e13a318255956b3178cbbc539e26764ac7383b27dbe6683c2e19a3a1497bf2',
     'create_weighted_picker': 'e5f7964da09bce166175da0e4ff85c306f2ca43bdd591eded69ddf09cc67c5ef',
     'create_sprite_animator': '8939d48fb46dd681a94ef7d0c6c68c6d41878addc2151c3dfb9d92f2758df455',
     'set_pixel_art_smoothing': '83c11256b324001a29832898140e3eb66af0473d27b019d024e5ea6cc69647b3',
@@ -233,6 +234,13 @@ function update(dt){
  if(machine.current()!=='playing')return;
  coinEntities.update(dt);
 }
+function warningOpacity(){
+ if(machine.current()!=='playing')return 0;
+ let nearest=Infinity;const front=player.x+player.width;
+ for(const obstacle of obstacles)if(obstacle.alive && obstacle.x>=front)nearest=Math.min(nearest,obstacle.x-front);
+ if(nearest>=180)return 0;
+ return reducedMotion?1:easeOutQuad(clamp(1-nearest/180,0,1));
+}
 function render(){
  const points=Math.floor(score.get().score);if(points!==shownScore){scoreBadge.set(points);shownScore=points;}
  clearCanvas(ctx,W,H,'#bfdbfe');ctx.save();const shakeOffset=reducedMotion?{x:0,y:0}:rewardShake.offset();ctx.translate(shakeOffset.x,shakeOffset.y);
@@ -246,6 +254,7 @@ function render(){
  const scale=reducedMotion?{scaleX:1,scaleY:1}:squash.scale();ctx.save();ctx.translate(player.x+player.width/2,player.y+player.height);ctx.scale(scale.scaleX,scale.scaleY);ctx.fillStyle='#1d4ed8';ctx.fillRect(-player.width/2,-player.height,player.width,player.height);drawCircle(ctx,6,-player.height+10,3,'#fff');
  const leg=(reducedMotion||!player.onGround)?0:(runnerAnim.frame().col%2?3:-3);ctx.fillStyle='#172554';ctx.fillRect(-10,-5,7+leg,5);ctx.fillRect(3,-5,7-leg,5);ctx.restore();ctx.restore();
  drawTextOutlined(ctx,`Score ${Math.floor(score.get().score)}  Best ${best}`,12,12);
+ const warning=warningOpacity();if(warning>0){ctx.save();ctx.globalAlpha=warning;drawTextOutlined(ctx,'OBSTACLE',W/2-46,12,{size:14});ctx.restore();}
  drawTextOutlined(ctx,'Speed',W-150,12,{size:14});drawBar(ctx,W-150,32,130,8,clamp((speed-config.initialSpeed)/(config.maxSpeed-config.initialSpeed),0,1),'#38bdf8');
 }
 const fixed=createFixedTimestep(),loop=createGameLoop(dt=>{fixed.step(dt,update);},render);

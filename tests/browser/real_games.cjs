@@ -211,6 +211,13 @@ const urls = JSON.parse(process.argv[2]);
     assert.equal(obstacleChoice.zero,'ok');assert(obstacleChoice.empty&&obstacleChoice.invalid,'invalid weighted input is rejected');
     assert.equal(obstacleChoice.spawn.type,'wide');assert.equal(obstacleChoice.spawn.width,42,'weighted selection controls spawned obstacle');
     assert(obstacleChoice.spawn.height<=34,'wide obstacle remains low');
+    const warning=await page.evaluate(`(() => {loop.stop();reset();machine.set('playing');
+      const obstacle={x:player.x+player.width+90,y:ground-30,width:26,height:30,alive:true};obstacles.push(obstacle);
+      const mid=warningOpacity();let drawn=false;const original=drawTextOutlined;drawTextOutlined=(c,t,...rest)=>{if(t==='OBSTACLE')drawn=true;return original(c,t,...rest)};
+      try{render();obstacle.x=player.x+player.width+200;const far=warningOpacity();return {mid,far,drawn};}
+      finally{drawTextOutlined=original;reset();loop.start();}})()`);
+    assert.equal(warning.mid,.75,'warning eases as danger approaches');assert.equal(warning.far,0);assert(warning.drawn,'warning is rendered');
+
 
     assert.equal(await page.evaluate('machine.current()'),'ready');
     assert.notEqual(await page.evaluate('getComputedStyle(document.body).overflow'),'hidden','normal page scrolling remains enabled');
@@ -279,6 +286,9 @@ const urls = JSON.parse(process.argv[2]);
     assert.equal(await page.evaluate('machine.current()'),'ready','focused button Space keeps native activation');
     await page.emulateMedia({reducedMotion:'reduce'});await page.reload();
     assert.equal(await page.evaluate('reducedMotion'),true);
+    assert.equal(await page.evaluate(`(() => {loop.stop();reset();machine.set('playing');obstacles.push({x:player.x+player.width+90,y:ground-30,width:26,height:30,alive:true});
+      const result=warningOpacity();reset();loop.start();return result;})()`),1,'reduced motion removes warning fade');
+
     assert.equal(await page.evaluate(`(() => {let calls=0;rewardShake.add=()=>calls++;events.emit('coin',{x:1,y:1});return calls;})()`),0,'reduced motion disables reward shake');
     assert.equal(await page.evaluate(`(() => {let radius=0;const original=drawCircle;
       drawCircle=(c,x,y,r)=>{radius=r};makeCoin(50,50).draw(ctx);drawCircle=original;return radius;})()`),10,'reduced motion keeps coin at full size');
