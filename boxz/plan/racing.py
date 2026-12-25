@@ -50,6 +50,7 @@ NEW_REVIEWED = {'2D Physics and Collision Skill Library.txt': {
 }, 'HTML and Canvas 2D Skill Library.txt': {
     'setup_hidpi_canvas': 'be28b4fc4774a29a940614c08ba40e8dd8a00a76d3151c13028e7a314289419e',
     'bind_canvas_resize': 'dab4eb64fd3f6874eeec34229d7c81f5c82df5d0da056401839a5a3387f5151f',
+    'load_image_asset': 'c872190209449400b026033546d04c1073804c2cc1535ee5b3525616d1699158',
 }, 'JS Fundamentals and Math Skill Library.txt': {
     'wrap_angle_diff': '7495e6510a666ac7a761e154e561d9cea5e6758aa0e573d64ddef21d97e94dda',
 }, 'Performance Optimization Skill Library.txt': {
@@ -109,6 +110,11 @@ GLUE=r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status');
 const WORLD_W=720,WORLD_H=480;
 const stopCanvasResize=bindCanvasResize(canvas,null,{width:WORLD_W,height:WORLD_H,responsive:true});
+// Self-contained decorative flag; gameplay keeps its vector marker if loading fails.
+let checkpointImage=null;
+const checkpointSvg='<svg xmlns="http://www.w3.org/2000/svg" width="22" height="28" viewBox="0 0 22 28"><path d="M4 2v24" stroke="#f8fafc" stroke-width="3"/><path d="M6 3h14l-4 6 4 6H6z" fill="#facc15" stroke="#713f12"/></svg>';
+loadImage('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(checkpointSvg)).then(image=>{checkpointImage=image;}).catch(()=>{});
+
 const perf=document.getElementById('perf'),fpsCounter=createFpsCounter();let lastFrame=null;
 const refreshFps=createIntervalTask(.5,()=>{perf.textContent=`Frame rate: ${fpsCounter.fps()} FPS (estimate)`;});
 const trackCache=createStaticCache(WORLD_W,WORLD_H,c=>{
@@ -174,6 +180,7 @@ function render(){
  ctx.clearRect(0,0,WORLD_W,WORLD_H);trackCache.blit(ctx,0,0,WORLD_W,WORLD_H);
  for(const skid of skids.toArray()){ctx.save();ctx.translate(skid.x,skid.y);ctx.rotate(skid.angle);ctx.fillStyle='rgba(15,23,42,.45)';ctx.fillRect(-4,-2,8,4);ctx.restore();}
  const cp=checkpoints[playerLap.state().nextCp];ctx.fillStyle='rgba(250,204,21,.55)';ctx.beginPath();ctx.arc(cp.x,cp.y,38,0,Math.PI*2);ctx.fill();
+ if(checkpointImage)ctx.drawImage(checkpointImage,cp.x-11,cp.y-14,22,28);
  drawMotionTrail(ctx,trail.toArray(),'#38bdf8',8);
  for(const [c,color] of [[player,'#38bdf8'],[rival,'#fb7185']]){
   drawDropShadow(ctx,c.x,c.y+12,14,5,.3);drawArrow(ctx,c.x,c.y,c.angle,16,color);

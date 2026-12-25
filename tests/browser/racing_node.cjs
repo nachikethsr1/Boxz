@@ -4,7 +4,8 @@ class Target{constructor(){this.listeners={};this.style={};this.children=[];this
 const win=new Target(),canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),perf=new Target();
 const c2d=new Proxy({},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});canvas.width=720;canvas.height=480;canvas.getContext=()=>c2d;
 const nodes={game:canvas,status,restart,touch,perf};let perfNow=0;let offscreenCreated=0;
-const context=vm.createContext({console,window:win,document:{getElementById:id=>nodes[id],createElement:tag=>{if(tag==='canvas'){offscreenCreated++;return {width:0,height:0,getContext:()=>c2d};}return new Target()}},performance:{now:()=>perfNow},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
+class StubImage {set src(value){this.onload();}}
+const context=vm.createContext({console,window:win,Image:StubImage,setTimeout,clearTimeout,document:{getElementById:id=>nodes[id],createElement:tag=>{if(tag==='canvas'){offscreenCreated++;return {width:0,height:0,getContext:()=>c2d};}return new Target()}},performance:{now:()=>perfNow},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
 vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:5000});const read=x=>vm.runInContext(x,context,{timeout:5000});
 assert.equal(touch.children.length,4);

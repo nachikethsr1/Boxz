@@ -81,6 +81,13 @@ const urls = JSON.parse(process.argv[2]);
 
 
     await page.goto(urls.racing);await page.waitForSelector('canvas');
+    await page.waitForFunction('checkpointImage instanceof HTMLImageElement && checkpointImage.complete',null,{timeout:3000});
+    assert(await page.evaluate('checkpointImage.naturalWidth>0'),'embedded checkpoint image loads');
+    assert(await page.evaluate(`(async () => {try {await loadImage('data:image/png;base64,not-an-image',1000);return false;} catch (_) {return true;}})()`),'bad image is rejected');
+    assert(await page.evaluate(`(async () => {const Original=window.Image;window.Image=class {set src(value) {}};
+      try {await loadImage('unused',20);return false;} catch (_) {return true;} finally {window.Image=Original;}})()`),'image loading times out');
+    assert(await page.evaluate(`(() => {checkpointImage=null;render();return true;})()`),'vector checkpoint survives image failure');
+
     const initialX=await page.evaluate('player.x');await page.keyboard.down('w');
     await page.waitForTimeout(350);await page.keyboard.up('w');
     assert((await page.evaluate('player.x'))>initialX,'keyboard accelerates car');

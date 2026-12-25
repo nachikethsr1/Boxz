@@ -57,7 +57,7 @@ def test_racing_physics_source_pin_fails_closed():
         racing.reviewed_new_code(registries=registries)
 
 
-@pytest.mark.parametrize('skill_id', ['setup_hidpi_canvas', 'bind_canvas_resize'])
+@pytest.mark.parametrize('skill_id', ['setup_hidpi_canvas', 'bind_canvas_resize', 'load_image_asset'])
 def test_canvas_source_pin_fails_closed(skill_id):
     registries = {name: TextRegistry.load([racing.ROOT / name]) for name in racing.NEW_REVIEWED}
     registry = registries['HTML and Canvas 2D Skill Library.txt']
