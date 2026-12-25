@@ -62,6 +62,8 @@ NEW_REVIEWED = {'2D Physics and Collision Skill Library.txt': {
     'pick_nearest_entity': 'd27680a3f3e3e3e03ef2432299e72108eb3316fb194c8139f4d5d3ee29834241',
     'ai_chase_target': '7f3e0fd66b8700042bfd8883a6f85c8b17f267aff4520aa3281a7605c5cc75db',
     'ai_flee_target': '7a5c17274f509896cbaa17a14de3f7031ad63546ee9a59a850f8cfb7eedf6e5f',
+}, 'Game Architecture Skill Library.txt': {
+    'create_scene_stack': 'a4c11d8fb0990f74eba10b9e20ed10d7de99b11722aba5257aa9d8eefe852be4',
 }, 'Mobile Controls and Touch Skill Library.txt': {
     'create_virtual_joystick': 'a99881757598d6dc75bf9b01590f5178bdb12f3b7652964b1d6597f975e69b50',
     'apply_joystick_deadzone': '0be1eb4d46d04d98cc521457d73d1c10bd0e389e29b2958f0c4e4cdd02ac1e55',
@@ -114,7 +116,7 @@ def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str], str]
     return list(REVIEWED), '\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
 
-HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Survive three waves and defeat the boss. R restarts.</p><p id="status" aria-live="polite"></p><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="sound">Sound: off</button><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Survive three waves and defeat the boss. P pauses and R restarts.</p><p id="status" aria-live="polite"></p><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="pause" aria-pressed="false">Pause</button> <button id="sound">Sound: off</button><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
 CSS = '''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#101b34;border:2px solid #64748b}button{font:inherit;padding:.65rem;margin:.6rem 0}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}@media (any-pointer:coarse){#touch{display:block}}'''
 GLUE = r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status');
@@ -126,9 +128,12 @@ const touch={left:createTouchButton(touchParent,'←',{right:'160px',bottom:'24p
   up:createTouchButton(touchParent,'↑',{right:'92px',bottom:'90px',size:'56px'}),
   down:createTouchButton(touchParent,'↓',{right:'92px',bottom:'24px',size:'56px'})};
 let player,enemies,bullets,hostile,waves,weapon,invuln,combo,powerups,particles,outcome;
-let shake,hitstop,squash,banner,elapsed,bulletPool,telemetry,spawnPending,spawnDelay,audio=null,soundEnabled=false;
-const soundButton=document.getElementById('sound');
+let shake,hitstop,squash,banner,elapsed,bulletPool,telemetry,spawnPending,spawnDelay,audio=null,soundEnabled=false,paused=false;
+const soundButton=document.getElementById('sound'),pauseButton=document.getElementById('pause');
+const scenes=createSceneStack();
+const pauseScene={render(c){c.save();c.fillStyle='rgba(2,6,23,.7)';c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle='#f8fafc';c.font='bold 28px system-ui';c.textAlign='center';c.fillText('PAUSED',canvas.width/2,canvas.height/2);c.restore();}};
 function resetGame(){
+  if(paused){scenes.pop();paused=false;pauseButton.setAttribute('aria-pressed','false');pauseButton.textContent='Pause';}
   player={x:360,y:210,radius:12,lives:5};enemies=[];bullets=[];hostile=[];
   telemetry=createTelemetryCounter();
   bulletPool=createObjectPool(()=>({}),(obj,source)=>{for(const key of Object.keys(obj))delete obj[key];Object.assign(obj,source);},32);
@@ -233,8 +238,14 @@ function render(){
   const state=weapon.state();telemetry.set('enemies',enemies.length);
   status.textContent=`Wave ${waves.wave()}/3 · Enemies ${telemetry.get('enemies')} · Score ${combo.score()} · Combo ×${combo.multiplier()} · Ammo ${state.ammo}/${state.magSize}`+
     (danger?' · Incoming projectile!':'')+(state.reloading?' · Reloading':'')+(powerups.isActive('spread')?' · Spread fire':'')+
-    (outcome==='won'?' · You win!':outcome==='lost'?' · Game over.':'');
+    (outcome==='won'?' · You win!':outcome==='lost'?' · Game over.':paused?' · Paused.':'');
 }
+function togglePause(){
+  if(outcome!=='playing')return;
+  if(paused){scenes.pop();paused=false;}else{scenes.push(pauseScene);paused=true;}
+  pauseButton.textContent=paused?'Resume':'Pause';pauseButton.setAttribute('aria-pressed',String(paused));
+}
+pauseButton.addEventListener('click',togglePause);
 document.getElementById('restart').addEventListener('click',resetGame);
 soundButton.addEventListener('click',()=>{
   if(soundEnabled){soundEnabled=false;soundButton.textContent='Sound: off';return;}
@@ -242,8 +253,8 @@ soundButton.addEventListener('click',()=>{
     audio.unlock();soundEnabled=true;soundButton.textContent='Sound: on';
   } catch (_) {soundEnabled=false;soundButton.textContent='Sound unavailable';}
 });
-window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyR'&&!e.repeat)resetGame();});
-resetGame();render();const loop=createFixedTimestepLoop(update,render);loop.start();
+window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyR'&&!e.repeat)resetGame();else if(e.code==='KeyP'&&!e.repeat)togglePause();});
+scenes.push({update,render});resetGame();scenes.render(ctx);const loop=createFixedTimestepLoop(dt=>scenes.update(dt),()=>scenes.render(ctx));loop.start();
 '''
 
 

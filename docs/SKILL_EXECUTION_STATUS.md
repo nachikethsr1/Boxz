@@ -163,8 +163,8 @@ brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
 brick-breaker additions have Node DOM/canvas-stub tests; a separate
 headless-Chromium smoke test now covers selected brick-breaker behavior, but
-not full visual verification. Coverage currently reports 189 of 219 older uploaded skills
-connected; 30 remain unconnected. This is not general skill composition.
+not full visual verification. Coverage currently reports 191 of 219 older uploaded skills
+connected; 28 remain unconnected. This is not general skill composition.
 
 The dungeon also uses pinned floating combat text and a directional damage
 indicator. These provide feedback during combat, not a full effects system.
@@ -186,14 +186,14 @@ visually verified.
 ### Ten-file mobile edition
 
 The ten newer libraries are inventoried separately because 17 IDs overlap
-older libraries and may have incompatible implementations. Sixty-three of their 100
+older libraries and may have incompatible implementations. Sixty-four of their 100
 entries are currently connected through fixed plans, with
 source-specific hash and dependency checks: `create_pause_toggle` controls
 pause/resume; `create_particle_burst` and `create_hit_flash` provide effects;
 `create_score_state`, `create_storage_slot`, and `create_action_registry`
 manage score/lives, browser-local best scores, and control dispatch. Their
 Node DOM/canvas-stub tests cover pause, restart and the effect trigger; a
-separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 37 edition entries are not connected.
+separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 36 edition entries are not connected.
 `python -m boxz.skills.coverage` reports this edition separately from the
 earlier 219 entries.
 
@@ -308,3 +308,12 @@ The shooter HUD warns when a hostile projectile is within range.
 
 Runner obstacles have unique IDs used to award each passed-obstacle bonus
 only once; tracking is cleared when obstacles leave the screen or on restart.
+
+Grid and falling-block controls preserve normal Enter and Space activation on
+focused buttons; keyboard board shortcuts still work away from buttons.
+
+The dungeon checks generated rooms for overlap before carving and rejects
+invalid layouts rather than continuing with inconsistent geometry.
+
+The arena shooter can pause with P or its Pause button. A scene stack freezes
+gameplay while drawing a pause overlay; restart also clears pause.

@@ -107,7 +107,7 @@ function render(){
  status.textContent=`Score ${score} · Lines ${lines}`+(machine.current()==='paused'?' · Paused':machine.current()==='gameover'?' · Game over':'');
 }
 controls.addEventListener('click',e=>{const btn=e.target.closest('button[data-action]');if(btn&&controls.contains(btn))act(btn.dataset.action);});
-window.addEventListener('keydown',e=>{const keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'rotate',Space:'drop',KeyP:'pause',KeyR:'restart'};
+window.addEventListener('keydown',e=>{if(e.target?.tagName==='BUTTON' && (e.code==='Space'||e.code==='Enter'))return;const keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'rotate',Space:'drop',KeyP:'pause',KeyR:'restart'};
  const a=keys[e.code];if(a){e.preventDefault();if(!e.repeat||['left','right','down'].includes(a))act(a);}});
 render();const loop=createFixedTimestepLoop(dt=>machine.update(dt),render);loop.start();
 '''

@@ -21,6 +21,14 @@ const urls = JSON.parse(process.argv[2]);
     await page.mouse.move(bounds.x+30,bounds.y+30);await page.mouse.down();
     await page.mouse.move(bounds.x+90,bounds.y+30);await page.mouse.up();
     assert.equal(await page.evaluate('cursor.c'),1,'real pointer drag moves grid cursor');
+    await page.focus('[data-action="restart"]');await page.keyboard.press('Space');
+    assert.equal(await page.evaluate('cursor.c'),0,'Space activates focused restart button');
+    await page.focus('[data-action="flag"]');await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate('flags[0][0]'),true,'Enter activates focused flag button');
+    await page.goto(urls.blocks);await page.waitForSelector('canvas');
+    await page.focus('[data-action="pause"]');await page.keyboard.press('Space');
+    assert.equal(await page.evaluate('machine.current()'),'paused','Space activates falling-block pause');
+    await page.keyboard.press('Enter');assert.equal(await page.evaluate('machine.current()'),'playing_resume','Enter resumes via button');
 
     await page.goto(urls.brick);await page.waitForSelector('canvas');
     await page.click('[data-action="launch"]');await page.waitForFunction('ballAnim.frameIndex()>0',{timeout:2000});await page.click('[data-action="pause"]');
@@ -67,6 +75,11 @@ const urls = JSON.parse(process.argv[2]);
     const playerX=await page.evaluate('player.x');await page.keyboard.down('d');
     await page.waitForTimeout(200);await page.keyboard.up('d');
     assert.notEqual(await page.evaluate('player.x'),playerX,'keyboard moves shooter');
+    await page.click('#pause');const pausedAt=await page.evaluate('elapsed');await page.waitForTimeout(150);
+    assert.equal(await page.evaluate('elapsed'),pausedAt,'shooter pause freezes simulation');
+    assert.equal(await page.locator('#pause').getAttribute('aria-pressed'),'true');
+    await page.click('#pause');assert.equal(await page.locator('#pause').getAttribute('aria-pressed'),'false');
+
     await page.evaluate("hostile=[{x:player.x+30,y:player.y,radius:3,life:1}];render()");
     assert((await page.locator('#status').innerText()).includes('Incoming projectile!'),'shooter warns about nearby projectile');
     const substepHit=await page.evaluate(`(() => {
@@ -149,6 +162,6 @@ const urls = JSON.parse(process.argv[2]);
 
     } finally {await mobile.close();}
     assert.deepEqual(errors,[],'no uncaught page errors');
-    console.log('Real headless Chromium: minesweeper, pointer drag, emulated touch, brick breaker, racing, dungeon, shooter, runner passed');
+    console.log('Real headless Chromium: minesweeper, pointer drag, emulated touch, brick breaker, racing, dungeon, shooter, runner, falling blocks passed');
   } finally {await context.close();await browser.close();}
 })().catch(e=>{console.error(e.stack||e);process.exitCode=1});

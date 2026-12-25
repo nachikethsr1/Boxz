@@ -13,6 +13,8 @@ REVIEWED = {
     'step_cellular_automata': 'a744e51f301220010b4a9702e2afa187ae1c7484e61fc93476db28a5390ce501',
     'place_poisson_points': 'adc6382c219fd8ebff75d02341a328450e3451a138996cc5ac3dfcac7f8e240f',
     'blend_height_moisture_biome': 'f0b558f5eab731370d0b74f1ddbf593ad80fb7a49045eceee70f2fa072b20afe',
+    'check_room_overlap': '5653703a669acdd54891722c48def7c8b17bb2c4c7868518af6f60dd3a5114a9',
+    'assert_game_invariant': 'e5f813da54b5b203fddafb41bcb449a19402f285851d2fa08ae408629b427916',
     'generate_bsp_rooms': 'fb4b0b63208f95d7937cb06b5206583060faa523887ba6259e3578dc08658cf9',
     'carve_room_on_grid': '08d89ae676803895a35ff792fb1c17ee8d0d5b7ca3457153812e3ca98204904d',
     'carve_corridor_l': 'fecbd75c8f7a8fd3c31592cf7c8c21414864a75297eb8943dcbb72a688660aa9',
@@ -114,6 +116,12 @@ let darkness,fogBands,embers,sceneTime,facingAngle,combatText,hitIndicator,gems,
 const saveSlot=createSaveSlot('boxz-dungeon-v1',{});
 function makeLevel(seed,stage){
  const rng=createSeededRng(seed+':'+stage),spec=generateBspDungeon(COLS,ROWS,6,rng);
+ // Reject an invalid authored or generated room layout before carving tiles.
+ for(let i=0;i<spec.rooms.length;i++)for(let j=i+1;j<spec.rooms.length;j++){
+  const a=spec.rooms[i],b=spec.rooms[j];
+  const overlap=doRoomsOverlap({x:a.x,y:a.y,width:a.w,height:a.h},{x:b.x,y:b.y,width:b.w,height:b.h},0);
+  if(!assertInvariant(!overlap,'Generated rooms must not overlap'))throw new Error('Invalid dungeon room overlap');
+ }
  let map=Array.from({length:ROWS},()=>Array(COLS).fill(1));
  for(const room of spec.rooms)carveGridRect(map,room.x,room.y,room.w,room.h,0);
  for(const c of spec.corridors)carveCorridorL(map,c.x1,c.y1,c.x2,c.y2,0,true);

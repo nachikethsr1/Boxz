@@ -133,6 +133,7 @@ controlsEl.addEventListener('click', e => {
   if (btn && controlsEl.contains(btn)) action(btn.dataset.action);
 });
 window.addEventListener('keydown', e => {
+  if (e.target?.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return;
   const keys = {ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',
     KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right',KeyZ:'undo',KeyY:'redo',KeyR:'restart',KeyF:'flag',Enter:'select',Space:'select'};
   const name = keys[e.code];

@@ -58,6 +58,9 @@ run(`for(let i=0;i<100;i++)for(let stage=1;stage<=2;stage++){
   if((g.col===f.start.col&&g.row===f.start.row)||(g.col===f.goal.col&&g.row===f.goal.row)||(g.col===f.spawn.col&&g.row===f.spawn.row))throw Error('gem conflicts with marker');
  }
 }`);
+run(`const originalBsp=generateBspDungeon;generateBspDungeon=()=>({rooms:[{x:1,y:1,w:5,h:5},{x:3,y:3,w:5,h:5}],corridors:[]})`);
+assert.throws(()=>run('makeLevel("overlap",1)'),/room overlap/,'overlapping generated rooms rejected');
+run('generateBspDungeon=originalBsp');
 run('let gemPathCalls=0;const originalGemPath=bfsPath;bfsPath=(...a)=>{gemPathCalls++;return originalGemPath(...a)};makeLevel("gem-check",1)');assert(read('gemPathCalls')>0,'gem placement checks BFS reachability');
 run('let caveCalls=0;const originalCave=smoothCaveGrid;smoothCaveGrid=(...a)=>{caveCalls++;return originalCave(...a)};makeLevel("cave-test",2)');assert.equal(read('caveCalls'),2,'second floor uses cave smoothing');
 assert.equal(read('JSON.stringify(makeLevel("repeat",1))'),read('JSON.stringify(makeLevel("repeat",1))'),'seed and gems are deterministic');

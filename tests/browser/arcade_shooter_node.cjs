@@ -8,7 +8,7 @@ class Target{
  appendChild(el){this.children.push(el)}
  setPointerCapture(){} releasePointerCapture(){} remove(){} setAttribute(){} getBoundingClientRect(){return {left:0,top:0,width:116,height:116}}
 }
-const win=new Target(), canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),sound=new Target();
+const win=new Target(), canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),sound=new Target(),pauseButton=new Target();
 let radialGradients=0;
 const c2d=new Proxy({measureText:()=>({width:80}),createRadialGradient(){radialGradients++;return {addColorStop(){}}}},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
 canvas.width=720;canvas.height=420;canvas.getContext=()=>c2d;
@@ -20,7 +20,7 @@ win.AudioContext=class {constructor(){this.state='running';this.currentTime=0;th
  createBuffer(_channels,n){return {getChannelData:()=>new Float32Array(n)}}
  createBufferSource(){noises++;return {connect(){},start(){}};}
 };
-const nodes={game:canvas,status,restart,touch,sound};
+const nodes={game:canvas,status,restart,touch,sound,pause:pauseButton};
 let pad=null;
 const context=vm.createContext({console,window:win,navigator:{maxTouchPoints:1,getGamepads:()=>[pad]},document:{getElementById:id=>nodes[id],createElement:()=>new Target()},
  requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
@@ -28,6 +28,12 @@ vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:5000});
 const read=x=>vm.runInContext(x,context,{timeout:5000});
 assert.equal(touch.children.length,5,'joystick and four touch controls');
+pauseButton.emit('click');assert(read('paused'),'pause button pauses scene');
+const pausedElapsed=read('elapsed');run('scenes.update(.05)');assert.equal(read('elapsed'),pausedElapsed,'paused scene does not update gameplay');
+pauseButton.emit('click');assert(!read('paused'),'pause button resumes scene');
+run('scenes.update(.05)');assert(read('elapsed')>pausedElapsed,'gameplay resumes');
+pauseButton.emit('click');restart.emit('click');assert(!read('paused'),'restart clears pause');
+
 assert.equal(read('pickWeightedEntry([{weight:0},{weight:2,item:"yes"}],()=>0).item'),'yes','zero weights cannot be chosen');
 assert.equal(read('pickWeightedEntry([{weight:Infinity}],()=>0)'),null,'nonfinite weights ignored');
 assert.throws(()=>run('pickWeightedEntry([{weight:1}],()=>1)'),/random/);
