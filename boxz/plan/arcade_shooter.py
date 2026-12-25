@@ -10,6 +10,7 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
+    'create_encounter_director': '9267d37fe3dde624b89f99732a47341cdd89d26a52d00b98da19913b2be81010',
     'create_ecs_registry': 'ee91b3166202a4a03a7b1f36e3122992885d1763db88184c708e0a9a7a02a63d',
     'create_object_id_map': 'aac3ee47e054ac3bed1b1e1d8322671c020874a2b10d9cfca0ed833f7cb79541',
     'create_budgeted_queue': '776cef7999778c7bbcdce99b58d7083c0e211f9c8832884e9e1ad9a507f81255',
@@ -154,7 +155,7 @@ def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str], str]
     return list(REVIEWED), '\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
 
-HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Enable target lock to keep aiming at one enemy until it is defeated. When injured, every fourth defeated enemy can drop a temporary green health kit. Avoid the solid barriers, survive three waves and defeat the boss. P pauses and R restarts.</p><p id="status" aria-live="polite"></p><div id="health" class="hp-track" role="progressbar" aria-label="Lives" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5"><div id="health-fill" class="hp-fill"></div></div><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="pause" aria-pressed="false">Pause</button> <button id="target-lock" aria-pressed="false">Target lock: off</button> <button id="sound">Sound: off</button> <button id="perf-toggle" aria-pressed="false">Show performance</button><p id="perf" hidden>Estimating frame rate…</p><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Enable target lock to keep aiming at one enemy until it is defeated. When injured, every fourth defeated enemy can drop a temporary green health kit. Avoid the solid barriers, survive three waves and defeat the boss, or choose survival mode and restart for endless encounters. P pauses and R restarts.</p><p id="status" aria-live="polite"></p><div id="health" class="hp-track" role="progressbar" aria-label="Lives" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5"><div id="health-fill" class="hp-fill"></div></div><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="pause" aria-pressed="false">Pause</button> <button id="target-lock" aria-pressed="false">Target lock: off</button> <button id="mode" aria-pressed="false">Survival: off (restart to apply)</button> <button id="sound">Sound: off</button> <button id="perf-toggle" aria-pressed="false">Show performance</button><p id="perf" hidden>Estimating frame rate…</p><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
 CSS = '''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#101b34;border:2px solid #64748b}button{font:inherit;padding:.65rem;margin:.6rem 0}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}@media (any-pointer:coarse){#touch{display:block}}'''
 GLUE = r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status');
@@ -185,12 +186,13 @@ const touch={left:createTouchButton(touchParent,'←',{right:'160px',bottom:'24p
   up:createTouchButton(touchParent,'↑',{right:'92px',bottom:'90px',size:'56px'}),
   down:createTouchButton(touchParent,'↓',{right:'92px',bottom:'24px',size:'56px'})};
 let player,enemies,bullets,hostile,waves,weapon,invuln,combo,powerups,particles,outcome;
-let shake,hitstop,squash,banner,elapsed,bulletPool,telemetry,spawnPending,spawnDelay,effectsQueue,enemyRegistry,collectibles,defeatedCount,lockedId=null,lockEnabled=false,audio=null,soundEnabled=false,paused=false;
-const soundButton=document.getElementById('sound'),pauseButton=document.getElementById('pause'),lockButton=document.getElementById('target-lock');
+let shake,hitstop,squash,banner,elapsed,bulletPool,telemetry,spawnPending,spawnDelay,effectsQueue,enemyRegistry,collectibles,defeatedCount,director,mode='classic',survivalPreferred=false,lockedId=null,lockEnabled=false,audio=null,soundEnabled=false,paused=false;
+const soundButton=document.getElementById('sound'),pauseButton=document.getElementById('pause'),lockButton=document.getElementById('target-lock'),modeButton=document.getElementById('mode');
 const scenes=createSceneStack();
 const pauseScene={render(c){c.save();c.fillStyle='rgba(2,6,23,.7)';c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle='#f8fafc';c.font='bold 28px system-ui';c.textAlign='center';c.fillText('PAUSED',canvas.width/2,canvas.height/2);c.restore();}};
 function resetGame(){
   if(paused){scenes.pop();paused=false;pauseButton.setAttribute('aria-pressed','false');pauseButton.textContent='Pause';}
+  mode=survivalPreferred?'survival':'classic';director=createEncounterDirector({startBudget:15,budgetGrowth:2,cooldownSec:3,maxBudget:80});
   player={x:360,y:210,radius:12,lives:5};enemies=[];bullets=[];hostile=[];enemyRegistry=createIdRegistry();collectibles=createEcsRegistry();defeatedCount=0;lockedId=null;lockEnabled=false;lockButton.setAttribute('aria-pressed','false');lockButton.textContent='Target lock: off';
   telemetry=createTelemetryCounter();effectsQueue=createBudgetQueue(4,48);
   bulletPool=createObjectPool(()=>({}),(obj,source)=>{for(const key of Object.keys(obj))delete obj[key];Object.assign(obj,source);},32);
@@ -205,14 +207,15 @@ function resetGame(){
   },2);
 }
 function spawnWaveEnemy({wave,index,count}){
- const a=Math.PI*2*index/count,boss=wave===3 && index===0;
+ const a=Math.PI*2*index/count,boss=mode==='classic' && wave===3 && index===0;
+ const difficulty=mode==='survival'?Math.min(wave,20):wave;
  const archetype=boss?{type:'boss',hp:180,speed:38,radius:26,color:'#c084fc'}:pickWeightedEntry([
-  {type:'grunt',weight:5,hp:28+wave*7,speed:55,radius:14,color:'#fb7185'},
-  {type:'swift',weight:2,hp:20+wave*5,speed:78,radius:11,color:'#fbbf24'},
-  {type:'flocker',weight:2,hp:24+wave*5,speed:62,radius:11,color:'#e879f9'},
-  {type:'scout',weight:2,hp:25+wave*6,speed:55,radius:12,color:'#34d399'},
-  {type:'roamer',weight:1,hp:25+wave*6,speed:55,radius:12,color:'#22d3ee'},
-  {type:'armored',weight:1,hp:52+wave*10,speed:38,radius:17,color:'#a78bfa'}]);
+  {type:'grunt',weight:5,hp:28+difficulty*7,speed:55,radius:14,color:'#fb7185'},
+  {type:'swift',weight:2,hp:20+difficulty*5,speed:78,radius:11,color:'#fbbf24'},
+  {type:'flocker',weight:2,hp:24+difficulty*5,speed:62,radius:11,color:'#e879f9'},
+  {type:'scout',weight:2,hp:25+difficulty*6,speed:55,radius:12,color:'#34d399'},
+  {type:'roamer',weight:1,hp:25+difficulty*6,speed:55,radius:12,color:'#22d3ee'},
+  {type:'armored',weight:1,hp:52+difficulty*10,speed:38,radius:17,color:'#a78bfa'}]);
  const x=360+Math.cos(a)*340,y=210+Math.sin(a)*240;
  const anchorX=Math.max(30,Math.min(canvas.width-30,x)),anchorY=Math.max(30,Math.min(canvas.height-30,y));
  const enemy={x,y,vx:0,vy:0,maxSpeed:archetype.speed,
@@ -260,8 +263,22 @@ function update(rawDt){
     {x:joy.x+(pad?.lx||0),y:joy.y+(pad?.ly||0)});
   Object.assign(player,vec2Add(player,vec2Scale(direction,180*dt)));
   wrapScreenBounds(player,canvas.width,canvas.height,0);actorAgainstBarriers(player);updateHealthKits(dt);
-  if(waves.wave()>=3 && enemies.length===0 && spawnPending.length===0){outcome='won';return;}
-  const started=waves.update(enemies.length+spawnPending.length,dt);updateSpawns(dt);if(started){banner.show('Wave '+waves.wave());if(waves.wave()===2)powerups.activate('spread',10);}
+  if(mode==='classic'){
+    if(waves.wave()>=3 && enemies.length===0 && spawnPending.length===0){outcome='won';return;}
+    const started=waves.update(enemies.length+spawnPending.length,dt);updateSpawns(dt);
+    if(started){banner.show('Wave '+waves.wave());if(waves.wave()===2)powerups.activate('spread',10);}
+  } else {
+    director.update(dt,enemies.length+spawnPending.length);
+    if(!spawnPending.length && enemies.length<24){
+      const encounter=director.trySpawnEncounter((budget,wave)=>{
+        const count=Math.min(8,24-enemies.length,Math.max(1,Math.floor(budget/5)));
+        spawnPending=buildWaveSchedule({count,intervalSec:.2,startDelaySec:0,enemyType:'grunt'}).map(item=>({...item,wave,count}));
+        spawnDelay=spawnPending[0]?.delaySec||0;return count;
+      });
+      if(encounter)banner.show('Encounter '+encounter.wave);
+    }
+    updateSpawns(dt);
+  }
   let target=lockEnabled && lockedId!==null ? enemyRegistry.get(lockedId) : null,nearest=Infinity;
   if(target && (target.hp<=0 || !enemies.includes(target))){lockedId=null;target=null;}
   if(!target){
@@ -350,7 +367,8 @@ function render(){
   if(player.lives!==displayedLives){displayedLives=player.lives;healthEl.setAttribute('aria-valuenow',String(player.lives));healthFill.style.width=`${player.lives*20}%`;}
   const state=weapon.state();telemetry.set('enemies',enemies.length);
   const locked=lockEnabled && lockedId!==null ? enemyRegistry.get(lockedId) : null;
-  status.textContent=`Wave ${waves.wave()}/3 · Enemies ${telemetry.get('enemies')} · Score ${combo.score()} · Combo ×${combo.multiplier()} · Ammo ${state.ammo}/${state.magSize}`+
+  const phaseLabel=mode==='survival'?`Survival · Encounter ${director.wave()}`:`Wave ${waves.wave()}/3`;
+  status.textContent=`${phaseLabel} · Enemies ${telemetry.get('enemies')} · Score ${combo.score()} · Combo ×${combo.multiplier()} · Ammo ${state.ammo}/${state.magSize}`+
    (locked?` · Locked: ${locked.type||'enemy'}`:'')+
     (danger?' · Incoming projectile!':'')+(state.reloading?' · Reloading':'')+(powerups.isActive('spread')?' · Spread fire':'')+
     (outcome==='won'?' · You win!':outcome==='lost'?' · Game over.':paused?' · Paused.':'');
@@ -362,6 +380,7 @@ function togglePause(){
 }
 pauseButton.addEventListener('click',togglePause);
 perfButton.addEventListener('click',()=>{perfEl.hidden=!perfEl.hidden;perfButton.setAttribute('aria-pressed',String(!perfEl.hidden));perfButton.textContent=perfEl.hidden?'Show performance':'Hide performance';});
+modeButton.addEventListener('click',()=>{survivalPreferred=!survivalPreferred;modeButton.setAttribute('aria-pressed',String(survivalPreferred));modeButton.textContent=survivalPreferred?'Survival: on (restart to apply)':'Survival: off (restart to apply)';});
 lockButton.addEventListener('click',()=>{lockEnabled=!lockEnabled;lockedId=null;lockButton.setAttribute('aria-pressed',String(lockEnabled));lockButton.textContent=lockEnabled?'Target lock: on':'Target lock: off';});
 document.getElementById('restart').addEventListener('click',resetGame);
 soundButton.addEventListener('click',()=>{

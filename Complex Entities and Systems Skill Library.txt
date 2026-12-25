@@ -175,23 +175,23 @@ EXPLANATION:
 Builds threat budget over time and triggers encounters when active enemies drop low.
 IMPLEMENTATION:
 function createEncounterDirector(cfg = {}) {
-  let budget = cfg.startBudget ?? 20;
-  const growth = cfg.budgetGrowth ?? 8;
-  const cooldownSec = cfg.cooldownSec ?? 3.5;
-  let timer = 1.0, wave = 0;
+  const start = cfg.startBudget ?? 20, growth = cfg.budgetGrowth ?? 8;
+  const cooldownSec = cfg.cooldownSec ?? 3.5, maxBudget = cfg.maxBudget ?? 100;
+  if (![start, growth, cooldownSec, maxBudget].every(Number.isFinite) || start < 0 || growth < 0 || cooldownSec <= 0 || maxBudget < 5 || start > maxBudget) throw new RangeError('Invalid encounter configuration');
+  let budget = start, timer = 1, wave = 0;
   return {
     update(dt, activeCount = 0) {
-      budget += growth * dt;
+      if (!Number.isFinite(dt) || dt < 0 || !Number.isSafeInteger(activeCount) || activeCount < 0) throw new RangeError('Invalid encounter update');
+      budget = Math.min(maxBudget, budget + growth * dt);
       if (activeCount === 0 && timer > 0.35) timer = 0.35;
       timer = Math.max(0, timer - dt);
     },
     trySpawnEncounter(spawnFn) {
+      if (spawnFn !== undefined && typeof spawnFn !== 'function') throw new TypeError('Invalid spawn callback');
       if (timer > 0 || budget < 5) return null;
-      wave += 1;
-      const spent = Math.floor(budget * 0.65);
-      budget -= spent;
-      timer = cooldownSec;
-      const spawned = typeof spawnFn === 'function' ? spawnFn(spent, wave) : spent;
+      const spent = Math.max(5, Math.floor(budget * 0.65)), nextWave = wave + 1;
+      const spawned = spawnFn ? spawnFn(spent, nextWave) : spent;
+      wave = nextWave; budget -= spent; timer = cooldownSec;
       return { wave, spent, spawned };
     },
     wave: () => wave,

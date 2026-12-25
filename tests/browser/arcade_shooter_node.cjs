@@ -8,7 +8,7 @@ class Target{
  appendChild(el){this.children.push(el)}
  setPointerCapture(){} releasePointerCapture(){} remove(){} setAttribute(){} getBoundingClientRect(){return {left:0,top:0,width:116,height:116}}
 }
-const win=new Target(), canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),sound=new Target(),pauseButton=new Target(),health=new Target(),healthFill=new Target(),perf=new Target(),perfButton=new Target(),lockButton=new Target();perf.hidden=true;
+const win=new Target(), canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),sound=new Target(),pauseButton=new Target(),health=new Target(),healthFill=new Target(),perf=new Target(),perfButton=new Target(),lockButton=new Target(),modeButton=new Target();perf.hidden=true;
 let radialGradients=0,cacheBlits=0,backgroundCanvases=0;
 const c2d=new Proxy({drawImage(){cacheBlits++},measureText:()=>({width:80}),createRadialGradient(){radialGradients++;return {addColorStop(){}}}},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
 canvas.width=720;canvas.height=420;canvas.getContext=()=>c2d;
@@ -20,7 +20,7 @@ win.AudioContext=class {constructor(){this.state='running';this.currentTime=0;th
  createBuffer(_channels,n){return {getChannelData:()=>new Float32Array(n)}}
  createBufferSource(){noises++;return {connect(){},start(){}};}
 };
-const nodes={game:canvas,status,restart,touch,sound,pause:pauseButton,health,'health-fill':healthFill,perf,'perf-toggle':perfButton,'target-lock':lockButton};
+const nodes={game:canvas,status,restart,touch,sound,pause:pauseButton,health,'health-fill':healthFill,perf,'perf-toggle':perfButton,'target-lock':lockButton,mode:modeButton};
 let pad=null,perfNow=0;
 const context=vm.createContext({console,performance:{now:()=>perfNow},window:win,navigator:{maxTouchPoints:1,getGamepads:()=>[pad]},document:{getElementById:id=>nodes[id],createElement:tag=>{if(tag==='canvas'){backgroundCanvases++;return {width:0,height:0,getContext:()=>c2d}}return new Target()}},
  requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
@@ -61,6 +61,16 @@ assert.throws(()=>run('collectibles.addComponent(999,"position",{})'),/Unknown/)
 run('resetGame();player.lives=4;defeatedCount=3;waves={wave:()=>1,update:()=>false};enemies=[{x:80,y:80,vx:0,vy:0,maxSpeed:0,radius:10,hp:0,boss:false}];update(.01)');
 assert.equal(read('collectibles.query("position","healthKit").length'),1,'fourth defeated enemy drops a kit when injured');
 run('resetGame()');assert.equal(read('collectibles.query().length'),0,'restart clears kits');
+// Survival is opt-in and starts with a bounded encounter director.
+run('resetGame()');assert.equal(read('mode'),'classic');modeButton.emit('click');assert.equal(read('mode'),'classic','preference waits for restart');
+restart.emit('click');assert.equal(read('mode'),'survival');run('var originalHitPlayer=hitPlayer;hitPlayer=()=>{};for(let i=0;i<100;i++)update(.05);hitPlayer=originalHitPlayer');
+assert(read('director.wave()')>0,'survival starts encounters');assert(read('enemies.length+spawnPending.length')<=24,'survival enemy count is capped');
+run('render()');assert(status.textContent.includes('Survival · Encounter'),'survival status identifies mode');
+run('let directorProbe=createEncounterDirector({startBudget:5,budgetGrowth:10,cooldownSec:1,maxBudget:20});directorProbe.update(100,0)');
+assert.equal(read('directorProbe.budget()'),20,'budget growth capped');
+assert.throws(()=>run('createEncounterDirector({cooldownSec:0})'),/Invalid/);assert.throws(()=>run('directorProbe.update(-1,0)'),/Invalid/);
+assert.equal(read('directorProbe.trySpawnEncounter((spent,wave)=>spent).wave'),1);assert.equal(read('directorProbe.trySpawnEncounter()'),null,'cooldown blocks immediate respawn');
+modeButton.emit('click');restart.emit('click');assert.equal(read('mode'),'classic','classic mode remains available');
 // Swift enemies pursue directly; armored enemies retreat when the player is close.
 run(`waves={wave:()=>1,update:()=>false};player.x=350;player.y=210;
 enemies=[{x:200,y:210,vx:0,vy:0,maxSpeed:80,radius:10,hp:100,type:'swift'},

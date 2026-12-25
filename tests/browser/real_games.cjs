@@ -144,6 +144,14 @@ const urls = JSON.parse(process.argv[2]);
     await page.click('#load');assert.equal(await page.evaluate('activeSeed'),'boxz');
 
     await page.goto(urls.shooter);await page.waitForSelector('canvas');
+    await page.click('#mode');assert.equal(await page.locator('#mode').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.evaluate('mode'),'classic','mode change waits for restart');
+    await page.click('#restart');assert.equal(await page.evaluate('mode'),'survival');
+    await page.waitForFunction('director.wave()>0 && enemies.length>0',null,{timeout:3000});
+    assert((await page.locator('#status').innerText()).includes('Survival · Encounter'),'survival status is visible');
+    assert(await page.evaluate('enemies.length+spawnPending.length<=24'),'encounters respect enemy cap');
+    await page.click('#mode');await page.click('#restart');assert.equal(await page.evaluate('mode'),'classic','classic mode restored');
+
     await page.waitForFunction('waves.wave()===1',{timeout:4000});
     assert(await page.evaluate('enemies.length+spawnPending.length>0'),'wave contains enemies');
     const playerX=await page.evaluate('player.x');await page.keyboard.down('d');
