@@ -19,6 +19,14 @@ run('levels.goTo(0);loadLevel()');assert.equal(read('floorScenes.currentName()')
 assert.throws(()=>run('floorScenes.switchTo("missing")'),/not found/);assert.equal(read('floorScenes.currentName()'),'floor-1','bad scene does not disturb active scene');
 
 assert(read('findBfsPath(grid,player,level.goal).length')>1,'exit is reachable');
+assert.throws(()=>run('getActiveChunkKeys(0,0,Infinity)'),/Invalid/);assert.throws(()=>run('getActiveChunkKeys(0,0,17)'),/Invalid/);
+assert(read(`(() => {for(let x=0;x<960;x+=31)for(let y=0;y<640;y+=37){
+  const cam={x,y},view={x:x-320,y:y-240,width:640,height:480};
+  for(let ax=0;ax<960;ax+=47)for(let ay=0;ay<640;ay+=51){
+   const actor={x:ax,y:ay,width:32,height:32};
+   if(cullVisibleEntities([actor],view,0).length&&!activeActors([actor],cam).length)return false;
+  }}return true;})()`),'chunk prefilter preserves all visible boundary actors');
+
 assert(read('fog[player.row][player.col]')===2,'player reveals tiles');
 // Pointer cancellation, blur, and short taps are represented safely.
 const dpadRight=touch.children[0].children[5];

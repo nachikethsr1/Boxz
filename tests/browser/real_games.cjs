@@ -114,6 +114,11 @@ const urls = JSON.parse(process.argv[2]);
 
     await page.goto(urls.dungeon);await page.waitForSelector('canvas');
     assert(await page.evaluate('findBfsPath(grid,player,level.goal).length>0'),'dungeon exit reachable');
+    const active=await page.evaluate(`(() => {const cam={x:(player.col+.5)*TILE,y:(player.row+.5)*TILE};
+      const actors=[{x:cam.x,y:cam.y,width:TILE,height:TILE},{x:cam.x+2000,y:cam.y,width:TILE,height:TILE}];
+      return activeActors(actors,cam).length;})()`);
+    assert.equal(active,1,'actor chunk prefilter keeps nearby and excludes distant actors');
+
     const floorEffects=await page.evaluate(`(() => {levels.goTo(1);loadLevel();let updates=0,draws=0;
       fogBands.update=()=>updates++;fogBands.draw=()=>draws++;update(.01);render();const cave=floorScenes.currentName();
       levels.goTo(0);loadLevel();return {cave,updates,draws,hall:floorScenes.currentName()};})()`);

@@ -63,10 +63,15 @@ EXPLANATION:
 Iterates cx and cy offsets in [-radiusChunks, +radiusChunks] to return active keys.
 IMPLEMENTATION:
 function getActiveChunkKeys(centerCx, centerCy, radiusChunks = 1) {
-  const r = Math.max(0, Math.floor(radiusChunks));
+  if (!Number.isSafeInteger(centerCx) || !Number.isSafeInteger(centerCy) ||
+      !Number.isSafeInteger(radiusChunks) || radiusChunks < 0 || radiusChunks > 16 ||
+      !Number.isSafeInteger(centerCx - radiusChunks) || !Number.isSafeInteger(centerCx + radiusChunks) ||
+      !Number.isSafeInteger(centerCy - radiusChunks) || !Number.isSafeInteger(centerCy + radiusChunks)) {
+    throw new RangeError('Invalid active chunk range');
+  }
   const out = [];
-  for (let dy = -r; dy <= r; dy++) {
-    for (let dx = -r; dx <= r; dx++) {
+  for (let dy = -radiusChunks; dy <= radiusChunks; dy++) {
+    for (let dx = -radiusChunks; dx <= radiusChunks; dx++) {
       out.push(`${centerCx + dx},${centerCy + dy}`);
     }
   }

@@ -38,6 +38,7 @@ REVIEWED = {
     'draw_tilemap_visible': 'db52a3292a92109509489feabb225e6cefcb4081432f667bbe14bf7495aa7df4',
     'screen_to_world': '1f99e51171e1244dacea4f907b85e1554e66218ed72dcd9fd136a84126dc255a',
     'apply_camera_transform': '3ff27c0ec4f80336004e25b2112251cf27b8584de39be2134ce7e8762fb29949',
+    'get_active_chunk_keys': 'a0f0d8605e719f911e657eb2fb85897b8577f5224e9468c9804dc99a47bd3e40',
     'compute_chunk_coords': 'ce0fb3efe7a1c1dc5f86bb03cfb26ed43847b9ea0774ddeac0ff32b28f400cdf',
     'cull_visible_entities': '84c395d77088d5a73b75b24aa60e103e71c9889aad76f8369741d7f9f5654ac2',
     'create_input_mapper': '678d0ffc70263c4ad4fe1fff5eb29b889bdd15c4b0dc9b8455ef37f73564e757',
@@ -281,6 +282,14 @@ function update(dt){
  }
  input.endFrame();
 }
+// Actors are at most one tile wide. The extra tile keeps boundary-straddling
+// actors in the active set before precise viewport culling.
+function activeActors(actors,cam){
+ const chunk=worldToChunk(cam.x,cam.y,256);
+ const radius=Math.ceil((Math.max(canvas.width,canvas.height)/2+TILE)/256);
+ const active=new Set(getActiveChunkKeys(chunk.cx,chunk.cy,radius));
+ return actors.filter(actor=>active.has(worldToChunk(actor.x,actor.y,256).key));
+}
 function render(){
  ctx.clearRect(0,0,canvas.width,canvas.height);
  const cam={x:(player.col+.5)*TILE,y:(player.row+.5)*TILE,zoom:1};
@@ -304,7 +313,7 @@ function render(){
  const entities=[{x:player.col*TILE,y:player.row*TILE,width:TILE,height:TILE,color:'#38bdf8'},
   ...(guard.alive&&fog[guard.row][guard.col]===2?[{x:guard.col*TILE,y:guard.row*TILE,width:TILE,height:TILE,color:'#fb7185'}]:[])];
  const view={x:cam.x-canvas.width/2,y:cam.y-canvas.height/2,width:canvas.width,height:canvas.height};
- drawYSorted(cullVisibleEntities(entities,view,0),e=>{ctx.fillStyle=e.color;ctx.fillRect(e.x+7,e.y+7,TILE-14,TILE-14);});
+ drawYSorted(cullVisibleEntities(activeActors(entities,cam),view,0),e=>{ctx.fillStyle=e.color;ctx.fillRect(e.x+7,e.y+7,TILE-14,TILE-14);});
  combatText.render(ctx);
  ctx.restore();
  const lightRadius=computeFlickerRadius(115,5,sceneTime);
