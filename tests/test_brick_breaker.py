@@ -46,8 +46,8 @@ def test_new_edition_coverage_is_source_qualified():
     from boxz.skills.coverage import report
     coverage = report()
     assert coverage['new_edition_total'] == 100
-    assert len(coverage['new_edition_connected']) == 90
-    assert len(coverage['new_edition_not_connected']) == 10
+    assert len(coverage['new_edition_connected']) == 91
+    assert len(coverage['new_edition_not_connected']) == 9
     assert not coverage['new_edition_issues']
     assert 'Game Architecture Skill Library.txt::create_pause_toggle' in coverage['new_edition_connected']
 

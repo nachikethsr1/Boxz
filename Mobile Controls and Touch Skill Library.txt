@@ -95,28 +95,41 @@ OUTPUTS: { isDown(), justPressed(), endFrame(), destroy() }
 IMPLEMENTATION:
 function createTouchActionButton(parent, label = 'A', opts = {}) {
   const size = opts.size ?? 68;
-  let down = false, pressed = false;
+  if (!Number.isFinite(size) || size <= 0 || size > 256) throw new RangeError('Invalid action button size');
+  let active = null, down = false, pressed = false;
   const el = document.createElement('button');
-  el.textContent = label;
-  Object.assign(el.style, {
+  el.type = 'button'; el.textContent = label;
+  if (opts.id) el.id = opts.id;
+  el.setAttribute('aria-label', opts.ariaLabel || label);
+  Object.assign(el.style, opts.inline ? { touchAction: 'manipulation' } : {
     position: 'fixed', right: opts.right || '24px', bottom: opts.bottom || '28px',
     width: `${size}px`, height: `${size}px`, borderRadius: '50%',
     background: opts.color || 'rgba(249, 115, 22, 0.8)', color: '#fff',
     border: '2px solid rgba(255,255,255,0.65)', font: '800 18px system-ui, sans-serif',
     touchAction: 'none', userSelect: 'none', zIndex: '20'
   });
-  const onDown = (e) => { e.preventDefault(); if (!down) pressed = true; down = true; };
-  const onUp = () => { down = false; };
-  el.addEventListener('pointerdown', onDown);
-  el.addEventListener('pointerup', onUp);
-  el.addEventListener('pointercancel', onUp);
-  el.addEventListener('pointerleave', onUp);
+  function press() { pressed = true; if (typeof opts.onPress === 'function') opts.onPress(); }
+  const onDown = e => {
+    if (active !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault(); active = e.pointerId; down = true; press();
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+  };
+  const onUp = e => { if (e.pointerId === active) { active = null; down = false; } };
+  const onBlur = () => { active = null; down = false; pressed = false; };
+  const onClick = e => { if (e.detail === 0) press(); };
+  el.addEventListener('pointerdown', onDown); el.addEventListener('lostpointercapture', onUp);
+  el.addEventListener('click', onClick);
+  window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp); window.addEventListener('blur', onBlur);
   parent.appendChild(el);
   return {
+    element: el,
     isDown: () => down,
     justPressed: () => pressed,
     endFrame() { pressed = false; },
-    destroy() { el.remove(); }
+    destroy() {
+      onBlur(); el.removeEventListener('pointerdown', onDown); el.removeEventListener('lostpointercapture', onUp); el.removeEventListener('click', onClick);
+      window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); window.removeEventListener('blur', onBlur); el.remove();
+    }
   };
 }
 USAGE:

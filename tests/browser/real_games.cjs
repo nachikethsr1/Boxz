@@ -217,6 +217,15 @@ const urls = JSON.parse(process.argv[2]);
       });
       await soundPage.goto(urls.runner);await soundPage.waitForSelector('#sound');
       assert.equal(await soundPage.evaluate('audioCreated'),0,'no audio context before consent');
+      const actionApi=await soundPage.evaluate(`(() => {let calls=0;const host=document.createElement('div');document.body.appendChild(host);
+        const button=createTouchActionButton(host,'Probe',{inline:true,onPress:()=>calls++});
+        button.element.dispatchEvent(new PointerEvent('pointerdown',{pointerId:70,button:0}));
+        const held=button.isDown();window.dispatchEvent(new PointerEvent('pointercancel',{pointerId:70}));
+        const released=!button.isDown(),buffered=button.justPressed();button.endFrame();
+        button.element.click();const keyboardClick=calls===2;button.destroy();
+        button.element.click();host.remove();return {held,released,buffered,keyboardClick,calls};})()`);
+      assert.deepEqual(actionApi,{held:true,released:true,buffered:true,keyboardClick:true,calls:2},'action button handles cancel, assistive click and cleanup');
+
       assert.equal(await soundPage.evaluate('hapticCalls.length'),0,'haptics are off by default');
       await soundPage.click('#haptics');assert.equal(await soundPage.locator('#haptics').getAttribute('aria-pressed'),'true');
       assert.equal(await soundPage.evaluate('hapticTap(100)'),false,'excessive vibration rejected');
@@ -267,7 +276,14 @@ const urls = JSON.parse(process.argv[2]);
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
       await phone.waitForFunction('pointerTracker.count()===0',{timeout:2000});
       await phone.goto(urls.runner);await phone.waitForSelector('#jump');
-      await phone.tap('#jump');await phone.waitForFunction("machine.current()==='playing' && player.y < ground-36",{timeout:2000});
+      await phone.evaluate('window.jumpCalls=0;window.originalJump=jump;jump=()=>{jumpCalls++;originalJump()}');
+      const jumpBox=await phone.locator('#jump').boundingBox(),jx=jumpBox.x+jumpBox.width/2,jy=jumpBox.y+jumpBox.height/2;
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:jx,y:jy,id:4}]});
+      assert.equal(await phone.evaluate('jumpAction.isDown()'),true,'touch action tracks press');
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await phone.waitForFunction("machine.current()==='playing' && player.y < ground-36",null,{timeout:2000});
+      assert.equal(await phone.evaluate('jumpAction.isDown()'),false,'touch action releases');
+      assert.equal(await phone.evaluate('jumpCalls'),1,'touch activation does not fire twice');
       await phone.tap('#restart');assert.equal(await phone.evaluate('machine.current()'),'ready','runner touch restart works');
 
     } finally {await mobile.close();}

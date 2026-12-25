@@ -70,6 +70,7 @@ NEW_REVIEWED = {
         'random_range': 'bfa4dc278c92c5076c20151f092dd80a2df36771f3dae8dcd19cdd808f2004e1',
     },
     'Mobile Controls and Touch Skill Library.txt': {
+        'create_action_touch_btn': 'ae86092fb704231fe35e382a0954af469cb1dc01e38b889b4d9a29d409196977',
         'trigger_haptic_tap': '47a565f0d095dfdb2aea5b26d2ac305c92d26bf535756d90511e012660fc6be9',
     },
     'Performance Optimization Skill Library.txt': {
@@ -139,11 +140,14 @@ def reviewed_code(registry=None, registries=None):
     return '\n\n'.join(parts)
 
 
-HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Endless Runner</title><link rel="stylesheet" href="style.css"></head><body><main id="game-shell" class="boxz-fullscreen"><h1>Endless Runner</h1><p>Jump over obstacles and collect coins; nearby coins are attracted to you. Press Space, ↑, W or the Jump button. Press R to restart.</p><canvas id="game" width="720" height="360" aria-label="Endless runner game"></canvas><div class="hud-layer"><div class="hud-interactive"><p id="status" aria-live="polite">Ready</p><div id="hud" aria-label="Current score"></div></div><div class="hud-interactive"><button id="jump">Jump</button> <button id="restart">Restart</button> <button id="sound" aria-pressed="false">Sound: off</button> <button id="haptics" aria-pressed="false">Vibration: off</button> <button id="fullscreen" aria-pressed="false">Fullscreen</button></div></div></main><script src="game.js"></script></body></html>'''
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Endless Runner</title><link rel="stylesheet" href="style.css"></head><body><main id="game-shell" class="boxz-fullscreen"><h1>Endless Runner</h1><p>Jump over obstacles and collect coins; nearby coins are attracted to you. Press Space, ↑, W or the Jump button. Press R to restart.</p><canvas id="game" width="720" height="360" aria-label="Endless runner game"></canvas><div class="hud-layer"><div class="hud-interactive"><p id="status" aria-live="polite">Ready</p><div id="hud" aria-label="Current score"></div></div><div id="runner-actions" class="hud-interactive"><button id="restart">Restart</button> <button id="sound" aria-pressed="false">Sound: off</button> <button id="haptics" aria-pressed="false">Vibration: off</button> <button id="fullscreen" aria-pressed="false">Fullscreen</button></div></div></main><script src="game.js"></script></body></html>'''
 CSS = '''*{box-sizing:border-box}body{font:16px system-ui;background:#172033;color:#f8fafc;margin:0}main{max-width:760px;margin:auto;padding:1rem}canvas{width:100%;height:auto;display:block;border-radius:8px;background:#93c5fd}button{font:inherit;padding:.75rem 1.25rem;touch-action:manipulation;cursor:pointer}'''
 JS = r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
-const statusEl=document.getElementById('status'),jumpButton=document.getElementById('jump'),soundButton=document.getElementById('sound');
+const statusEl=document.getElementById('status'),soundButton=document.getElementById('sound');
+const actionParent=document.getElementById('runner-actions');
+const jumpAction=createTouchActionButton(actionParent,'Jump',{id:'jump',inline:true,onPress:()=>jump()});
+const jumpButton=jumpAction.element;actionParent.prepend(jumpButton);
 const gameShell=document.getElementById('game-shell'),fullscreenButton=document.getElementById('fullscreen'),hapticsButton=document.getElementById('haptics');
 let hapticsEnabled=false;
 let soundEnabled=false,synth=null;
@@ -191,6 +195,7 @@ function reset(){clearObstacles();passedObstacles.clear();coinEntities.clear();f
 function jump(){if(machine.current()==='over')return;if(machine.current()==='ready')machine.set('playing');buffer.press();if(hapticsEnabled)hapticTap(12);}
 function restart(){reset();}
 function update(dt){
+ jumpAction.endFrame();
  if(!reducedMotion){squash.update(dt);floating.update(dt);}
  if(machine.current()!=='playing')return;
  if(!reducedMotion&&player.onGround)runnerAnim.update(dt);
@@ -251,7 +256,6 @@ soundButton.addEventListener('click',()=>{
  if(!synth.available()){soundButton.textContent='Sound unavailable';return;}
  synth.unlock();soundEnabled=true;soundButton.textContent='Sound: on';soundButton.setAttribute('aria-pressed','true');
 });
-jumpButton.addEventListener('click',jump);
 document.getElementById('restart').addEventListener('click',restart);
 document.addEventListener('keydown',event=>{if(event.target?.tagName==='BUTTON' && event.code==='Space')return;if(['Space','ArrowUp','KeyW','KeyR'].includes(event.code)){event.preventDefault();if(event.repeat)return;if(event.code==='KeyR')restart();else jump();}});
 reset();loop.start();
