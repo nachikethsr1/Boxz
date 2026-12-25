@@ -161,9 +161,10 @@ OUTPUTS: void
 IMPLEMENTATION:
 function withCamera(ctx, cam, drawWorldFn) {
   ctx.save();
-  ctx.translate(-Math.round(cam.x || 0), -Math.round(cam.y || 0));
-  drawWorldFn();
-  ctx.restore();
+  try {
+    ctx.translate(-Math.round(cam.x || 0), -Math.round(cam.y || 0));
+    drawWorldFn();
+  } finally { ctx.restore(); }
 }
 USAGE:
 withCamera(ctx, camera, () => drawEntities(ctx));
@@ -292,6 +293,8 @@ INPUTS: ctx, grid, tileSize, cam ({ x, y, viewW, viewH }), drawTileFn(ctx, tile,
 OUTPUTS: void
 IMPLEMENTATION:
 function drawVisibleTilemap(ctx, grid, tileSize, cam, drawTileFn) {
+  if (!Array.isArray(grid) || !grid.length || !Array.isArray(grid[0]) || !grid[0].length || grid.some(row => !Array.isArray(row) || row.length !== grid[0].length)) return;
+  if (!Number.isFinite(tileSize) || tileSize <= 0 || typeof drawTileFn !== 'function') throw new RangeError('Invalid tile drawing settings');
   const rows = grid.length, cols = grid[0].length;
   const startC = Math.max(0, Math.floor(cam.x / tileSize));
   const endC = Math.min(cols - 1, Math.ceil((cam.x + cam.viewW) / tileSize));

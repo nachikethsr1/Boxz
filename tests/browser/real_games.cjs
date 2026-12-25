@@ -64,6 +64,13 @@ const urls = JSON.parse(process.argv[2]);
     assert(await page.evaluate('findBfsPath(grid,player,level.goal).length>0'),'dungeon exit reachable');
     assert(await page.evaluate('level.gems.every(g=>findBfsPath(grid,level.start,g).length>0)'),'gems reachable');
     assert(await page.evaluate('level.gems.every(g=>bfsPath(grid,{c:level.start.col,r:level.start.row},{c:g.col,r:g.row}).length>0)'),'edition BFS finds each gem');
+    const mapPoint=await page.evaluate(`(() => {guard.alive=false;const n=getOpenNeighbors(grid,player.col,player.row)[0];
+      return {x:MAP_X+((n.c+.5)*TILE-Math.round(mapCamera.x))*MAP_SCALE,
+        y:MAP_Y+((n.r+.5)*TILE-Math.round(mapCamera.y))*MAP_SCALE};})()`);
+    const dungeonBox=await page.locator('#game').boundingBox();
+    await page.mouse.click(dungeonBox.x+mapPoint.x*dungeonBox.width/640,dungeonBox.y+mapPoint.y*dungeonBox.height/480);
+    assert((await page.evaluate('route.length'))>1,'minimap pointer selects an explored route');
+
     await page.click('#save');await page.waitForFunction("notice.includes('saved')");
     await page.fill('#seed','browser-test-seed');await page.click('#restart');
     assert.equal(await page.evaluate('activeSeed'),'browser-test-seed');

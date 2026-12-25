@@ -61,20 +61,32 @@ NEW_REVIEWED = {'AI and Game Logic Skill Library.txt': {
     'ai_bfs_grid_path': '95b633a7664d0d3420b3520922bb841f7fee3c9c73af8eed733eb0b2bc788ff7',
     'ai_in_range': 'ddbbafe4e08ec23a433ac05c10d5f93fd269b15a0ea7d368fa57f6ec3716c561',
     'create_grid_neighbors': '7acdd6247480404368da2a974e94e0c9f9fbcf4d843f844bbddd6ed93bc848c6',
+}, 'Game Loops and Rendering Skill Library.txt': {
+    'create_camera_2d': 'd3cebc95319e88b0c330b9c5d1ac631176dd96a3b6f36f3cce280fc5ef17f896',
+    'apply_camera_transform': '8f769079ea9fafe8c7daae4a0aa0748a7482e77ffe7ecee34a25269131c1c48a',
+    'draw_sorted_layers': '2e65f0715db06bf36f4c0cae3e135a883b93f7ff0b7689c82b80dac4e1aacf70',
+    'draw_tilemap_culled': '23923ddfe0df8d1fc5633ffe8e84c066d6bc98fd210a5156ca9de99750c5bf18',
+    'screen_to_world': '43f95471ea34a8dbca8f501af3189e71fe912c85af6fcb6ba0e266a6d2c4048a',
 }}
 
-def reviewed_new_code(registry=None):
-    filename = 'AI and Game Logic Skill Library.txt'
-    registry = registry or TextRegistry.load([ROOT / filename]); pins = NEW_REVIEWED[filename]
-    resolved = registry.resolve_dependencies(pins)
-    if not resolved['ok'] or resolved['order'] != list(pins):
-        raise ValueError('Dungeon AI dependencies changed or are unresolved; review required')
+def reviewed_new_code(registry=None, registries=None):
     parts = []
-    for sid, expected in pins.items():
-        skill = registry.get_skill(sid); code = skill.fields.get('IMPLEMENTATION', '')
-        if not skill.fields.get('LANGUAGE', '').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest() != expected:
-            raise ValueError(f'{sid} changed; review required')
-        parts.append('// Reviewed source: ' + filename + ' / ' + sid + '\n' + code)
+    for filename, pins in NEW_REVIEWED.items():
+        source = (registries[filename] if registries is not None else
+                  registry if registry is not None and filename == 'AI and Game Logic Skill Library.txt' else
+                  TextRegistry.load([ROOT / filename]))
+        resolved = source.resolve_dependencies(pins)
+        if not resolved['ok'] or resolved['order'] != list(pins):
+            raise ValueError('Dungeon dependencies changed or are unresolved; review required')
+        for sid, expected in pins.items():
+            skill = source.get_skill(sid); code = skill.fields.get('IMPLEMENTATION', '')
+            if not skill.fields.get('LANGUAGE', '').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest() != expected:
+                raise ValueError(f'{sid} changed; review required')
+            # The older renderer has the same function name and another interface.
+            # Isolate the edition renderer so neither definition replaces the other.
+            if sid == 'draw_tilemap_culled':
+                code = 'const drawEditionTilemap = (() => {\n' + code + '\nreturn drawVisibleTilemap;\n})();'
+            parts.append('// Reviewed source: ' + filename + ' / ' + sid + '\n' + code)
     return '\n\n'.join(parts)
 
 
@@ -99,7 +111,7 @@ def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str],str]:
         parts.append('// Original text skill: '+sid+'\n'+code)
     return list(REVIEWED),'\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
-HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Dungeon</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Seeded Dungeon</h1><p>Explore two generated floors, collect optional gems and reach the gold exit on each floor; walk into a red guard to attack. WASD or arrows move. Choose a seed and restart to generate a different dungeon.</p><label>Seed <input id="seed" value="boxz" maxlength="60"></label> <button id="restart">Restart</button> <button id="save">Save floor</button> <button id="load">Load floor</button><p>Saves use browser storage and restart the saved floor from its entrance.</p><p id="status" aria-live="polite"></p><canvas id="game" width="640" height="480" aria-label="Dungeon map"></canvas><p>On touchscreens, use the directional buttons at the bottom.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
+HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Dungeon</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Seeded Dungeon</h1><p>Explore two generated floors, collect optional gems and reach the gold exit on each floor; walk into a red guard to attack. WASD or arrows move. Click the minimap to mark a route through explored tiles. Choose a seed and restart to generate a different dungeon.</p><label>Seed <input id="seed" value="boxz" maxlength="60"></label> <button id="restart">Restart</button> <button id="save">Save floor</button> <button id="load">Load floor</button><p>Saves use browser storage and restart the saved floor from its entrance.</p><p id="status" aria-live="polite"></p><canvas id="game" width="640" height="480" aria-label="Dungeon map"></canvas><p>On touchscreens, use the directional buttons at the bottom.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
 CSS='''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:700px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#101827;border:2px solid #64748b}button,input{font:inherit;padding:.5rem}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}'''
 GLUE=r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status'),seedEl=document.getElementById('seed');
@@ -112,7 +124,8 @@ const touch={left:createTouchButton(touchParent,'←',{right:'160px',bottom:'24p
  up:createTouchButton(touchParent,'↑',{right:'92px',bottom:'90px',size:'56px'}),down:createTouchButton(touchParent,'↓',{right:'92px',bottom:'24px',size:'56px'})};
 const COLS=30,ROWS=20,TILE=32;
 let levels,level,grid,fog,player,guard,noise,memory,alert,outcome,moveCooldown,activeSeed,notice='';
-let darkness,fogBands,embers,sceneTime,facingAngle,combatText,hitIndicator,gems,gemsCollected;
+let darkness,fogBands,embers,sceneTime,facingAngle,combatText,hitIndicator,gems,gemsCollected,mapCamera,waypoint,route;
+const MAP_W=256,MAP_H=160,MAP_SCALE=.5,MAP_X=canvas.width-MAP_W*MAP_SCALE-10,MAP_Y=10;
 const saveSlot=createSaveSlot('boxz-dungeon-v1',{});
 function makeLevel(seed,stage){
  const rng=createSeededRng(seed+':'+stage),spec=generateBspDungeon(COLS,ROWS,6,rng);
@@ -163,7 +176,7 @@ function makeLevel(seed,stage){
 function loadLevel(){
  level=levels.current();grid=level.grid;player={...level.start,hp:5};gems=level.gems.map(g=>({...g}));
  guard={...level.spawn,hp:Math.ceil(2*computeDifficultyMult(level.stage)),alive:true,engaged:false,patrolStep:0};
- fog=Array.from({length:ROWS},()=>Array(COLS).fill(0));memory=createTargetMemory(4);alert=createAlertMeter(80,40);
+ fog=Array.from({length:ROWS},()=>Array(COLS).fill(0));waypoint=null;route=[];mapCamera=createCamera2D(MAP_W,MAP_H,COLS*TILE,ROWS*TILE);mapCamera.follow({x:(player.col+.5)*TILE,y:(player.row+.5)*TILE},1,1);memory=createTargetMemory(4);alert=createAlertMeter(80,40);
  noise=createValueNoise2D(1337+level.stage,4);moveCooldown=0;sceneTime=0;facingAngle=0;
  combatText=createFloatingTextSystem();hitIndicator=createHitIndicator();
  darkness=createDarknessLayer(canvas.width,canvas.height);fogBands=createFogBands(3,8);
@@ -182,6 +195,24 @@ function loadFloor(){
   seedEl.value=migrated.seed;resetGame();levels.goTo(migrated.stage-1);loadLevel();notice='Saved floor loaded from its entrance.';
  } catch (_) {notice='No valid saved floor is available.';}
 }
+function refreshRoute(){
+ if(!waypoint){route=[];return;}
+ if(player.col===waypoint.c && player.row===waypoint.r){waypoint=null;route=[];notice='Waypoint reached.';return;}
+ const known=grid.map((row,r)=>row.map((tile,c)=>fog[r][c] ? tile : 1));
+ route=bfsPath(known,{c:player.col,r:player.row},waypoint);
+ if(!route.length){waypoint=null;notice='No explored route to that tile.';}
+}
+function waypointAt(x,y){
+ if(outcome!=='playing'||x<MAP_X||x>=MAP_X+MAP_W*MAP_SCALE||y<MAP_Y||y>=MAP_Y+MAP_H*MAP_SCALE)return false;
+ const point=screenToWorld((x-MAP_X)/MAP_SCALE,(y-MAP_Y)/MAP_SCALE,{x:Math.round(mapCamera.x),y:Math.round(mapCamera.y)});
+ const c=Math.floor(point.x/TILE),r=Math.floor(point.y/TILE);
+ if(grid[r]?.[c]!==0||!fog[r]?.[c]){notice='Choose an explored floor tile.';return true;}
+ waypoint={c,r};refreshRoute();if(waypoint)notice='Waypoint set on explored map.';return true;
+}
+canvas.addEventListener('pointerdown',event=>{
+ const bounds=canvas.getBoundingClientRect();if(!bounds.width||!bounds.height)return;
+ waypointAt((event.clientX-bounds.left)*canvas.width/bounds.width,(event.clientY-bounds.top)*canvas.height/bounds.height);
+});
 function guardTurn(){
  if(!guard.alive)return;
  const inRange=isInRange({x:guard.col,y:guard.row},{x:player.col,y:player.row},6);
@@ -215,9 +246,10 @@ function move(dc,dr){
  if(player.col===level.goal.col&&player.row===level.goal.row){
   if(levels.next())loadLevel();else outcome='won';return;
  }
- guardTurn();updateFogOfWar(fog,[{col:player.col,row:player.row,vision:5}]);
+ guardTurn();updateFogOfWar(fog,[{col:player.col,row:player.row,vision:5}]);refreshRoute();
 }
 function update(dt){
+ mapCamera.follow({x:(player.col+.5)*TILE,y:(player.row+.5)*TILE},dt,8);
  sceneTime+=dt;fogBands.update(dt);embers.update(dt);combatText.update(dt);hitIndicator.update(dt);
  if(outcome!=='playing')return;moveCooldown=Math.max(0,moveCooldown-dt);
  if(moveCooldown===0){
@@ -250,7 +282,7 @@ function render(){
  const entities=[{x:player.col*TILE,y:player.row*TILE,width:TILE,height:TILE,color:'#38bdf8'},
   ...(guard.alive&&fog[guard.row][guard.col]===2?[{x:guard.col*TILE,y:guard.row*TILE,width:TILE,height:TILE,color:'#fb7185'}]:[])];
  const view={x:cam.x-canvas.width/2,y:cam.y-canvas.height/2,width:canvas.width,height:canvas.height};
- for(const e of cullVisibleEntities(entities,view,0)){ctx.fillStyle=e.color;ctx.fillRect(e.x+7,e.y+7,TILE-14,TILE-14);}
+ drawYSorted(cullVisibleEntities(entities,view,0),e=>{ctx.fillStyle=e.color;ctx.fillRect(e.x+7,e.y+7,TILE-14,TILE-14);});
  combatText.render(ctx);
  ctx.restore();
  const lightRadius=computeFlickerRadius(115,5,sceneTime);
@@ -264,6 +296,18 @@ function render(){
  if(level.stage===2){fogBands.draw(ctx,canvas.width,canvas.height,'rgba(226,232,240,.04)');embers.draw(ctx);}
  drawScreenVignette(ctx,canvas.width,canvas.height,.2);
  hitIndicator.draw(ctx,canvas.width,canvas.height);
+ // This minimap shows explored tiles only and uses a separate bounded camera.
+ ctx.save();ctx.beginPath();ctx.rect(MAP_X,MAP_Y,MAP_W*MAP_SCALE,MAP_H*MAP_SCALE);ctx.clip();ctx.translate(MAP_X,MAP_Y);ctx.scale(MAP_SCALE,MAP_SCALE);
+ ctx.fillStyle='#020617';ctx.fillRect(0,0,MAP_W,MAP_H);
+ const miniCam={x:Math.round(mapCamera.x),y:Math.round(mapCamera.y),viewW:MAP_W,viewH:MAP_H};
+ withCamera(ctx,miniCam,()=>{
+  drawEditionTilemap(ctx,grid,TILE,miniCam,(c,t,col,row,x,y,size)=>{
+   if(!fog[row][col])return;c.fillStyle=t?'#64748b':'#1e3a3a';c.fillRect(x,y,size,size);
+  });
+  for(const p of route){ctx.fillStyle='#facc15';ctx.fillRect(p.c*TILE+12,p.r*TILE+12,8,8);}
+  ctx.fillStyle='#38bdf8';ctx.fillRect(player.col*TILE+8,player.row*TILE+8,16,16);
+ });ctx.restore();
+ ctx.strokeStyle='#94a3b8';ctx.strokeRect(MAP_X,MAP_Y,MAP_W*MAP_SCALE,MAP_H*MAP_SCALE);
  const chunk=worldToChunk(cam.x,cam.y,256);
  status.textContent=`Floor ${level.stage}/2 · HP ${player.hp} · Gems ${gemsCollected} · Chunk ${chunk.key}`+(outcome==='won'?' · You escaped!':outcome==='lost'?' · Defeated.':'')+(notice?' · '+notice:'');
 }

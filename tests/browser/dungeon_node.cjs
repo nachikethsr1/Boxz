@@ -14,6 +14,22 @@ assert.equal(touch.children.length,4);assert.equal(read('level.stage'),1);
 assert(gradients>0&&composites>0,'lighting layers are invoked');
 assert(read('findBfsPath(grid,player,level.goal).length')>1,'exit is reachable');
 assert(read('fog[player.row][player.col]')===2,'player reveals tiles');
+// Minimap pointer conversion and route use only explored floor tiles.
+run(`guard.alive=false;let mapNeighbor=getOpenNeighbors(grid,player.col,player.row)[0];
+ let mx=MAP_X+((mapNeighbor.c+.5)*TILE-Math.round(mapCamera.x))*MAP_SCALE;
+ let my=MAP_Y+((mapNeighbor.r+.5)*TILE-Math.round(mapCamera.y))*MAP_SCALE;
+ waypointAt(mx,my)`);
+assert(read('route.length')>1,'minimap chooses a reachable waypoint');
+run('move(mapNeighbor.c-player.col,mapNeighbor.r-player.row)');assert.equal(read('waypoint'),null,'waypoint clears on arrival');
+run('resetGame()');
+run(`let hidden=getOpenNeighbors(grid,player.col,player.row)[0];fog[hidden.r][hidden.c]=0;
+ waypointAt(MAP_X+((hidden.c+.5)*TILE-Math.round(mapCamera.x))*MAP_SCALE,MAP_Y+((hidden.r+.5)*TILE-Math.round(mapCamera.y))*MAP_SCALE)`);
+assert.equal(read('waypoint'),null,'unexplored tiles cannot be selected');assert.equal(read('route.length'),0,'unexplored path is not exposed');
+run('resetGame()');
+assert.throws(()=>run('drawEditionTilemap(null,[[0]],0,{x:0,y:0,viewW:10,viewH:10},()=>{})'),/Invalid/);
+let restored=0;context.testCtx={save(){},translate(){},restore(){restored++}};
+assert.throws(()=>run('withCamera(testCtx,{x:0,y:0},()=>{throw Error("draw")})'),/draw/);assert.equal(restored,1,'camera restores context after an error');
+
 assert.equal(read('findWeightedPath([[1,9,1],[1,1,1]],{col:0,row:0},{col:2,row:0}).cost'),5,'weighted route prefers lower total cost');
 assert.equal(read('findWeightedPath([[Infinity]],{col:0,row:0},{col:0,row:0}).path.length'),0,'blocked endpoint rejected');
 assert.equal(read('findWeightedPath([[1]],{col:-1,row:0},{col:0,row:0}).path.length'),0,'out-of-bounds endpoint rejected');
