@@ -46,6 +46,8 @@ INPUTS: a, b ({ x, y, width, height, vx?, vy? })
 OUTPUTS: { x, y } | null
 IMPLEMENTATION:
 function resolveAabbStatic(a, b) {
+  const valid = r => r && [r.x,r.y,r.width,r.height].every(Number.isFinite) && r.width > 0 && r.height > 0;
+  if (!valid(a) || !valid(b)) throw new RangeError('Invalid collision rectangle');
   const left = a.x + a.width - b.x, right = b.x + b.width - a.x;
   const up = a.y + a.height - b.y, down = b.y + b.height - a.y;
   if (left <= 0 || right <= 0 || up <= 0 || down <= 0) return null;

@@ -68,6 +68,8 @@ bullets.push(bulletPool.acquire({x:100,y:100,vx:380,vy:0,life:1,radius:1,damage:
 assert.equal(read('enemies[0].hp'),36,'substepping detects a small target between frame endpoints');
 run(`let blocked={x:barriers[0].x+24,y:barriers[0].y+24,radius:10,vx:10,vy:0};actorAgainstBarriers(blocked)`);
 assert(!read('projectileHitsBarrier({x:blocked.x,y:blocked.y,radius:10})'),'actor is pushed outside solid barrier');
+assert.throws(()=>run('resolveAabbStatic({x:0,y:0,width:NaN,height:2},{x:0,y:0,width:2,height:2})'),/Invalid/);
+assert.throws(()=>run('resolveAabbStatic({x:0,y:0,width:0,height:2},{x:0,y:0,width:2,height:2})'),/Invalid/);
 run(`for(let i=0;i<40;i++){const rock={x:100,y:100,width:48,height:48};
  const body={x:96+i%32,y:98+(i*7)%32,width:12,height:12,vx:1,vy:2};
  resolveAabbStatic(body,rock);
