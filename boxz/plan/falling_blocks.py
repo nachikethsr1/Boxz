@@ -10,6 +10,7 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED={
+    'create_time_scaler': '08add667369b17919e39180eec93f425e67b00a7d0709ee015e198d5b523cb4d',
     'check_piece_fit': '3e2f5e9348dec9a0adad540a68770c22e9528339dbe8c96a315094496f3c2cd4',
     'clear_full_board_lines': 'e00e9172c4a6a5bdb868e7a4c1f30819139340ef9d14785315b3e36898f064ff',
     'rotate_matrix_cw': '11fef28be5aa9f0a51aca7ca2515a1bc4c3fc2740db6eb7ea09d32052bf545cd',
@@ -70,10 +71,12 @@ def reviewed_code(registry:TextRegistry|None=None)->tuple[list[str],str]:
         parts.append('// Original text skill: '+sid+'\n'+code)
     return list(REVIEWED),'\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
-HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Falling Blocks</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Falling Blocks</h1><p>Move with arrows, rotate with up, hard drop with space, pause with P and restart with R.</p><p id="status" aria-live="polite"></p><canvas id="game" width="300" height="600" aria-label="Falling blocks board"></canvas><div id="controls"><button data-action="left">←</button><button data-action="rotate">Rotate</button><button data-action="right">→</button><button data-action="down">↓</button><button data-action="drop">Drop</button><button data-action="pause">Pause</button><button data-action="restart">Restart</button></div></main><script src="game.js"></script></body></html>'''
+HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Falling Blocks</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Falling Blocks</h1><p>Move with arrows, rotate with up, hard drop with space, pause with P and restart with R.</p><label>Game speed <select id="speed"><option value="1">Normal</option><option value="0.75">Slower</option><option value="0.5">Slowest</option></select></label><p id="status" aria-live="polite"></p><canvas id="game" width="300" height="600" aria-label="Falling blocks board"></canvas><div id="controls"><button data-action="left">←</button><button data-action="rotate">Rotate</button><button data-action="right">→</button><button data-action="down">↓</button><button data-action="drop">Drop</button><button data-action="pause">Pause</button><button data-action="restart">Restart</button></div></main><script src="game.js"></script></body></html>'''
 CSS='''*{box-sizing:border-box}body{background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif;margin:0}main{max-width:520px;margin:auto;padding:1rem}canvas{display:block;max-width:100%;height:auto;border:2px solid #64748b}button{font:inherit;padding:.6rem;margin:.2rem}#status{min-height:1.5em}'''
 GLUE=r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status'),controls=document.getElementById('controls');
+const speedControl=document.getElementById('speed'),timeScaler=createTimeScaler();
+speedControl.addEventListener('change',()=>{const value=Number(speedControl.value);if([1,.75,.5].includes(value))timeScaler.setScale(value);});
 const shapes=[[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]],[[0,1,1],[1,1,0]],[[1,1,0],[0,1,1]]];
 const colors=['#38bdf8','#facc15','#c084fc','#fb923c','#60a5fa','#4ade80','#fb7185'];
 const COLS=10,ROWS=20,TILE=30;
@@ -128,9 +131,9 @@ function render(){
  status.textContent=`Score ${score} · Lines ${lines}`+(machine.current()==='paused'?' · Paused':machine.current()==='gameover'?' · Game over':'');
 }
 controls.addEventListener('click',e=>{const btn=e.target.closest('button[data-action]');if(btn&&controls.contains(btn))act(btn.dataset.action);});
-window.addEventListener('keydown',e=>{if(e.target?.tagName==='BUTTON' && (e.code==='Space'||e.code==='Enter'))return;const keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'rotate',Space:'drop',KeyP:'pause',KeyR:'restart'};
+window.addEventListener('keydown',e=>{if(['SELECT','INPUT','TEXTAREA'].includes(e.target?.tagName))return;if(e.target?.tagName==='BUTTON' && (e.code==='Space'||e.code==='Enter'))return;const keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'rotate',Space:'drop',KeyP:'pause',KeyR:'restart'};
  const a=keys[e.code];if(a){e.preventDefault();if(!e.repeat||['left','right','down'].includes(a))act(a);}});
-render();const loop=createFixedTimestepLoop(dt=>machine.update(dt),render);loop.start();
+render();const loop=createFixedTimestepLoop(dt=>machine.update(timeScaler.apply(dt)),render);loop.start();
 '''
 
 

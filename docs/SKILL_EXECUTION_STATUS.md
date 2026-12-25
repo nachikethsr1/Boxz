@@ -163,7 +163,7 @@ brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
 brick-breaker additions have Node DOM/canvas-stub tests; a separate
 headless-Chromium smoke test now covers selected brick-breaker behavior, but
-not full visual verification. Coverage currently reports 198 of 219 older uploaded skills
+not full visual verification. Coverage currently reports 199 of 219 older uploaded skills
 connected; 21 remain unconnected. This is not general skill composition.
 
 The dungeon also uses pinned floating combat text and a directional damage
@@ -389,3 +389,5 @@ Falling-block line-clear particles are capped to bound their array size.
 The racing HUD reports slip angle when drifting, including correct handling of reverse travel.
 
 Falling-block line-clear effects are processed through a bounded per-frame queue; score updates remain immediate.
+
+Falling blocks offers user-selectable slower gameplay without slowing browser UI or input.

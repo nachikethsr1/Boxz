@@ -26,6 +26,11 @@ const urls = JSON.parse(process.argv[2]);
     await page.focus('[data-action="flag"]');await page.keyboard.press('Enter');
     assert.equal(await page.evaluate('flags[0][0]'),true,'Enter activates focused flag button');
     await page.goto(urls.blocks);await page.waitForSelector('canvas');
+    await page.selectOption('#speed','0.5');assert.equal(await page.evaluate('timeScaler.apply(1)'),.5,'slower option changes simulation time');
+    const pieceX=await page.evaluate('px');await page.focus('#speed');await page.keyboard.press('ArrowLeft');
+    assert.equal(await page.evaluate('px'),pieceX,'focused speed selector does not move the piece');
+    await page.selectOption('#speed','1');
+
     await page.focus('[data-action="pause"]');await page.keyboard.press('Space');
     assert.equal(await page.evaluate('machine.current()'),'paused','Space activates falling-block pause');
     await page.keyboard.press('Enter');assert.equal(await page.evaluate('machine.current()'),'playing_resume','Enter resumes via button');

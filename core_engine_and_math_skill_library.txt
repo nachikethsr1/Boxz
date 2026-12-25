@@ -724,9 +724,16 @@ IMPLEMENTATION:
 function createTimeScaler() {
   let scale = 1, freeze = 0;
   return {
-    setScale(s) { scale = Math.max(0, s); },
-    hitstop(sec) { freeze = Math.max(freeze, sec); },
+    setScale(s) {
+      if (!Number.isFinite(s) || s < 0) throw new RangeError('Invalid time scale');
+      scale = s;
+    },
+    hitstop(sec) {
+      if (!Number.isFinite(sec) || sec < 0) throw new RangeError('Invalid hitstop duration');
+      freeze = Math.max(freeze, sec);
+    },
     apply(rawDt) {
+      if (!Number.isFinite(rawDt) || rawDt < 0) throw new RangeError('Invalid elapsed time');
       if (freeze > 0) { freeze = Math.max(0, freeze - rawDt); return 0; }
       return rawDt * scale;
     }

@@ -58,7 +58,7 @@ def test_coverage_reports_connected_routes_and_fail_closed():
     from boxz.skills.coverage import report
     registry = TextRegistry.load()
     coverage = report(registry)
-    assert (coverage['new_total'], coverage['connected_count'], coverage['not_connected_count']) == (219, 198, 21)
+    assert (coverage['new_total'], coverage['connected_count'], coverage['not_connected_count']) == (219, 199, 20)
     assert coverage['connected']['create_command_history'] == ['grid_match3', 'grid_2048', 'grid_minesweeper', 'grid_sokoban']
     assert 'find_match3_runs' in coverage['connected']
     skill = registry.skills['find_match3_runs']
