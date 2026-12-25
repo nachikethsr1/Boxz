@@ -179,12 +179,19 @@ OUTPUTS: Promise<HTMLImageElement>
 EXPLANATION:
 Wraps Image onload/onerror callbacks in a clean Promise for asset preloading.
 IMPLEMENTATION:
-function loadImageAsync(src) {
+function loadImageAsync(src, timeoutMs = 10000) {
+  if (typeof src !== 'string' || !src || !Number.isFinite(timeoutMs) || timeoutMs <= 0) return Promise.reject(new TypeError('Invalid image request'));
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`Failed to load image: ${src}`));
-    img.src = src;
+    let done = false;
+    const finish = (ok) => {
+      if (done) return;
+      done = true; clearTimeout(timer); img.onload = null; img.onerror = null;
+      if (ok) resolve(img); else reject(new Error('Image could not be loaded'));
+    };
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    img.onload = () => finish(true); img.onerror = () => finish(false);
+    try { img.src = src; } catch (_) { finish(false); }
   });
 }
 USAGE:

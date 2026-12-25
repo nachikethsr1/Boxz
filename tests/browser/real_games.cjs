@@ -144,6 +144,14 @@ const urls = JSON.parse(process.argv[2]);
     await page.click('#load');assert.equal(await page.evaluate('activeSeed'),'boxz');
 
     await page.goto(urls.shooter);await page.waitForSelector('canvas');
+    await page.waitForFunction('healthKitImage instanceof HTMLImageElement && healthKitImage.complete',null,{timeout:3000});
+    assert(await page.evaluate('healthKitImage.naturalWidth>0'),'embedded health kit art loads');
+    assert(await page.evaluate(`(async()=>{try{await loadImageAsync('data:image/png;base64,invalid',1000);return false;}catch(_){return true;}})()`),'invalid image rejects');
+    assert(await page.evaluate(`(async()=>{const Old=window.Image;window.Image=class{set src(value){}};
+      try{await loadImageAsync('unused',20);return false;}catch(_){return true;}finally{window.Image=Old;}})()`),'image timeout rejects');
+    assert(await page.evaluate(`(()=>{const old=healthKitImage;healthKitImage=null;dropHealth(50,50);render();
+      const ok=collectibles.query('healthKit').length===1;resetGame();healthKitImage=old;return ok;})()`),'vector fallback preserves kits');
+
     await page.click('#mode');assert.equal(await page.locator('#mode').getAttribute('aria-pressed'),'true');
     assert.equal(await page.evaluate('mode'),'classic','mode change waits for restart');
     await page.click('#restart');assert.equal(await page.evaluate('mode'),'survival');

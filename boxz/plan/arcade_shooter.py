@@ -10,6 +10,7 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
+    'load_image_async': '37386b63c0f89811300884243f59032d22ba9f484f1df641b68b52d81ca8932d',
     'draw_ui_button': '96d41a12dfea1ad3404c8dcb43210ab1947558ceb00dd76b312de3c5f206f9ce',
     'hit_test_button_rect': '92f4de4a91afa6841cd6ce9e9f918c7af05499f779d06910fc6905e1e4e5b1d0',
     'create_encounter_director': '9267d37fe3dde624b89f99732a47341cdd89d26a52d00b98da19913b2be81010',
@@ -192,6 +193,11 @@ let shake,hitstop,squash,banner,elapsed,bulletPool,telemetry,spawnPending,spawnD
 const soundButton=document.getElementById('sound'),pauseButton=document.getElementById('pause'),lockButton=document.getElementById('target-lock'),modeButton=document.getElementById('mode');
 const scenes=createSceneStack();
 const canvasPause={x:canvas.width-108,y:8,width:100,height:36};let pauseHover=false;
+// Embedded art has no network dependency; vector drawing remains the fallback.
+let healthKitImage=null;
+const healthKitSvg='<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18"><rect x="0" y="0" width="18" height="18" rx="3" fill="#22c55e"/><path d="M7 3h4v4h4v4h-4v4H7v-4H3V7h4z" fill="#052e16"/></svg>';
+loadImageAsync('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(healthKitSvg)).then(img=>{healthKitImage=img;}).catch(()=>{});
+
 function drawCanvasPause(c){if(outcome==='playing')drawUiButton(c,{...canvasPause,label:paused?'Resume':'Pause'},{hovered:pauseHover});}
 const pauseScene={render(c){c.save();c.fillStyle='rgba(2,6,23,.7)';c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle='#f8fafc';c.font='bold 28px system-ui';c.textAlign='center';c.fillText('PAUSED',canvas.width/2,canvas.height/2);c.restore();drawCanvasPause(c);}};
 function resetGame(){
@@ -354,8 +360,10 @@ function render(){
     if(e.boss)drawRing(ctx,e.x,e.y,e.radius+5,'#fbbf24',2);
     if(lockEnabled && e.id===lockedId)drawRing(ctx,e.x,e.y,e.radius+9,'#67e8f9',2);}
   for(const id of collectibles.query('position','healthKit')){
-    const p=collectibles.getComponent(id,'position');ctx.fillStyle='#22c55e';ctx.fillRect(p.x-9,p.y-9,18,18);
-    ctx.fillStyle='#052e16';ctx.fillRect(p.x-2,p.y-6,4,12);ctx.fillRect(p.x-6,p.y-2,12,4);
+    const p=collectibles.getComponent(id,'position');
+    if(healthKitImage)ctx.drawImage(healthKitImage,p.x-9,p.y-9,18,18);
+    else {ctx.fillStyle='#22c55e';ctx.fillRect(p.x-9,p.y-9,18,18);
+      ctx.fillStyle='#052e16';ctx.fillRect(p.x-2,p.y-6,4,12);ctx.fillRect(p.x-6,p.y-2,12,4);}
   }
   for(const b of bullets){ctx.fillStyle='#fde047';ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);ctx.fill();}
   for(const b of hostile){ctx.fillStyle='#f472b6';ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);ctx.fill();}
