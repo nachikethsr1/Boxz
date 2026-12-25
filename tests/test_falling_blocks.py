@@ -49,3 +49,11 @@ def test_gameover_modal_source_pin_fails_closed():
     registry.skills[skill.id]=replace(skill,fields={**skill.fields,'IMPLEMENTATION':'changed'})
     with pytest.raises(ValueError,match='review required'):
         falling_blocks.reviewed_new_code(registries=registries)
+
+
+def test_line_clear_easing_source_pin_fails_closed():
+    registry=TextRegistry.load()
+    skill=registry.skills['ease_in_out_cubic']
+    registry.skills[skill.id]=replace(skill,fields={**skill.fields,'IMPLEMENTATION':'changed'})
+    with pytest.raises(ValueError,match='review required'):
+        falling_blocks.reviewed_code(registry)

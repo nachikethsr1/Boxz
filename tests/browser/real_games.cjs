@@ -45,6 +45,7 @@ const urls = JSON.parse(process.argv[2]);
       return {before,paused,after:effectsQueue.pending(),puffs:puffs.length};})()`);
     assert.equal(queuedEffects.before.score,100,'score updates immediately');
     assert.equal(await page.evaluate('clearNotice'),'1 line cleared!','line-clear feedback is shown');
+    assert.equal(await page.evaluate('(noticeAge=.175,clearCueWidth())'),150,'line-clear visual eases to half width');
     assert.equal(queuedEffects.before.pending,1);assert.equal(queuedEffects.paused,1,'pause retains work');
     assert.equal(queuedEffects.after,0);assert(queuedEffects.puffs>0,'resume renders queued effects');
     await page.evaluate('board[0]=Array(10).fill(1);newPiece()');
@@ -57,6 +58,11 @@ const urls = JSON.parse(process.argv[2]);
     assert(await page.evaluate('fatal'),'loop fault stops the game');
     await page.waitForTimeout(100);
     assert((await page.locator('#status').innerText()).includes('Reload the page'),'recovery message remains visible');
+    await page.emulateMedia({reducedMotion:'reduce'});await page.reload();
+    assert.equal(await page.evaluate('reducedMotion'),true);
+    assert.equal(await page.evaluate(`(()=>{clearNotice='Line cleared';noticeAge=0;return clearCueWidth()})()`),300,'reduced motion displays static full cue');
+    await page.emulateMedia({reducedMotion:'no-preference'});
+
 
 
 

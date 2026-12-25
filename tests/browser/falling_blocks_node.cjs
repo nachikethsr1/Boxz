@@ -20,7 +20,8 @@ run('act("pause")');const y=read('py');run('machine.update(5)');assert.equal(rea
 run('act("pause"); machine.update(.7)');assert(read('py')>y,'resuming continues without reset');
 run('act("restart"); board[19]=Array(10).fill(1);board[19][4]=0; piece=[[1]];px=4;py=18;pieceId=0;act("drop")');
 assert.equal(read('lines'),1);assert.equal(read('score'),100);assert.equal(read('effectsQueue.pending()'),1,'line-clear effect is queued');
-run('render();machine.update(0)');assert(status.textContent.includes('1 line cleared!'),'line-clear message shown');assert(read('puffs.length')>0,'line-clear event emits particles');
+run('render();machine.update(0)');assert(status.textContent.includes('1 line cleared!'),'line-clear message shown');
+run('noticeAge=.175');assert(Math.abs(read('clearCueWidth()')-150)<1e-8,'line-clear cue eases to halfway');run('noticeAge=0');assert(read('puffs.length')>0,'line-clear event emits particles');
 run('act("pause");machine.update(5)');assert.equal(read('clearNotice'),'1 line cleared!','pause freezes feedback timer');run('act("pause");machine.update(1.5)');assert.equal(read('clearNotice'),'','feedback expires');
 assert.throws(()=>run('createTimer(0,()=>{})'),/Invalid/);assert.throws(()=>run('noticeTimer.update(-1)'),/Invalid/);
 

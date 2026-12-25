@@ -10,6 +10,7 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED={
+    'ease_in_out_cubic': '557c7c883cbb7eae361a4e4aa27bafdbb593314b1c1d12fbb8e4710006f761ca',
     'create_safe_loop_guard': '52355d1628a296d59f24d3eb4f630673a5e2059968f27b5145c72280fd45e1a3',
     'create_timer': '30fccccd02e8b8117a814c0a0cc75380151afb61451ad2712129c3bcc7977bfa',
     'create_time_scaler': '08add667369b17919e39180eec93f425e67b00a7d0709ee015e198d5b523cb4d',
@@ -81,13 +82,14 @@ CSS='''*{box-sizing:border-box}body{background:#0f172a;color:#f1f5f9;font:16px s
 GLUE=r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status'),controls=document.getElementById('controls');
 const speedControl=document.getElementById('speed'),timeScaler=createTimeScaler();
+const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
 speedControl.addEventListener('change',()=>{const value=Number(speedControl.value);if([1,.75,.5].includes(value))timeScaler.setScale(value);});
 const shapes=[[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]],[[0,1,1],[1,1,0]],[[1,1,0],[0,1,1]]];
 const colors=['#38bdf8','#facc15','#c084fc','#fb923c','#60a5fa','#4ade80','#fb7185'];
 const COLS=10,ROWS=20,TILE=30;
 let gridCache=null;
 try{gridCache=bakeToOffscreenCanvas(canvas.width,canvas.height,c=>drawDebugGrid(c,canvas.width,canvas.height,TILE,'rgba(255,255,255,.08)'));}catch(_){}
-let board,piece,px,py,pieceId,score,lines,fallTime,fade,machine,shake,puffs,bus,effectsQueue,clearNotice,noticeTimer,fatal=false;
+let board,piece,px,py,pieceId,score,lines,fallTime,fade,machine,shake,puffs,bus,effectsQueue,clearNotice,noticeTimer,noticeAge,fatal=false;
 const gameOverDialog=createModalOverlay(document.getElementById('game-shell'),'Game over','Restart',()=>act('restart'));
 function newPiece(){
  pieceId=Math.floor(randomFloat(0,shapes.length));piece=shapes[pieceId].map(row=>row.slice());px=Math.floor((COLS-piece[0].length)/2);py=0;
@@ -95,8 +97,8 @@ function newPiece(){
 }
 function initGame(){
  gameOverDialog.hide();board=Array.from({length:ROWS},()=>Array(COLS).fill(0));score=0;lines=0;fallTime=0;fade=createScreenFade();
- shake=createMicroShake();puffs=[];bus=createEventBus();effectsQueue=createWorkQueue(2,32);clearNotice='';noticeTimer=createTimer(1.5,()=>{clearNotice='';});
- bus.on('linesCleared',count=>{lines+=count;score+=count*count*100;clearNotice=`${count} ${count===1?'line':'lines'} cleared!`;noticeTimer.reset();shake.add(3);effectsQueue.push(()=>{puffs.push(...spawnDustPuffs(canvas.width/2,canvas.height-20,8,60));capArraySize(puffs,160);});});
+ shake=createMicroShake();puffs=[];bus=createEventBus();effectsQueue=createWorkQueue(2,32);clearNotice='';noticeAge=0;noticeTimer=createTimer(1.5,()=>{clearNotice='';});
+ bus.on('linesCleared',count=>{lines+=count;score+=count*count*100;clearNotice=`${count} ${count===1?'line':'lines'} cleared!`;noticeAge=0;noticeTimer.reset();shake.add(3);effectsQueue.push(()=>{puffs.push(...spawnDustPuffs(canvas.width/2,canvas.height-20,8,60));capArraySize(puffs,160);});});
  newPiece();
 }
 function lockPiece(){
@@ -108,7 +110,7 @@ function lockPiece(){
 }
 function stepDown(){if(doesPieceFit(board,piece,px,py+1)){py++;return true;}lockPiece();return false;}
 function updatePlaying(dt){
- noticeTimer.update(dt);effectsQueue.flush();shake.update(dt);for(const p of puffs){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.radius+=p.growth*dt;}
+ if(clearNotice)noticeAge=Math.min(1.5,noticeAge+dt);noticeTimer.update(dt);effectsQueue.flush();shake.update(dt);for(const p of puffs){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.radius+=p.growth*dt;}
  compactArrayInPlace(puffs,p=>p.life>0);
  fallTime+=dt;const speed=Math.max(.12,.65-Math.floor(lines/10)*.05);
  if(fallTime>=speed){fallTime=0;stepDown();}
@@ -128,6 +130,10 @@ function act(action){
  else if(action==='rotate'){const rotated=rotateMatrixCW(piece);if(doesPieceFit(board,rotated,px,py))piece=rotated;}
  else if(action==='drop'){while(doesPieceFit(board,piece,px,py+1))py++;lockPiece();fallTime=0;}
 }
+function clearCueWidth(){
+ if(!clearNotice)return 0;
+ return canvas.width*(reducedMotion?1:easeInOutCubic(Math.max(0,Math.min(1,noticeAge/.35))));
+}
 function render(){
  ctx.fillStyle='#172033';ctx.fillRect(0,0,canvas.width,canvas.height);
  const offset=shake.offset();ctx.save();ctx.translate(offset.x,offset.y);
@@ -135,7 +141,9 @@ function render(){
  for(let r=0;r<piece.length;r++)for(let c=0;c<piece[r].length;c++)if(piece[r][c]&&py+r>=0)drawStyledBox(ctx,(px+c)*TILE,(py+r)*TILE,TILE,TILE,colors[pieceId]);
  if(gridCache)ctx.drawImage(gridCache,0,0);else drawDebugGrid(ctx,canvas.width,canvas.height,TILE,'rgba(255,255,255,.08)');
  for(const p of puffs){ctx.save();ctx.globalAlpha=easeCubicInOut(p.life/p.maxLife);ctx.fillStyle='#fef08a';ctx.beginPath();ctx.arc(p.x,p.y,p.radius,0,Math.PI*2);ctx.fill();ctx.restore();}
- ctx.restore();fade.draw(ctx,canvas.width,canvas.height);
+ ctx.restore();
+ const cueWidth=clearCueWidth();if(cueWidth>0){ctx.fillStyle='#facc15';ctx.fillRect(0,canvas.height-6,cueWidth,6);}
+ fade.draw(ctx,canvas.width,canvas.height);
  if(machine.current()==='paused')drawModalCard(ctx,canvas.width,canvas.height,'PAUSED','Press P or Pause to resume');
  status.textContent=`Score ${score} · Lines ${lines}`+(clearNotice?` · ${clearNotice}`:'')+(machine.current()==='paused'?' · Paused':machine.current()==='gameover'?' · Game over':'');
 }
