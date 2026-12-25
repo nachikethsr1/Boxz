@@ -186,14 +186,14 @@ visually verified.
 ### Ten-file mobile edition
 
 The ten newer libraries are inventoried separately because 17 IDs overlap
-older libraries and may have incompatible implementations. Eighty of their 100
+older libraries and may have incompatible implementations. Eighty-one of their 100
 entries are currently connected through fixed plans, with
 source-specific hash and dependency checks: `create_pause_toggle` controls
 pause/resume; `create_particle_burst` and `create_hit_flash` provide effects;
 `create_score_state`, `create_storage_slot`, and `create_action_registry`
 manage score/lives, browser-local best scores, and control dispatch. Their
 Node DOM/canvas-stub tests cover pause, restart and the effect trigger; a
-separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 20 edition entries are not connected.
+separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 19 edition entries are not connected.
 `python -m boxz.skills.coverage` reports this edition separately from the
 earlier 219 entries.
 
@@ -342,3 +342,10 @@ These are runtime estimates, not benchmark results.
 
 Brick-breaker paddle dragging tracks pointer identity, handles cancellation,
 lost capture and window blur, and blocks the context menu only on its canvas.
+
+Tower defense uses the separately pinned newer wave spawner; the older wave
+implementation remains in use by the arena shooter.
+
+Tower-defense keyboard input preserves native activation of focused buttons.
+Selected placement, upgrade, restart and wave behavior are smoke-tested in
+headless Chromium, not on physical devices.

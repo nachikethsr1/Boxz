@@ -11,6 +11,12 @@ vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'),context,{timeout:3000})
 const read=exp=>vm.runInContext(exp,context,{timeout:3000});
 const run=exp=>vm.runInContext(exp,context,{timeout:3000});
 assert.equal(read('economy.balance()'),120);
+assert.throws(()=>run('createWaveSpawner(0,1,()=>{})'),/Invalid/);
+assert.throws(()=>run('createWaveSpawner(1,-1,()=>{})'),/Invalid/);
+run('let waveCalls=0;let probe=createWaveSpawner(2,1,()=>waveCalls++,1)');
+assert.equal(read('probe.update(0,NaN)'),false);assert.equal(read('probe.update(1,1)'),false);
+run('probe.update(0,.5)');assert.equal(read('waveCalls'),2,'edition wave emits expected initial count');
+
 run('chooseTile(2,2)'); assert.equal(read('towers.length'),0,'cannot build on path');
 handlers.canvas_pointerdown({clientX:10+((2*80+40)/2),clientY:20+((1*80+40)/2)});
 assert.equal(read('towers.length'),1, 'pointer mapping builds on scaled canvas');

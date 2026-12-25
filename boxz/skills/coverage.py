@@ -76,6 +76,10 @@ def report(registry: TextRegistry | None = None) -> dict:
             for name, pins in pinset.items():
                 for sid in pins:
                     edition_connected.setdefault(f'{name}::{sid}', []).append('arcade_shooter')
+    if 'tower_defense' not in problems:
+        for name, pins in tower_defense.NEW_REVIEWED.items():
+            for sid in pins:
+                edition_connected.setdefault(f'{name}::{sid}', []).append('tower_defense')
     if 'dungeon' not in problems:
         for name, pins in dungeon.NEW_REVIEWED.items():
             for sid in pins:

@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from ..coding.engine import validate
-from ..skills.text_registry import TextRegistry
+from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
@@ -24,7 +24,6 @@ REVIEWED = {
     'apply_splash_damage': 'c292ba22f29652355a28a82fc7f40d17fa3b86303bd779ab948baee2f1ee2f34',
     'create_resource_economy': '201407fb07a9bc624973e326ccb48f1c60a15a2096d84550a7871604871f24f1',
     'upgrade_tower_stats': 'c638c980cba898f0ce1b13666592f579366e8872987160484e075d3bb9776bb2',
-    'create_wave_spawner': 'f1c7d42fa7c087800be34c9c2486e4dfef33786ec9a7a42120e6121288ededb7',
     'create_fixed_timestep_loop': '2742998d6dfbebcc3fa5fc00f9113f5846ad6e487d15755763ab9963faae2df3',
     'draw_progress_arc': '967bcc6f155a1a2f87c39b971d0f4876e0853e08b86c1dadb4bbfd94e59977de',
     'draw_health_pip_row': '3b527282b5675b0297cff7681555b7920342b3daafa7d9239711dd026613f84d',
@@ -37,6 +36,26 @@ REVIEWED = {
     'create_smooth_bar': '767ff949a7af2707d086a8c3bed2123bd1e28213587fe15bc39f5f5541cad4bd',
     'clamp_delta_time': '6b781f603c496c2fb647616a3721a038447650d05c79bc75ca90c3fc528d9d72',
 }
+
+
+NEW_REVIEWED = {'AI and Game Logic Skill Library.txt': {
+    'create_wave_spawner': '7642361356bce7477b05cf9007665f057569e26cd9d948aea54e573229393502',
+}}
+
+
+def reviewed_new_code(registry=None):
+    filename = 'AI and Game Logic Skill Library.txt'
+    source = registry or TextRegistry.load([ROOT / filename]); pins = NEW_REVIEWED[filename]
+    resolved = source.resolve_dependencies(pins)
+    if not resolved['ok'] or resolved['order'] != list(pins):
+        raise ValueError('Tower-defense wave dependencies changed or are unresolved; review required')
+    parts = []
+    for sid, expected in pins.items():
+        skill = source.get_skill(sid); code = skill.fields.get('IMPLEMENTATION', '')
+        if not skill.fields.get('LANGUAGE', '').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest() != expected:
+            raise ValueError(f'{sid} changed; review required')
+        parts.append('// Reviewed source: ' + filename + ' / ' + sid + '\n' + code)
+    return '\n'.join(parts)
 
 
 def matches(message: str) -> bool:
@@ -64,7 +83,7 @@ def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str], str]
                 hashlib.sha256(code.encode()).hexdigest() != expected):
             raise ValueError(f'{sid} changed; review required')
         parts.append('// Original text skill: ' + sid + '\n' + code)
-    return list(REVIEWED), '\n\n'.join(parts)
+    return list(REVIEWED), '\n\n'.join(parts) + '\n\n' + reviewed_new_code()
 
 
 HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Tower Defense</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Tower Defense</h1><p>Tap an empty grass tile to build a tower ($60). Select a tower and press Upgrade ($50). Stop three enemy waves. R restarts.</p><p id="status" aria-live="polite"></p><canvas id="game" width="720" height="400" tabindex="0" aria-label="Tower defense board. Use arrow keys to select a tile, then Enter to build or select a tower."></canvas><div><button id="upgrade">Upgrade ($50)</button><button id="restart">Restart</button></div><p>Keyboard: arrow keys select a tile, Enter builds or selects, U upgrades.</p></main><script src="game.js"></script></body></html>'''
@@ -110,6 +129,7 @@ canvas.addEventListener('pointerdown', e => {
 document.getElementById('upgrade').addEventListener('click',upgradeSelected);
 document.getElementById('restart').addEventListener('click',resetGame);
 window.addEventListener('keydown',e => {
+  if(e.target?.tagName==='BUTTON' && (e.code==='Space'||e.code==='Enter'))return;
   const dirs={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
   if (dirs[e.code]) { e.preventDefault(); const [dx,dy]=dirs[e.code];
     cursor.col=Math.max(0,Math.min(COLS-1,cursor.col+dx));cursor.row=Math.max(0,Math.min(ROWS-1,cursor.row+dy));

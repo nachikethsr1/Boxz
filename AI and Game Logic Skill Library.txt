@@ -181,14 +181,17 @@ INPUTS: baseCount, growth, spawnOne(wave, idx), delaySec
 OUTPUTS: { update(aliveCount, dt), wave() }
 IMPLEMENTATION:
 function createWaveSpawner(baseCount = 4, growth = 2, spawnOne = () => {}, delaySec = 1.5) {
+  if (!Number.isSafeInteger(baseCount) || baseCount < 1 || baseCount > 10000 || !Number.isSafeInteger(growth) || growth < 0 || growth > 10000 || typeof spawnOne !== 'function' || !Number.isFinite(delaySec) || delaySec < 0) throw new RangeError('Invalid wave settings');
   let wave = 0, timer = 0.5;
   return {
     update(aliveCount, dt) {
+      if (!Number.isFinite(aliveCount) || aliveCount < 0 || !Number.isFinite(dt) || dt < 0) return false;
       if (aliveCount > 0) return false;
       timer -= dt;
       if (timer <= 0) {
-        wave += 1;
-        const count = baseCount + (wave - 1) * growth;
+        const next = wave + 1, count = baseCount + (next - 1) * growth;
+        if (!Number.isSafeInteger(count) || count > 10000) throw new RangeError('Wave too large');
+        wave = next;
         for (let i = 0; i < count; i++) spawnOne(wave, i);
         timer = delaySec;
         return true;

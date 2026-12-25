@@ -39,3 +39,18 @@ def test_tower_defense_through_planner_in_node_stub(tmp_path):
     result = subprocess.run(['node', str(script), str(reply.run.path / 'game.js')],
                             capture_output=True, text=True, timeout=20)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_new_wave_source_pin_fails_closed(monkeypatch):
+    from boxz.skills.coverage import report
+    reg = TextRegistry.load([tower_defense.ROOT / 'AI and Game Logic Skill Library.txt'])
+    skill = reg.skills['create_wave_spawner']
+    reg.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        tower_defense.reviewed_new_code(reg)
+    def broken(*args):
+        raise ValueError('wave skill changed; review required')
+    monkeypatch.setattr(tower_defense, 'reviewed_new_code', broken)
+    coverage = report()
+    assert 'tower_defense' in coverage['unavailable_plans']
+    assert all('tower_defense' not in routes for routes in coverage['new_edition_connected'].values())

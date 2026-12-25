@@ -30,6 +30,14 @@ const urls = JSON.parse(process.argv[2]);
     assert.equal(await page.evaluate('machine.current()'),'paused','Space activates falling-block pause');
     await page.keyboard.press('Enter');assert.equal(await page.evaluate('machine.current()'),'playing_resume','Enter resumes via button');
 
+    await page.goto(urls.tower);await page.waitForSelector('canvas');
+    await page.focus('#game');await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate('towers.length'),1,'keyboard builds a tower');
+    await page.focus('#upgrade');await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate('selected.level'),2,'Enter activates focused upgrade button');
+    await page.waitForFunction('waves.wave()===1 && enemies.length>0',{timeout:3000});
+    await page.click('#restart');assert.equal(await page.evaluate('towers.length'),0);
+
     await page.goto(urls.brick);await page.waitForSelector('canvas');
     await page.click('[data-action="launch"]');await page.waitForFunction('ballAnim.frameIndex()>0',{timeout:2000});await page.click('[data-action="pause"]');
     const stopped=await page.evaluate('JSON.stringify(ball)');await page.waitForTimeout(150);
@@ -206,6 +214,6 @@ const urls = JSON.parse(process.argv[2]);
 
     } finally {await mobile.close();}
     assert.deepEqual(errors,[],'no uncaught page errors');
-    console.log('Real headless Chromium: minesweeper, pointer drag, emulated touch, brick breaker, racing, dungeon, shooter, runner, falling blocks passed');
+    console.log('Real headless Chromium: minesweeper, pointer drag, emulated touch, brick breaker, racing, dungeon, shooter, runner, falling blocks, tower defense passed');
   } finally {await context.close();await browser.close();}
 })().catch(e=>{console.error(e.stack||e);process.exitCode=1});

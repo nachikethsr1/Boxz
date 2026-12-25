@@ -10,7 +10,7 @@ import threading
 
 import pytest
 
-from boxz.plan import arcade_shooter, brick_breaker, dungeon, grid_games, racing, skill_runner, falling_blocks
+from boxz.plan import arcade_shooter, brick_breaker, dungeon, grid_games, racing, skill_runner, falling_blocks, tower_defense
 
 
 def test_generated_games_in_real_headless_chromium(tmp_path):
@@ -28,6 +28,7 @@ def test_generated_games_in_real_headless_chromium(tmp_path):
         'shooter': arcade_shooter.build(tmp_path),
         'runner': skill_runner.build(tmp_path),
         'blocks': falling_blocks.build(tmp_path),
+        'tower': tower_defense.build(tmp_path),
     }
     assert all(result.ok for result in plans.values()), {k: v.message for k, v in plans.items()}
     class QuietHandler(SimpleHTTPRequestHandler):
