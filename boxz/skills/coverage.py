@@ -6,7 +6,15 @@ dependency checks. Other registry entries remain unreviewed candidates.
 """
 from __future__ import annotations
 from pathlib import Path
-from .text_registry import TextRegistry
+from .text_registry import ROOT, TextRegistry
+
+NEW_EDITION_LIBRARIES = (
+    '2D Physics and Collision Skill Library.txt', 'AI and Game Logic Skill Library.txt',
+    'CSS Animations and Mobile UI Skill Library.txt', 'Game Architecture Skill Library.txt',
+    'Game Feel and Polish Skill Library.txt', 'Game Loops and Rendering Skill Library.txt',
+    'HTML and Canvas 2D Skill Library.txt', 'JS Fundamentals and Math Skill Library.txt',
+    'Mobile Controls and Touch Skill Library.txt', 'Performance Optimization Skill Library.txt',
+)
 
 ORIGINAL_LIBRARIES = {'skills_basic_medium.txt', 'skills_advanced.txt', 'skills_open_world.txt'}
 
@@ -42,7 +50,23 @@ def report(registry: TextRegistry | None = None) -> dict:
                       if Path(skill.source).name not in ORIGINAL_LIBRARIES)
     connected = {sid: routes[sid] for sid in uploaded if sid in routes}
     pending = [sid for sid in uploaded if sid not in routes]
-    return {'new_total': len(uploaded), 'connected_count': len(connected),
+    # Keep these source-qualified: 17 IDs collide with earlier libraries.
+    edition = TextRegistry.load(ROOT / name for name in NEW_EDITION_LIBRARIES)
+    edition_connected = {}
+    edition_problems = list(edition.issues)
+    if 'brick_breaker' not in problems:
+        try:
+            brick_breaker.reviewed_new_code()
+            edition_connected = {f'{name}::{sid}': ['brick_breaker']
+                for name, pins in brick_breaker.NEW_REVIEWED.items() for sid in pins}
+        except (ValueError, KeyError) as exc:
+            edition_problems.append(str(exc))
+    edition_ids = {f'{Path(skill.source).name}::{skill.id}' for skill in edition.skills.values()}
+    edition_connected = {k: v for k, v in edition_connected.items() if k in edition_ids}
+    return {'new_edition_total': len(edition_ids), 'new_edition_connected': edition_connected,
+            'new_edition_not_connected': sorted(edition_ids - edition_connected.keys()),
+            'new_edition_issues': edition_problems,
+            'new_total': len(uploaded), 'connected_count': len(connected),
             'not_connected_count': len(pending), 'connected': connected,
             'not_connected': pending, 'unavailable_plans': problems,
             'warning': 'Connected means an exact pinned fixed-plan adapter, not general composition or real-browser verification.'}

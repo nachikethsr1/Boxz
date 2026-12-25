@@ -11,10 +11,16 @@ assert.equal(read('bricks.length'),32);assert(!read('launched'));let x=read('pad
 win.emit('keydown',{code:'ArrowRight',repeat:false,preventDefault(){}});run('update(.05)');assert(read('paddle.x')>x);win.emit('blur');
 canvas.emit('pointerdown',{clientX:170,pointerId:1});assert(Math.abs(read('paddle.x')-270)<.001,'scaled pointer mapping');
 run('action("launch")');assert(read('launched'));
+run('action("pause");let pausedBall=JSON.stringify(ball),pausedPaddle=paddle.x;update(.05);render()');
+assert(read('pause.isPaused()'));assert.equal(read('JSON.stringify(ball)'),read('pausedBall'),'pause freezes ball');
+canvas.emit('pointerdown',{clientX:300,pointerId:1});assert.equal(read('paddle.x'),read('pausedPaddle'),'pointer cannot move paddle while paused');
+assert(status.textContent.includes('Paused'));win.emit('keydown',{code:'KeyP',repeat:false,preventDefault(){}});assert(!read('pause.isPaused()'),'P resumes');
+run('action("pause");resetGame()');assert(!read('pause.isPaused()'),'restart clears pause');run('action("launch")');
+run('let bursts=0;const originalBurst=particles.burst;particles.burst=(...args)=>{bursts++;originalBurst(...args)}');
 // A fast ball travels through a brick in a single tick; swept ray must catch it.
 run(`bricks=[{x:100,y:100,width:68,height:20,alive:true,color:'red'}, {x:500,y:100,width:68,height:20,alive:true,color:'red'}];rebuildGrid();
  ball={x:130,y:155,vx:0,vy:-1200,spin:0};launched=true;update(.05);`);
-assert(!read('bricks[0].alive'),'swept collision prevents tunneling');assert(read('ball.vy')>0,'brick collision reflects velocity');assert.equal(read('score'),100);
+assert.equal(read('bursts'),1,'brick destruction emits particles');assert(!read('bricks[0].alive'),'swept collision prevents tunneling');assert(read('ball.vy')>0,'brick collision reflects velocity');assert.equal(read('score'),100);
 // If starting overlapped and traveling inward, the MTV pushes it outside and reflects it.
 run(`bricks=[{x:100,y:100,width:68,height:20,alive:true,color:'red'},{x:500,y:100,width:68,height:20,alive:true,color:'red'}];rebuildGrid();
  ball={x:134,y:124,vx:0,vy:-100,spin:0};update(.01);`);

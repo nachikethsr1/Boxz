@@ -180,3 +180,15 @@ no allocation or performance improvement has been benchmarked.
 The arena shooter also uses a radial glow for its spread-fire power-up, a
 vignette, and an entity counter shown in its HUD. These visual effects have
 only been exercised with canvas stubs, not visually verified in a browser.
+
+### Ten-file mobile edition
+
+The ten newer libraries are inventoried separately because 17 IDs overlap
+older libraries and may have incompatible implementations. Two of their 100
+entries are currently connected through the brick-breaker plan, with
+source-specific hash and dependency checks: `create_pause_toggle` controls
+pause/resume, and `create_particle_burst` renders brick-break effects. Their
+Node DOM/canvas-stub tests cover pause, restart and the effect trigger, not a
+real browser or device. The remaining 98 edition entries are not connected.
+`python -m boxz.skills.coverage` reports this edition separately from the
+earlier 219 entries.

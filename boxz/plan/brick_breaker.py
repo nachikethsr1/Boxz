@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from ..coding.engine import validate
-from ..skills.text_registry import TextRegistry
+from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED={
@@ -30,6 +30,32 @@ REVIEWED={
 }
 
 
+# Separate source-specific registry avoids replacing existing colliding IDs.
+NEW_REVIEWED = {
+    'Game Architecture Skill Library.txt': {
+        'create_pause_toggle': '72180c8a8f07f743b6aff54c46ca0fbcad22b69a0b06e6f92fb7e2023a48e9c2',
+    },
+    'Game Feel and Polish Skill Library.txt': {
+        'create_particle_burst': 'ecbb7496bfd1814b7d0161787e23d64ff5ce61390cfeca0e99ff2cb15b20b140',
+    },
+}
+
+def reviewed_new_code(registries=None):
+    parts = []
+    for filename, pins in NEW_REVIEWED.items():
+        registry = registries[filename] if registries is not None else TextRegistry.load([ROOT / filename])
+        resolved = registry.resolve_dependencies(pins)
+        if not resolved['ok'] or resolved['order'] != list(pins):
+            raise ValueError(f'{filename} dependencies changed or are unresolved; review required')
+        for sid, expected in pins.items():
+            skill = registry.get_skill(sid)
+            code = skill.fields.get('IMPLEMENTATION', '')
+            if not skill.fields.get('LANGUAGE', '').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest() != expected:
+                raise ValueError(f'{sid} changed; review required')
+            parts.append('// Reviewed source: ' + filename + ' / ' + sid + '\n' + code)
+    return '\n\n'.join(parts)
+
+
 def matches(message:str)->bool:
     text=re.sub(r'\s+(?:build|make|create)\s+(?:it|this|that)[.!?]*\s*$','',message,flags=re.I)
     return bool(re.fullmatch(r'\s*(?:(?:can you|please)\s+)?(?:make|build|create)\s+'
@@ -49,38 +75,38 @@ def reviewed_code(registry:TextRegistry|None=None)->tuple[list[str],str]:
         skill=registry.get_skill(sid);code=skill.fields.get('IMPLEMENTATION','')
         if not skill.fields.get('LANGUAGE','').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest()!=expected:raise ValueError(f'{sid} changed; review required')
         parts.append('// Original text skill: '+sid+'\n'+code)
-    return list(REVIEWED),'\n\n'.join(parts)
+    return list(REVIEWED),'\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
-HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Brick Breaker</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Brick Breaker</h1><p>Move with arrows or A/D, or drag across the board. Launch with Space or Launch. Clear every brick; R restarts.</p><p id="status" aria-live="polite"></p><canvas id="game" width="640" height="480" aria-label="Brick breaker board"></canvas><div id="controls"><button data-action="left">←</button><button data-action="launch">Launch</button><button data-action="right">→</button><button data-action="restart">Restart</button></div></main><script src="game.js"></script></body></html>'''
+HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Brick Breaker</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Brick Breaker</h1><p>Move with arrows or A/D, or drag across the board. Launch with Space or Launch. P pauses, R restarts. Clear every brick.</p><p id="status" aria-live="polite"></p><canvas id="game" width="640" height="480" aria-label="Brick breaker board"></canvas><div id="controls"><button data-action="left">←</button><button data-action="launch">Launch</button><button data-action="right">→</button><button data-action="pause">Pause / resume</button><button data-action="restart">Restart</button></div></main><script src="game.js"></script></body></html>'''
 CSS='''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:680px;margin:auto;padding:1rem}canvas{display:block;max-width:100%;height:auto;border:2px solid #64748b;touch-action:none}button{font:inherit;padding:.65rem;margin:.35rem .3rem 0 0}#status{min-height:1.5em}'''
 GLUE=r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status'),controls=document.getElementById('controls');
 const input=createInputMapper({left:['ArrowLeft','KeyA'],right:['ArrowRight','KeyD']});
 const W=canvas.width,H=canvas.height,R=7;
-let paddle,ball,bricks,spatial,popups,ticker,score,lives,outcome,launched;
+let paddle,ball,bricks,spatial,popups,ticker,score,lives,outcome,launched,pause,particles;
 function resetBall(){ball={x:paddle.x+paddle.width/2,y:paddle.y-R-1,vx:100,vy:-260,spin:0};launched=false;}
 function rebuildGrid(){spatial.clear();for(const brick of bricks)if(brick.alive)spatial.insertRect(brick);}
 function resetGame(){
  paddle={x:270,y:440,width:100,height:14,vx:0};bricks=[];
  for(let r=0;r<4;r++)for(let c=0;c<8;c++)bricks.push({x:28+c*74,y:60+r*27,width:68,height:20,alive:true,color:['#f87171','#fb923c','#facc15','#4ade80'][r]});
- spatial=createSpatialGrid(80);rebuildGrid();popups=createFloatingPopups();ticker=createScoreTicker();score=0;lives=3;outcome='playing';resetBall();
+ spatial=createSpatialGrid(80);rebuildGrid();popups=createFloatingPopups();ticker=createScoreTicker();score=0;lives=3;outcome='playing';pause=createPauseController();particles=createParticles();resetBall();
 }
 function setPaddle(x){paddle.x=Math.max(0,Math.min(W-paddle.width,x));if(!launched)ball.x=paddle.x+paddle.width/2;}
-function action(name){if(name==='restart'){resetGame();return;}if(outcome!=='playing')return;
+function action(name){if(name==='restart'){resetGame();return;}if(outcome!=='playing')return;if(name==='pause'){pause.toggle();return;}if(pause.isPaused())return;
  if(name==='launch')launched=true;else if(name==='left')setPaddle(paddle.x-35);else if(name==='right')setPaddle(paddle.x+35);}
 controls.addEventListener('click',e=>{const btn=e.target.closest('button[data-action]');if(btn&&controls.contains(btn))action(btn.dataset.action);});
-function pointer(e){const rect=canvas.getBoundingClientRect();if(rect.width>0)setPaddle((e.clientX-rect.left)*W/rect.width-paddle.width/2);}
+function pointer(e){if(outcome!=='playing'||pause.isPaused())return;const rect=canvas.getBoundingClientRect();if(rect.width>0)setPaddle((e.clientX-rect.left)*W/rect.width-paddle.width/2);}
 canvas.addEventListener('pointerdown',e=>{pointer(e);try{canvas.setPointerCapture(e.pointerId);}catch(_){}});
 canvas.addEventListener('pointermove',e=>{if(e.buttons)pointer(e);});
-window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.repeat)return;if(e.code==='Space')action('launch');else if(e.code==='KeyR')action('restart');});
+window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.repeat)return;if(e.code==='Space')action('launch');else if(e.code==='KeyR')action('restart');else if(e.code==='KeyP')action('pause');});
 function normalAt(x,y,rect){
  const faces=[{d:Math.abs(x-rect.x),x:-1,y:0},{d:Math.abs(x-(rect.x+rect.width)),x:1,y:0},
  {d:Math.abs(y-rect.y),x:0,y:-1},{d:Math.abs(y-(rect.y+rect.height)),x:0,y:1}];
  faces.sort((a,b)=>a.d-b.d);return faces[0];
 }
 function update(dt){
- if(outcome!=='playing')return;
- dt=Math.max(0,Math.min(dt,.05));popups.update(dt);ticker.update(dt);
+ if(outcome!=='playing'||pause.isPaused())return;
+ dt=Math.max(0,Math.min(dt,.05));popups.update(dt);ticker.update(dt);particles.update(dt);
  const dir=Number(input.isHeld('right'))-Number(input.isHeld('left'));
  paddle.vx=dir*340;setPaddle(paddle.x+paddle.vx*dt);
  if(!launched){ball.y=paddle.y-R-1;input.endFrame();return;}
@@ -103,7 +129,7 @@ function update(dt){
  if(hit){
   ball.x=hit.x+hit.normal.x*.1;ball.y=hit.y+hit.normal.y*.1;
   Object.assign(ball,reflectVelocity(ball.vx,ball.vy,hit.normal.x,hit.normal.y,1));
-  hit.brick.alive=false;score+=100;popups.spawn(hit.brick.x+hit.brick.width/2,hit.brick.y,'+100','#facc15');rebuildGrid();
+  hit.brick.alive=false;particles.burst(hit.brick.x+hit.brick.width/2,hit.brick.y+hit.brick.height/2,8,hit.brick.color);score+=100;popups.spawn(hit.brick.x+hit.brick.width/2,hit.brick.y,'+100','#facc15');rebuildGrid();
  }
  if(ball.x<R){ball.x=R;ball.vx=Math.abs(ball.vx);}else if(ball.x>W-R){ball.x=W-R;ball.vx=-Math.abs(ball.vx);}
  if(ball.y<R){ball.y=R;ball.vy=Math.abs(ball.vy);}
@@ -122,8 +148,8 @@ function render(){
  drawStyledBox(ctx,paddle.x,paddle.y,paddle.width,paddle.height,'#38bdf8');
  if(!launched){const end=segmentIntersect({x:ball.x,y:ball.y},{x:ball.x+ball.vx*4,y:ball.y+ball.vy*4},{x:0,y:0},{x:W,y:0});
   if(end){ctx.strokeStyle='rgba(255,255,255,.3)';ctx.beginPath();ctx.moveTo(ball.x,ball.y);ctx.lineTo(end.x,end.y);ctx.stroke();}}
- ctx.fillStyle='#f8fafc';ctx.beginPath();ctx.arc(ball.x,ball.y,R,0,Math.PI*2);ctx.fill();popups.draw(ctx);
- status.textContent=`Lives ${lives} · Score ${ticker.value()} · Bricks ${bricks.filter(b=>b.alive).length}`+(outcome==='won'?' · You win!':outcome==='lost'?' · Game over.':!launched?' · Launch to play.':'');
+ ctx.fillStyle='#f8fafc';ctx.beginPath();ctx.arc(ball.x,ball.y,R,0,Math.PI*2);ctx.fill();particles.draw(ctx);popups.draw(ctx);
+ status.textContent=`Lives ${lives} · Score ${ticker.value()} · Bricks ${bricks.filter(b=>b.alive).length}`+(outcome==='won'?' · You win!':outcome==='lost'?' · Game over.':pause.isPaused()?' · Paused.':!launched?' · Launch to play.':'');
 }
 resetGame();render();const loop=createFixedTimestepLoop(update,render);loop.start();
 '''

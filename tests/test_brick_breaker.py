@@ -30,3 +30,34 @@ def test_generated_game_in_node_stub(tmp_path):
     script=Path(__file__).parent/'browser'/'brick_breaker_node.cjs'
     result=subprocess.run(['node',str(script),str(reply.run.path/'game.js')],capture_output=True,text=True,timeout=20)
     assert result.returncode==0,result.stdout+result.stderr
+
+
+def test_new_edition_pins_fail_closed():
+    registries = {name: TextRegistry.load([brick_breaker.ROOT / name]) for name in brick_breaker.NEW_REVIEWED}
+    code = brick_breaker.reviewed_new_code(registries)
+    assert 'function createPauseController' in code
+    skill = registries['Game Architecture Skill Library.txt'].skills['create_pause_toggle']
+    registries['Game Architecture Skill Library.txt'].skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        brick_breaker.reviewed_new_code(registries)
+
+
+def test_new_edition_coverage_is_source_qualified():
+    from boxz.skills.coverage import report
+    coverage = report()
+    assert coverage['new_edition_total'] == 100
+    assert len(coverage['new_edition_connected']) == 2
+    assert len(coverage['new_edition_not_connected']) == 98
+    assert not coverage['new_edition_issues']
+    assert 'Game Architecture Skill Library.txt::create_pause_toggle' in coverage['new_edition_connected']
+
+
+def test_bad_new_pin_disables_entire_plan_and_coverage(monkeypatch):
+    from boxz.skills.coverage import report
+    def broken():
+        raise ValueError('new edition changed; review required')
+    monkeypatch.setattr(brick_breaker, 'reviewed_new_code', broken)
+    coverage = report()
+    assert 'brick_breaker' in coverage['unavailable_plans']
+    assert not coverage['new_edition_connected']
+    assert all('brick_breaker' not in routes for routes in coverage['connected'].values())
