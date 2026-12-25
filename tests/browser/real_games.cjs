@@ -206,7 +206,8 @@ const urls = JSON.parse(process.argv[2]);
     try {
       const soundPage=await soundContext.newPage();soundPage.on('pageerror',e=>errors.push(e.message));
       await soundPage.addInitScript(() => {
-        window.audioCreated=0;window.oscStarts=0;
+        window.audioCreated=0;window.oscStarts=0;window.hapticCalls=[];
+        Object.defineProperty(navigator,'vibrate',{configurable:true,value:ms=>{window.hapticCalls.push(ms);return true;}});
         const param={setValueAtTime(){},exponentialRampToValueAtTime(){}};
         window.AudioContext=class {constructor(){window.audioCreated++;this.state='running';this.currentTime=0;this.destination={};}
           createOscillator(){return {frequency:param,connect(){},start(){window.oscStarts++;},stop(){}};}
@@ -216,13 +217,19 @@ const urls = JSON.parse(process.argv[2]);
       });
       await soundPage.goto(urls.runner);await soundPage.waitForSelector('#sound');
       assert.equal(await soundPage.evaluate('audioCreated'),0,'no audio context before consent');
+      assert.equal(await soundPage.evaluate('hapticCalls.length'),0,'haptics are off by default');
+      await soundPage.click('#haptics');assert.equal(await soundPage.locator('#haptics').getAttribute('aria-pressed'),'true');
+      assert.equal(await soundPage.evaluate('hapticTap(100)'),false,'excessive vibration rejected');
       await soundPage.click('#sound');assert.equal(await soundPage.evaluate('audioCreated'),1);
       assert.equal(await soundPage.locator('#sound').getAttribute('aria-pressed'),'true');
       assert.equal(await soundPage.evaluate('synth.play({vol:10})'),false,'invalid volume rejected');
       await soundPage.click('#jump');await soundPage.waitForFunction('oscStarts>0',{timeout:2000});
+      assert.deepEqual(await soundPage.evaluate('hapticCalls'),[12],'opt-in jump produces one bounded tap');
+      await soundPage.click('#haptics');
       await soundPage.click('#sound');const sounds=await soundPage.evaluate('oscStarts');
       await soundPage.evaluate('reset();jump()');await soundPage.waitForTimeout(100);
       assert.equal(await soundPage.evaluate('oscStarts'),sounds,'sound off prevents new tones');
+      assert.equal(await soundPage.evaluate('hapticCalls.length'),1,'disabled haptics produce no more taps');
     } finally {await soundContext.close();}
 
     const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});

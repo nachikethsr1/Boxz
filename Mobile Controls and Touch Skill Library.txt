@@ -293,9 +293,10 @@ INPUTS: ms (number or array, default 20)
 OUTPUTS: boolean
 IMPLEMENTATION:
 function hapticTap(ms = 20) {
+  if (!Number.isFinite(ms) || ms < 0 || ms > 50) return false;
   try {
-    if (navigator && typeof navigator.vibrate === 'function') {
-      return navigator.vibrate(ms);
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      return navigator.vibrate(Math.round(ms));
     }
   } catch (_) {}
   return false;
