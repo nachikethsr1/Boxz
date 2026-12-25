@@ -20,10 +20,11 @@ ORIGINAL_LIBRARIES = {'skills_basic_medium.txt', 'skills_advanced.txt', 'skills_
 
 
 def report(registry: TextRegistry | None = None) -> dict:
-    from ..plan import gta_city, grid_games, tower_defense, arcade_shooter, turn_based_rpg, racing, dungeon, falling_blocks, brick_breaker
+    from ..plan import gta_city, grid_games, tower_defense, arcade_shooter, turn_based_rpg, racing, dungeon, falling_blocks, brick_breaker, skill_runner
     from ..coding import text_game
     registry = registry or TextRegistry.load()
     plans = {
+        'endless_runner': (list(skill_runner.REVIEWED), lambda: skill_runner.reviewed_code(registry)),
         'brick_breaker': (list(brick_breaker.REVIEWED), lambda: brick_breaker.reviewed_code(registry)),
         'falling_blocks': (list(falling_blocks.REVIEWED), lambda: falling_blocks.reviewed_code(registry)),
         'dungeon': (list(dungeon.REVIEWED), lambda: dungeon.reviewed_code(registry)),
@@ -61,6 +62,14 @@ def report(registry: TextRegistry | None = None) -> dict:
                 for pinset in (brick_breaker.NEW_REVIEWED, brick_breaker.NEW_STYLE_REVIEWED) for name, pins in pinset.items() for sid in pins}
         except (ValueError, KeyError) as exc:
             edition_problems.append(str(exc))
+    if 'endless_runner' not in problems:
+        for name, pins in skill_runner.NEW_REVIEWED.items():
+            for sid in pins:
+                edition_connected.setdefault(f'{name}::{sid}', []).append('endless_runner')
+    if 'racing' not in problems:
+        for name, pins in racing.NEW_REVIEWED.items():
+            for sid in pins:
+                edition_connected.setdefault(f'{name}::{sid}', []).append('racing')
     if 'arcade_shooter' not in problems:
         for name, pins in arcade_shooter.NEW_REVIEWED.items():
             for sid in pins:

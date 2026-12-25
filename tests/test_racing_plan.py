@@ -31,3 +31,18 @@ def test_racing_through_planner_in_node_stub(tmp_path):
     script=Path(__file__).parent/'browser'/'racing_node.cjs'
     result=subprocess.run(['node',str(script),str(reply.run.path/'game.js')],capture_output=True,text=True,timeout=20)
     assert result.returncode==0,result.stdout+result.stderr
+
+
+def test_performance_source_pin_fails_closed(monkeypatch):
+    from boxz.skills.coverage import report
+    reg = TextRegistry.load([racing.ROOT / 'Performance Optimization Skill Library.txt'])
+    skill = reg.skills['create_static_cache']
+    reg.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        racing.reviewed_new_code(reg)
+    def broken(*args):
+        raise ValueError('performance skill changed; review required')
+    monkeypatch.setattr(racing, 'reviewed_new_code', broken)
+    coverage = report()
+    assert 'racing' in coverage['unavailable_plans']
+    assert all('racing' not in routes for routes in coverage['new_edition_connected'].values())

@@ -188,8 +188,10 @@ INPUTS: intervalSec, fn()
 OUTPUTS: function update(dt)
 IMPLEMENTATION:
 function createIntervalTask(intervalSec, fn) {
+  if (!Number.isFinite(intervalSec) || intervalSec <= 0 || typeof fn !== 'function') throw new RangeError('interval must be positive and callback must be a function');
   let t = 0;
   return (dt) => {
+    if (!Number.isFinite(dt) || dt <= 0) return false;
     t += dt;
     if (t >= intervalSec) { t %= intervalSec; fn(); return true; }
     return false;

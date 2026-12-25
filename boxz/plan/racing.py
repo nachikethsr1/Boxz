@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from ..coding.engine import validate
-from ..skills.text_registry import TextRegistry
+from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
@@ -41,6 +41,27 @@ REVIEWED = {
 }
 
 
+NEW_REVIEWED = {'Performance Optimization Skill Library.txt': {
+    'create_fps_counter': 'defd4a3f5a40b008130ce154b7d7743ad03a339c4a523cb61ffaf73a6b3926e3',
+    'throttle_interval': '0880fce3cc93342cbde233c04ca1bf906a4d35d08abbcbe5cf6e9ec6e603862e',
+    'create_static_cache': '60ad4278b5aaff24a406c8ba7f9adc0655d0cf26740e551874b61034d9d9e8bf',
+}}
+
+def reviewed_new_code(registry=None):
+    filename = 'Performance Optimization Skill Library.txt'
+    source = registry or TextRegistry.load([ROOT / filename]); pins = NEW_REVIEWED[filename]
+    resolved = source.resolve_dependencies(pins)
+    if not resolved['ok'] or resolved['order'] != list(pins):
+        raise ValueError('Racing performance dependencies changed or are unresolved; review required')
+    parts = []
+    for sid, expected in pins.items():
+        skill = source.get_skill(sid); code = skill.fields.get('IMPLEMENTATION', '')
+        if not skill.fields.get('LANGUAGE', '').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest() != expected:
+            raise ValueError(f'{sid} changed; review required')
+        parts.append('// Reviewed source: ' + filename + ' / ' + sid + '\n' + code)
+    return '\n\n'.join(parts)
+
+
 def matches(message: str) -> bool:
     text = re.sub(r'\s+(?:build|make|create)\s+(?:it|this|that)[.!?]*\s*$', '', message, flags=re.I)
     return bool(re.fullmatch(r'\s*(?:(?:can you|please)\s+)?(?:make|build|create)\s+'
@@ -66,13 +87,19 @@ def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str], str]
                 hashlib.sha256(code.encode()).hexdigest() != expected):
             raise ValueError(f'{sid} changed; review required')
         parts.append('// Original text skill: ' + sid + '\n' + code)
-    return list(REVIEWED), '\n\n'.join(parts)
+    return list(REVIEWED), '\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
 
-HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Racing</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Top-Down Racing</h1><p>W/up accelerates, S/down reverses; A/D or arrows steer. Pass the yellow checkpoints in order and complete three laps before the rival. R restarts.</p><p id="status" aria-live="polite"></p><canvas id="game" width="720" height="480" aria-label="Racing track"></canvas><button id="restart">Restart</button><p>On touchscreens, use the directional buttons at the bottom.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
+HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Racing</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Top-Down Racing</h1><p>W/up accelerates, S/down reverses; A/D or arrows steer. Pass the yellow checkpoints in order and complete three laps before the rival. R restarts.</p><p id="status" aria-live="polite"></p><p id="perf" aria-live="off">Frame rate: measuring…</p><canvas id="game" width="720" height="480" aria-label="Racing track"></canvas><button id="restart">Restart</button><p>On touchscreens, use the directional buttons at the bottom.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
 CSS='''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#225b3c;border:2px solid #64748b}button{font:inherit;padding:.65rem;margin:.6rem 0}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}'''
 GLUE=r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status');
+const perf=document.getElementById('perf'),fpsCounter=createFpsCounter();let lastFrame=null;
+const refreshFps=createIntervalTask(.5,()=>{perf.textContent=`Frame rate: ${fpsCounter.fps()} FPS (estimate)`;});
+const trackCache=createStaticCache(canvas.width,canvas.height,c=>{
+ c.fillStyle='#286747';c.fillRect(0,0,canvas.width,canvas.height);
+ c.fillStyle='#475569';c.fillRect(60,40,600,400);c.fillStyle='#286747';c.fillRect(185,160,350,160);
+});
 const input=createInputMapper({left:['KeyA','ArrowLeft'],right:['KeyD','ArrowRight'],up:['KeyW','ArrowUp'],down:['KeyS','ArrowDown']});
 const parent=document.getElementById('touch');
 const touch={left:createTouchButton(parent,'←',{right:'160px',bottom:'24px',size:'56px'}),right:createTouchButton(parent,'→',{right:'24px',bottom:'24px',size:'56px'}),
@@ -121,8 +148,9 @@ function update(rawDt){
  input.endFrame();
 }
 function render(){
- ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#286747';ctx.fillRect(0,0,canvas.width,canvas.height);
- ctx.fillStyle='#475569';ctx.fillRect(60,40,600,400);ctx.fillStyle='#286747';ctx.fillRect(185,160,350,160);
+ const now=performance.now();
+ if(lastFrame!==null){const dt=(now-lastFrame)/1000;fpsCounter.tick(dt);refreshFps(dt);}lastFrame=now;
+ ctx.clearRect(0,0,canvas.width,canvas.height);trackCache.blit(ctx,0,0,canvas.width,canvas.height);
  for(const skid of skids.toArray()){ctx.save();ctx.translate(skid.x,skid.y);ctx.rotate(skid.angle);ctx.fillStyle='rgba(15,23,42,.45)';ctx.fillRect(-4,-2,8,4);ctx.restore();}
  const cp=checkpoints[playerLap.state().nextCp];ctx.fillStyle='rgba(250,204,21,.55)';ctx.beginPath();ctx.arc(cp.x,cp.y,38,0,Math.PI*2);ctx.fill();
  drawMotionTrail(ctx,trail.toArray(),'#38bdf8',8);

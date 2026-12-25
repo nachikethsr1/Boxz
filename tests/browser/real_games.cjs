@@ -35,6 +35,15 @@ const urls = JSON.parse(process.argv[2]);
     await page.click('[data-action="restart"]');
     assert.equal(await page.evaluate('gameState.get().best'),100,'saved best survives restart');
     assert.notEqual(await page.locator('[data-action="launch"]').evaluate(e=>getComputedStyle(e).backgroundImage),'none');
+    await page.emulateMedia({reducedMotion:'reduce'});await page.reload();
+    assert.equal(await page.evaluate('reducedMotion'),true,'reduced-motion preference is detected');
+    await page.evaluate(`bricks=[{x:100,y:100,width:68,height:20,alive:true,color:'red'},
+      {x:500,y:100,width:68,height:20,alive:true,color:'red'}];rebuildGrid();
+      ball={x:130,y:155,vx:0,vy:-1200,spin:0};launched=true`);
+    await page.waitForFunction('gameState.get().score === 100',{timeout:3000});
+    assert.equal(await page.evaluate('hitstop.active()'),false,'reduced motion disables impact freeze');
+    await page.emulateMedia({reducedMotion:'no-preference'});
+
 
     await page.goto(urls.racing);await page.waitForSelector('canvas');
     const initialX=await page.evaluate('player.x');await page.keyboard.down('w');
@@ -58,6 +67,27 @@ const urls = JSON.parse(process.argv[2]);
     await page.waitForTimeout(200);await page.keyboard.up('d');
     assert.notEqual(await page.evaluate('player.x'),playerX,'keyboard moves shooter');
 
+    await page.goto(urls.runner);await page.waitForSelector('canvas');
+    assert.equal(await page.evaluate('machine.current()'),'ready');
+    assert(await page.evaluate(`(() => {
+      try { createFixedTimestep(0); return false; } catch (e) {}
+      const fixed=createFixedTimestep(.01,2);let calls=0;
+      fixed.step(NaN,()=>calls++);fixed.step(1,()=>calls++);
+      return calls===2 && fixed.alpha()>=0 && fixed.alpha()<=1;
+    })()`),'fixed step validates settings and bounds backlog');
+    await page.keyboard.press('Space');
+    await page.waitForFunction("machine.current()==='playing' && player.y < ground-36",{timeout:3000});
+    await page.waitForFunction('obstacles.length>0',{timeout:4000});
+    const beforeCoin=await page.evaluate('score.get().score');
+    await page.evaluate('coins.push({x:player.x+14,y:player.y+18,radius:10,alive:true})');
+    await page.waitForFunction('score.get().score >= '+(beforeCoin+25),{timeout:3000});
+    await page.evaluate("obstacles.push(obstaclePool.get({id:ids.next(),x:player.x,y:player.y,width:28,height:36,alive:true}))");
+    await page.waitForFunction("machine.current()==='over'",{timeout:3000});
+    const runnerBest=await page.evaluate('best');assert(runnerBest>0);
+    await page.reload();assert.equal(await page.evaluate('best'),runnerBest,'runner high score survives reload');
+    await page.click('#jump');await page.waitForFunction("machine.current()==='playing'");
+    await page.click('#restart');assert.equal(await page.evaluate('machine.current()'),'ready');
+
     const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
     try {
       const phone=await mobile.newPage();phone.on('pageerror',e=>errors.push(e.message));
@@ -77,9 +107,12 @@ const urls = JSON.parse(process.argv[2]);
       assert((await phone.evaluate('player.x'))>startX,'emulated touch joystick moves player');
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
       await phone.waitForFunction('joystick.getVector().x===0 && joystick.getVector().y===0',{timeout:2000});
+      await phone.goto(urls.runner);await phone.waitForSelector('#jump');
+      await phone.tap('#jump');await phone.waitForFunction("machine.current()==='playing' && player.y < ground-36",{timeout:2000});
+      await phone.tap('#restart');assert.equal(await phone.evaluate('machine.current()'),'ready','runner touch restart works');
 
     } finally {await mobile.close();}
     assert.deepEqual(errors,[],'no uncaught page errors');
-    console.log('Real headless Chromium: minesweeper, pointer drag, emulated touch, brick breaker, racing, dungeon, shooter passed');
+    console.log('Real headless Chromium: minesweeper, pointer drag, emulated touch, brick breaker, racing, dungeon, shooter, runner passed');
   } finally {await context.close();await browser.close();}
 })().catch(e=>{console.error(e.stack||e);process.exitCode=1});

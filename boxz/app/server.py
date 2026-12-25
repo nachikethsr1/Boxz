@@ -49,7 +49,7 @@ STATIC = Path(__file__).resolve().parent / "static"
 
 # A conservative web-app gate. This is heuristic, not full language understanding.
 _CODING_ACTION = re.compile(r"\b(?:build|make|create|code|develop|generate|write|program|implement)\b", re.I)
-_CODING_TARGET = re.compile(r"\b(?:game|platformer|snake|shooter|puzzle|website|web\s*app|app|program|project|script|code|html|css|javascript|python|function|tool|application)\b", re.I)
+_CODING_TARGET = re.compile(r"\b(?:game|platformer|runner|snake|shooter|puzzle|website|web\s*app|app|program|project|script|code|html|css|javascript|python|function|tool|application)\b", re.I)
 _BUILD_CONFIRM = re.compile(r"^(?:please\s+)?(?:build|make|create|code|generate|start)\s+(?:it|this|that|now)\b|\b(?:go ahead|start building|let'?s build)\b", re.I)
 _EXPLANATION = re.compile(r"^\s*(?:how (?:do|can|would|should|does)|what is|explain|why)\b", re.I)
 

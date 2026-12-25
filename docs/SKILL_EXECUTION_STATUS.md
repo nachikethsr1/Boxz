@@ -163,8 +163,8 @@ brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
 brick-breaker additions have Node DOM/canvas-stub tests; a separate
 headless-Chromium smoke test now covers selected brick-breaker behavior, but
-not full visual verification. Coverage currently reports 179 of 219 new skills
-connected; 40 remain unconnected. This is not general skill composition.
+not full visual verification. Coverage currently reports 183 of 219 older uploaded skills
+connected; 36 remain unconnected. This is not general skill composition.
 
 The dungeon also uses pinned floating combat text and a directional damage
 indicator. These provide feedback during combat, not a full effects system.
@@ -185,14 +185,14 @@ only been exercised with canvas stubs, not visually verified in a browser.
 ### Ten-file mobile edition
 
 The ten newer libraries are inventoried separately because 17 IDs overlap
-older libraries and may have incompatible implementations. Seventeen of their 100
+older libraries and may have incompatible implementations. Forty-nine of their 100
 entries are currently connected through fixed plans, with
 source-specific hash and dependency checks: `create_pause_toggle` controls
 pause/resume; `create_particle_burst` and `create_hit_flash` provide effects;
 `create_score_state`, `create_storage_slot`, and `create_action_registry`
 manage score/lives, browser-local best scores, and control dispatch. Their
 Node DOM/canvas-stub tests cover pause, restart and the effect trigger, not a
-real browser or device. The remaining 83 edition entries are not connected.
+real browser or device. The remaining 51 edition entries are not connected.
 `python -m boxz.skills.coverage` reports this edition separately from the
 earlier 219 entries.
 
@@ -256,3 +256,22 @@ weights, while preserving the guaranteed boss in wave three.
 
 Shooter projectile and enemy arrays compact dead entries in place; pooled
 player projectiles are returned before removal. No speedup has been benchmarked.
+
+The racing track is rendered once into a static cache; an estimated render
+frame rate is updated twice per second using a validated interval task. The
+estimate is not a performance guarantee or a benchmark.
+
+Brick-breaker impacts add a short simulation hitstop and a spring-based paddle
+squash, in addition to its existing particles and scoring feedback. Hitstop
+and squash are disabled when reduced motion is preferred at game load.
+
+### Endless runner
+
+A fixed endless-runner plan supports jumping over procedurally timed obstacles,
+collectible coins, keyboard and button input, restart, and a browser-local high score. It uses a
+bounded fixed timestep, collision and landing, input buffering, a coyote timer,
+object pooling and layered scrolling backgrounds from source-pinned skills.
+Squash animation is disabled when reduced motion is preferred at game load.
+The plan supports the basic game only; it is not a general runner generator.
+Its generated game has also received a headless Chromium smoke test. This is not
+physical-device, comprehensive gameplay, accessibility or visual verification.

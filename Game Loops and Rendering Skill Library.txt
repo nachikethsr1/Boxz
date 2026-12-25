@@ -22,21 +22,21 @@ INPUTS: onUpdate(dt), onRender(), maxDt (default 0.05)
 OUTPUTS: { start(), stop(), isRunning() }
 IMPLEMENTATION:
 function createGameLoop(onUpdate, onRender, maxDt = 0.05) {
-  let rafId = 0, lastTime = 0, running = false;
+  if (!Number.isFinite(maxDt) || maxDt <= 0) throw new RangeError('maxDt must be positive and finite');
+  let rafId = 0, lastTime = null, running = false;
   function frame(now) {
     if (!running) return;
-    const rawDt = lastTime ? (now - lastTime) / 1000 : 1 / 60;
+    const rawDt = lastTime === null ? 1 / 60 : (now - lastTime) / 1000;
     lastTime = now;
-    const dt = Math.min(maxDt, Math.max(0, rawDt));
+    const dt = Number.isFinite(rawDt) ? Math.min(maxDt, Math.max(0, rawDt)) : 0;
     if (typeof onUpdate === 'function') onUpdate(dt);
-    if (typeof onRender === 'function') onRender();
-    rafId = window.requestAnimationFrame(frame);
+    if (running && typeof onRender === 'function') onRender();
+    if (running) rafId = window.requestAnimationFrame(frame);
   }
   return {
     start() {
       if (running) return;
-      running = true;
-      lastTime = 0;
+      running = true; lastTime = null;
       rafId = window.requestAnimationFrame(frame);
     },
     stop() {
@@ -67,19 +67,20 @@ INPUTS: fixedDt (default 1/60), maxSteps (default 6)
 OUTPUTS: { step(rawDt, fn), alpha() }
 IMPLEMENTATION:
 function createFixedTimestep(fixedDt = 1 / 60, maxSteps = 6) {
+  if (!Number.isFinite(fixedDt) || fixedDt <= 0 || !Number.isSafeInteger(maxSteps) || maxSteps <= 0 || maxSteps > 240) throw new RangeError('Invalid fixed timestep or step limit');
   let acc = 0;
   return {
     step(rawDt, fn) {
-      acc += Math.min(0.05, Math.max(0, rawDt));
+      if (typeof fn !== 'function') throw new TypeError('step callback required');
+      const dt = Number.isFinite(rawDt) && rawDt > 0 ? Math.min(0.05, rawDt) : 0;
+      acc = Math.min(acc + dt, fixedDt * maxSteps);
       let count = 0;
       while (acc >= fixedDt && count < maxSteps) {
-        fn(fixedDt);
-        acc -= fixedDt;
-        count++;
+        fn(fixedDt); acc -= fixedDt; count++;
       }
       return count;
     },
-    alpha: () => acc / fixedDt
+    alpha: () => Math.max(0, Math.min(1, acc / fixedDt))
   };
 }
 USAGE:

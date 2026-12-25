@@ -95,6 +95,15 @@ class PlannerAdapter:
                     "Ask for that simpler prototype if you want to try it."))
             run = gta_city.build(Path(self.orchestrator.workspace))
             return PlannerReply(handled=True, text=run.message, outcome=run.stage, run=run)
+        from . import skill_runner
+        runner_request = self._city_chat_request or message
+        if skill_runner.matches(runner_request):
+            run = skill_runner.build(Path(self.orchestrator.workspace))
+            return PlannerReply(handled=True, text=run.message, outcome=run.stage, run=run)
+        if skill_runner.is_runner_build_request(runner_request):
+            return PlannerReply(handled=True, outcome="refuse", text=(
+                "I can build a basic endless runner, but cannot promise additional requirements. "
+                "Ask for the basic game to try it."))
         from . import brick_breaker
         brick_request = self._city_chat_request or message
         if brick_breaker.matches(brick_request):

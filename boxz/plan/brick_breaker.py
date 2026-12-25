@@ -39,6 +39,8 @@ NEW_REVIEWED = {
         'create_pause_toggle': '72180c8a8f07f743b6aff54c46ca0fbcad22b69a0b06e6f92fb7e2023a48e9c2',
     },
     'Game Feel and Polish Skill Library.txt': {
+        'create_hitstop': 'b7dc4a05ad335cefbb19a42a34131199d3eacd311190b82d9f2007cbf49daf9b',
+        'create_squash_spring': 'f8a0e73b0f3acfcd8126741c6361f17280dc5d0d10043d6f0bd1342a65120b8f',
         'create_hit_flash': 'd981763409a0177d4bed3a6831af3f82d290a6c52de2fa85b825b96616554579',
         'create_particle_burst': 'ecbb7496bfd1814b7d0161787e23d64ff5ce61390cfeca0e99ff2cb15b20b140',
     },
@@ -106,9 +108,10 @@ GLUE=r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status'),controls=document.getElementById('controls');
 const input=createInputMapper({left:['ArrowLeft','KeyA'],right:['ArrowRight','KeyD']});
 const W=canvas.width,H=canvas.height,R=7;
+const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
 const bestSlot=createStorageSlot('boxz-brick-breaker-v1',{best:0});
 const actions=createActionRegistry();
-let paddle,ball,bricks,spatial,popups,ticker,gameState,outcome,launched,pause,particles,hitFlash;
+let paddle,ball,bricks,spatial,popups,ticker,gameState,outcome,launched,pause,particles,hitFlash,hitstop,paddleSpring;
 function resetBall(){ball={x:paddle.x+paddle.width/2,y:paddle.y-R-1,vx:100,vy:-260,spin:0};launched=false;}
 function rebuildGrid(){spatial.clear();for(const brick of bricks)if(brick.alive)spatial.insertRect(brick);}
 function resetGame(){
@@ -116,7 +119,7 @@ function resetGame(){
  for(let r=0;r<4;r++)for(let c=0;c<8;c++)bricks.push({x:28+c*74,y:60+r*27,width:68,height:20,alive:true,color:['#f87171','#fb923c','#facc15','#4ade80'][r]});
  spatial=createSpatialGrid(80);rebuildGrid();popups=createFloatingPopups();ticker=createScoreTicker();
  const stored=bestSlot.load(), best=Number.isSafeInteger(stored.best)&&stored.best>=0?stored.best:0;
- gameState=createGameState(3,best);outcome='playing';pause=createPauseController();particles=createParticles();hitFlash=createHitFlash();resetBall();
+ gameState=createGameState(3,best);outcome='playing';pause=createPauseController();particles=createParticles();hitFlash=createHitFlash();hitstop=createHitstop();paddleSpring=createSquashSpring();resetBall();
 }
 function setPaddle(x){paddle.x=Math.max(0,Math.min(W-paddle.width,x));if(!launched)ball.x=paddle.x+paddle.width/2;}
 actions.register('restart',()=>resetGame());
@@ -137,7 +140,8 @@ function normalAt(x,y,rect){
 }
 function update(dt){
  if(outcome!=='playing'||pause.isPaused())return;
- dt=Math.max(0,Math.min(dt,.05));popups.update(dt);ticker.update(dt);particles.update(dt);hitFlash.update(dt);
+ dt=Math.max(0,Math.min(dt,.05));popups.update(dt);ticker.update(dt);particles.update(dt);hitFlash.update(dt);paddleSpring.update(dt);
+ if(hitstop.update(dt)){input.endFrame();return;}
  const dir=Number(input.isHeld('right'))-Number(input.isHeld('left'));
  paddle.vx=dir*340;setPaddle(paddle.x+paddle.vx*dt);
  if(!launched){ball.y=paddle.y-R-1;input.endFrame();return;}
@@ -160,13 +164,13 @@ function update(dt){
  if(hit){
   ball.x=hit.x+hit.normal.x*.1;ball.y=hit.y+hit.normal.y*.1;
   Object.assign(ball,reflectVelocity(ball.vx,ball.vy,hit.normal.x,hit.normal.y,1));
-  hit.brick.alive=false;particles.burst(hit.brick.x+hit.brick.width/2,hit.brick.y+hit.brick.height/2,8,hit.brick.color);
+  hit.brick.alive=false;if(!reducedMotion)hitstop.freeze(.035);particles.burst(hit.brick.x+hit.brick.width/2,hit.brick.y+hit.brick.height/2,8,hit.brick.color);
   const oldBest=gameState.get().best;gameState.addScore(100);if(gameState.get().best>oldBest)bestSlot.save({best:gameState.get().best});popups.spawn(hit.brick.x+hit.brick.width/2,hit.brick.y,'+100','#facc15');rebuildGrid();
  }
  if(ball.x<R){ball.x=R;ball.vx=Math.abs(ball.vx);}else if(ball.x>W-R){ball.x=W-R;ball.vx=-Math.abs(ball.vx);}
  if(ball.y<R){ball.y=R;ball.vy=Math.abs(ball.vy);}
  if(ball.vy>0 && old.y+R<=paddle.y && ball.y+R>=paddle.y && ball.x+R>=paddle.x && ball.x-R<=paddle.x+paddle.width){
-  ball.y=paddle.y-R;Object.assign(ball,computePaddleBounce(ball.x,paddle.x,paddle.width,Math.max(280,Math.hypot(ball.vx,ball.vy))));
+  if(!reducedMotion)paddleSpring.pop(1.2,.8);ball.y=paddle.y-R;Object.assign(ball,computePaddleBounce(ball.x,paddle.x,paddle.width,Math.max(280,Math.hypot(ball.vx,ball.vy))));
   ball.spin=Math.max(-2,Math.min(2,paddle.vx/340));
  }
  if(checkGoalScored(ball,{x:0,y:H,width:W,height:100,awardTo:'miss'})){
@@ -177,7 +181,8 @@ function update(dt){
 function render(){
  ctx.fillStyle='#111827';ctx.fillRect(0,0,W,H);
  for(const brick of bricks)if(brick.alive)drawStyledBox(ctx,brick.x,brick.y,brick.width,brick.height,brick.color);
- drawStyledBox(ctx,paddle.x,paddle.y,paddle.width,paddle.height,hitFlash.on()?'#f8fafc':'#38bdf8');
+ ctx.save();ctx.translate(paddle.x+paddle.width/2,paddle.y+paddle.height/2);const paddleScale=paddleSpring.scale();ctx.scale(paddleScale.scaleX,paddleScale.scaleY);
+ drawStyledBox(ctx,-paddle.width/2,-paddle.height/2,paddle.width,paddle.height,hitFlash.on()?'#f8fafc':'#38bdf8');ctx.restore();
  if(!launched){const end=segmentIntersect({x:ball.x,y:ball.y},{x:ball.x+ball.vx*4,y:ball.y+ball.vy*4},{x:0,y:0},{x:W,y:0});
   if(end){ctx.strokeStyle='rgba(255,255,255,.3)';ctx.beginPath();ctx.moveTo(ball.x,ball.y);ctx.lineTo(end.x,end.y);ctx.stroke();}}
  ctx.fillStyle='#f8fafc';ctx.beginPath();ctx.arc(ball.x,ball.y,R,0,Math.PI*2);ctx.fill();particles.draw(ctx);popups.draw(ctx);

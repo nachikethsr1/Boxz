@@ -1,13 +1,17 @@
 // Node stubs exercise movement/logic only; not real browser or physical device.
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 class Target{constructor(){this.listeners={};this.style={};this.children=[];this.textContent='';}addEventListener(n,fn){(this.listeners[n] ||= new Set()).add(fn)}removeEventListener(n,fn){this.listeners[n]?.delete(fn)}emit(n,e={}){for(const fn of [...(this.listeners[n]||[])])fn(e)}appendChild(el){this.children.push(el)}setPointerCapture(){}remove(){}}
-const win=new Target(),canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target();
+const win=new Target(),canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),perf=new Target();
 const c2d=new Proxy({},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});canvas.width=720;canvas.height=480;canvas.getContext=()=>c2d;
-const nodes={game:canvas,status,restart,touch};
-const context=vm.createContext({console,window:win,document:{getElementById:id=>nodes[id],createElement:()=>new Target()},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
+const nodes={game:canvas,status,restart,touch,perf};let perfNow=0;let offscreenCreated=0;
+const context=vm.createContext({console,window:win,document:{getElementById:id=>nodes[id],createElement:tag=>{if(tag==='canvas'){offscreenCreated++;return {width:0,height:0,getContext:()=>c2d};}return new Target()}},performance:{now:()=>perfNow},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
 vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:5000});const read=x=>vm.runInContext(x,context,{timeout:5000});
 assert.equal(touch.children.length,4);
+assert.equal(offscreenCreated,1,'static track cached once');
+for(let i=0;i<40;i++){perfNow+=16.667;run('render()')};assert(perf.textContent.includes('FPS'),'frame counter displayed');
+assert.throws(()=>run('createIntervalTask(0,()=>{})'),/interval/);
+assert.equal(run('createIntervalTask(1,()=>{})(NaN)'),false,'invalid time rejected');
 run('player.angle=0;player.vx=0;player.vy=100');assert.equal(read('sidewaysSpeed(player)'),100,'lateral speed measures drift');
 run('update(.05)');assert.equal(read('skids.toArray().length'),2,'drifting leaves two wheel marks');
 assert(read('skids.toArray()[0].y')!==read('skids.toArray()[1].y'),'wheel marks have distinct positions');

@@ -21,14 +21,15 @@ run('let bursts=0;const originalBurst=particles.burst;particles.burst=(...args)=
 // A fast ball travels through a brick in a single tick; swept ray must catch it.
 run(`bricks=[{x:100,y:100,width:68,height:20,alive:true,color:'red'}, {x:500,y:100,width:68,height:20,alive:true,color:'red'}];rebuildGrid();
  ball={x:130,y:155,vx:0,vy:-1200,spin:0};launched=true;update(.05);`);
-assert.equal(read('bursts'),1,'brick destruction emits particles');assert(!read('bricks[0].alive'),'swept collision prevents tunneling');assert(read('ball.vy')>0,'brick collision reflects velocity');assert.equal(read('gameState.get().score'),100);assert.equal(JSON.parse(saved.get('boxz-brick-breaker-v1')).best,100,'high score saved');
+assert.equal(read('bursts'),1,'brick destruction emits particles');assert(!read('bricks[0].alive'),'swept collision prevents tunneling');assert(read('ball.vy')>0,'brick collision reflects velocity');assert.equal(read('gameState.get().score'),100);
+assert(read('hitstop.active()'),'brick hit triggers hitstop');run('let frozenBall=JSON.stringify(ball);update(.01)');assert.equal(read('JSON.stringify(ball)'),read('frozenBall'),'hitstop freezes movement');assert.equal(JSON.parse(saved.get('boxz-brick-breaker-v1')).best,100,'high score saved');
 // If starting overlapped and traveling inward, the MTV pushes it outside and reflects it.
 run(`bricks=[{x:100,y:100,width:68,height:20,alive:true,color:'red'},{x:500,y:100,width:68,height:20,alive:true,color:'red'}];rebuildGrid();
- ball={x:134,y:124,vx:0,vy:-100,spin:0};update(.01);`);
+ hitstop=createHitstop();ball={x:134,y:124,vx:0,vy:-100,spin:0};update(.01);`);
 assert(!read('bricks[0].alive'));assert(read('ball.vy')>0);
 // Paddle rebound and spin should preserve finite speed.
 run('resetGame(); launched=true; ball={x:310,y:430,vx:0,vy:300,spin:0};update(.05)');
-assert(read('ball.vy')<0,'paddle rebounds upward');assert(Number.isFinite(read('ball.vx')));
+assert(read('ball.vy')<0,'paddle rebounds upward');assert(Number.isFinite(read('ball.vx')));assert(read('paddleSpring.scale().scaleX')>1,'paddle squashes on impact');
 run('let spinning={vx:100,vy:50,spin:1};const initialSpeed=Math.hypot(spinning.vx,spinning.vy);for(let i=0;i<100;i++)applyBallSpin(spinning,.8,.01)');
 assert(Math.abs(read('Math.hypot(spinning.vx,spinning.vy)-initialSpeed'))<1e-8,'spin rotates without injecting energy');
 run('resetGame()');assert.equal(read('gameState.get().best'),200,'high score survives restart');assert.equal(read('gameState.get().score'),0);
