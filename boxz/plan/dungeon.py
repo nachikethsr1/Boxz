@@ -10,6 +10,7 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
+    'create_scene_manager': '6d6d09e248544b562b9dceb81dd91f81dcbda56967f84fd399bda24ec5c7fad8',
     'step_cellular_automata': 'a744e51f301220010b4a9702e2afa187ae1c7484e61fc93476db28a5390ce501',
     'place_poisson_points': 'adc6382c219fd8ebff75d02341a328450e3451a138996cc5ac3dfcac7f8e240f',
     'blend_height_moisture_biome': 'f0b558f5eab731370d0b74f1ddbf593ad80fb7a49045eceee70f2fa072b20afe',
@@ -132,6 +133,12 @@ let levels,level,grid,fog,player,guard,noise,memory,alert,outcome,moveCooldown,a
 let darkness,fogBands,embers,sceneTime,facingAngle,combatText,hitIndicator,gems,gemsCollected,mapCamera,waypoint,route;
 const MAP_W=256,MAP_H=160,MAP_SCALE=.5,MAP_X=canvas.width-MAP_W*MAP_SCALE-10,MAP_Y=10;
 const saveSlot=createSaveSlot('boxz-dungeon-v1',{});
+const floorScenes=createSceneManager();
+floorScenes.register('floor-1',{});
+floorScenes.register('floor-2',{
+ update(dt){fogBands.update(dt);embers.update(dt);},
+ render(c){fogBands.draw(c,canvas.width,canvas.height,'rgba(226,232,240,.04)');embers.draw(c);}
+});
 function makeLevel(seed,stage){
  const rng=createSeededRng(seed+':'+stage),spec=generateBspDungeon(COLS,ROWS,6,rng);
  // Reject an invalid authored or generated room layout before carving tiles.
@@ -185,7 +192,7 @@ function loadLevel(){
  noise=createValueNoise2D(1337+level.stage,4);moveCooldown=0;sceneTime=0;facingAngle=0;
  combatText=createFloatingTextSystem();hitIndicator=createHitIndicator();
  darkness=createDarknessLayer(canvas.width,canvas.height);fogBands=createFogBands(3,8);
- embers=createWeatherSystem('ember',18,canvas.width,canvas.height);
+ embers=createWeatherSystem('ember',18,canvas.width,canvas.height);floorScenes.switchTo(level.id);
  updateFogOfWar(fog,[{col:player.col,row:player.row,vision:5}]);
 }
 function resetGame(){dpad.endFrame();activeSeed=(seedEl.value||'boxz').slice(0,60);levels=createLevelRegistry([makeLevel(activeSeed,1),makeLevel(activeSeed,2)]);outcome='playing';notice='';gemsCollected=0;loadLevel();}
@@ -263,7 +270,7 @@ function move(dc,dr){
 }
 function update(dt){
  mapCamera.follow({x:(player.col+.5)*TILE,y:(player.row+.5)*TILE},dt,8);
- sceneTime+=dt;fogBands.update(dt);embers.update(dt);combatText.update(dt);hitIndicator.update(dt);
+ sceneTime+=dt;floorScenes.update(dt);combatText.update(dt);hitIndicator.update(dt);
  if(outcome!=='playing')return;moveCooldown=Math.max(0,moveCooldown-dt);
  if(moveCooldown===0){
   const touch=dpad.state();
@@ -308,7 +315,7 @@ function render(){
   const sx=(level.goal.col+.5)*TILE-cam.x+canvas.width/2,sy=(level.goal.row+.5)*TILE-cam.y+canvas.height/2;
   drawLightShaft(ctx,sx,sy-80,30,110,0,'rgba(254,249,195,.08)');
  }
- if(level.stage===2){fogBands.draw(ctx,canvas.width,canvas.height,'rgba(226,232,240,.04)');embers.draw(ctx);}
+ floorScenes.render(ctx);
  drawScreenVignette(ctx,canvas.width,canvas.height,.2);
  hitIndicator.draw(ctx,canvas.width,canvas.height);
  // This minimap shows explored tiles only and uses a separate bounded camera.

@@ -771,7 +771,11 @@ function createSceneManager() {
   const scenes = new Map();
   let active = null, activeName = null;
   return {
-    register(name, scene) { scenes.set(name, scene); },
+    register(name, scene) {
+      if (typeof name !== 'string' || !name || !scene || typeof scene !== 'object') throw new TypeError('Invalid scene');
+      if (scenes.has(name)) throw new Error(`Scene already registered: ${name}`);
+      scenes.set(name, scene);
+    },
     switchTo(name, data) {
       if (!scenes.has(name)) throw new Error(`Scene not found: ${name}`);
       active?.exit?.();

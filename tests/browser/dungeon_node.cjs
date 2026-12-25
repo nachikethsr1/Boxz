@@ -12,6 +12,12 @@ vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:10000});const read=x=>vm.runInContext(x,context,{timeout:10000});
 assert.equal(touch.children.length,1,'one D-pad container');assert.equal(touch.children[0].children.length,9,'D-pad has a three by three layout');assert.equal(read('level.stage'),1);
 assert(gradients>0&&composites>0,'lighting layers are invoked');
+assert.equal(read('floorScenes.currentName()'),'floor-1');
+run('levels.goTo(1);loadLevel();let caveUpdates=0,caveDraws=0;fogBands.update=()=>caveUpdates++;fogBands.draw=()=>caveDraws++');
+assert.equal(read('floorScenes.currentName()'),'floor-2');run('update(.01);render()');assert.equal(read('caveUpdates'),1);assert.equal(read('caveDraws'),1,'cave scene runs effects');
+run('levels.goTo(0);loadLevel()');assert.equal(read('floorScenes.currentName()'),'floor-1');
+assert.throws(()=>run('floorScenes.switchTo("missing")'),/not found/);assert.equal(read('floorScenes.currentName()'),'floor-1','bad scene does not disturb active scene');
+
 assert(read('findBfsPath(grid,player,level.goal).length')>1,'exit is reachable');
 assert(read('fog[player.row][player.col]')===2,'player reveals tiles');
 // Pointer cancellation, blur, and short taps are represented safely.

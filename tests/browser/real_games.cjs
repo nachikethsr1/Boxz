@@ -109,6 +109,11 @@ const urls = JSON.parse(process.argv[2]);
 
     await page.goto(urls.dungeon);await page.waitForSelector('canvas');
     assert(await page.evaluate('findBfsPath(grid,player,level.goal).length>0'),'dungeon exit reachable');
+    const floorEffects=await page.evaluate(`(() => {levels.goTo(1);loadLevel();let updates=0,draws=0;
+      fogBands.update=()=>updates++;fogBands.draw=()=>draws++;update(.01);render();const cave=floorScenes.currentName();
+      levels.goTo(0);loadLevel();return {cave,updates,draws,hall:floorScenes.currentName()};})()`);
+    assert.deepEqual(floorEffects,{cave:'floor-2',updates:1,draws:1,hall:'floor-1'},'floor scenes switch weather correctly');
+
     assert(await page.evaluate('level.gems.every(g=>findBfsPath(grid,level.start,g).length>0)'),'gems reachable');
     assert(await page.evaluate('level.gems.every(g=>bfsPath(grid,{c:level.start.col,r:level.start.row},{c:g.col,r:g.row}).length>0)'),'edition BFS finds each gem');
     const mainPoint=await page.evaluate(`(() => {guard.alive=false;const n=getOpenNeighbors(grid,player.col,player.row)[0];
