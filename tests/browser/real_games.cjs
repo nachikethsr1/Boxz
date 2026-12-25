@@ -181,6 +181,11 @@ const urls = JSON.parse(process.argv[2]);
       update(.01);return {stable,label,removed,reacquired:lockedId!==null&&lockedId!==id};})()`);
     assert.deepEqual(targetLock,{stable:true,label:true,removed:true,reacquired:true},'target lock persists and reacquires after defeat');
     await page.click('#target-lock');assert.equal(await page.locator('#target-lock').getAttribute('aria-pressed'),'false');
+    const kitResult=await page.evaluate(`(() => {resetGame();waves={wave:()=>1,update:()=>false};player.lives=3;
+      dropHealth(player.x,player.y);const before=collectibles.query('position','healthKit').length;
+      updateHealthKits(.01);render();return {before,after:collectibles.query().length,lives:player.lives,aria:healthEl.getAttribute('aria-valuenow')};})()`);
+    assert.deepEqual(kitResult,{before:1,after:0,lives:4,aria:'4'},'health kits restore accessible life count');
+
 
 
     const spread=await page.evaluate(`(() => {resetGame();waves={wave:()=>1,update:()=>false};

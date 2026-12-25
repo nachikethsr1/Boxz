@@ -817,21 +817,29 @@ matching component sets without deep inheritance trees.
 IMPLEMENTATION:
 function createEcsRegistry() {
   let nextId = 1;
-  const entities = new Set();
-  const stores = new Map();
-  function ensureStore(name) {
-    if (!stores.has(name)) stores.set(name, new Map());
-    return stores.get(name);
+  const entities = new Set(), stores = new Map();
+  function validateName(name) {
+    if (typeof name !== 'string' || !name) throw new TypeError('Invalid component name');
   }
   return {
-    createEntity() { const id = nextId++; entities.add(id); return id; },
-    destroyEntity(id) {
-      entities.delete(id);
-      for (const store of stores.values()) store.delete(id);
+    createEntity() {
+      if (!Number.isSafeInteger(nextId)) throw new RangeError('Entity ids exhausted');
+      const id = nextId++; entities.add(id); return id;
     },
-    addComponent(id, name, data) { ensureStore(name).set(id, data); return data; },
-    getComponent(id, name) { return stores.get(name)?.get(id); },
+    destroyEntity(id) {
+      if (!entities.delete(id)) return false;
+      for (const store of stores.values()) store.delete(id);
+      return true;
+    },
+    addComponent(id, name, data) {
+      if (!entities.has(id)) throw new RangeError('Unknown entity');
+      validateName(name);
+      if (!stores.has(name)) stores.set(name, new Map());
+      stores.get(name).set(id, data); return data;
+    },
+    getComponent(id, name) { validateName(name); return stores.get(name)?.get(id); },
     query(...names) {
+      names.forEach(validateName);
       const out = [];
       for (const id of entities) {
         if (names.every((n) => stores.get(n)?.has(id))) out.push(id);

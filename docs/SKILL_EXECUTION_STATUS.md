@@ -163,8 +163,8 @@ brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
 brick-breaker additions have Node DOM/canvas-stub tests; a separate
 headless-Chromium smoke test now covers selected brick-breaker behavior, but
-not full visual verification. Coverage currently reports 212 of 219 older uploaded skills
-connected; 7 remain unconnected. This is not general skill composition.
+not full visual verification. Coverage currently reports 213 of 219 older uploaded skills
+connected; 6 remain unconnected. This is not general skill composition.
 
 The dungeon also uses pinned floating combat text and a directional damage
 indicator. These provide feedback during combat, not a full effects system.
@@ -423,3 +423,5 @@ A falling-block loop error stops further frames and presents a reload recovery m
 Runner displays a proximity warning as obstacles approach; reduced-motion mode shows it without fading.
 
 Dungeon prefilters tile-sized actors to nearby chunks before exact viewport culling; no speedup has been benchmarked.
+
+Shooter health kits use a small component registry with bounded count and expiration; every fourth defeat may drop one when injured.

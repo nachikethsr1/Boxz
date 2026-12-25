@@ -51,6 +51,16 @@ run('enemyRegistry.get(lockedId).hp=0;update(.01)');assert.equal(read('enemyRegi
 run('update(.01)');assert.notEqual(read('lockedId'),firstId,'lock reacquires another target');
 lockButton.emit('click');assert.equal(read('lockedId'),null,'disabling lock clears selection');
 run('resetGame()');assert.equal(read('enemyRegistry.values().length'),0,'restart clears registry');
+// Health kits are ECS entities with bounded count, expiration and collection.
+run('resetGame();player.lives=3;dropHealth(player.x,player.y)');assert.equal(read('collectibles.query("position","healthKit").length'),1);
+run('updateHealthKits(.01)');assert.equal(read('player.lives'),4,'kit restores one life');assert.equal(read('collectibles.query().length'),0,'collected kit is removed');
+run('player.lives=5;dropHealth(player.x,player.y);updateHealthKits(.01)');assert.equal(read('collectibles.query().length'),1,'full health does not waste a kit');
+run('updateHealthKits(10)');assert.equal(read('collectibles.query().length'),0,'uncollected kits expire');
+run('for(let i=0;i<10;i++)dropHealth(0,0)');assert.equal(read('collectibles.query().length'),8,'kit count is capped');
+assert.throws(()=>run('collectibles.addComponent(999,"position",{})'),/Unknown/);
+run('resetGame();player.lives=4;defeatedCount=3;waves={wave:()=>1,update:()=>false};enemies=[{x:80,y:80,vx:0,vy:0,maxSpeed:0,radius:10,hp:0,boss:false}];update(.01)');
+assert.equal(read('collectibles.query("position","healthKit").length'),1,'fourth defeated enemy drops a kit when injured');
+run('resetGame()');assert.equal(read('collectibles.query().length'),0,'restart clears kits');
 // Swift enemies pursue directly; armored enemies retreat when the player is close.
 run(`waves={wave:()=>1,update:()=>false};player.x=350;player.y=210;
 enemies=[{x:200,y:210,vx:0,vy:0,maxSpeed:80,radius:10,hp:100,type:'swift'},

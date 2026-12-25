@@ -102,3 +102,11 @@ def test_target_registry_pin_fails_closed():
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(ValueError, match='review required'):
         arcade_shooter.reviewed_code(registry)
+
+
+def test_kit_registry_pin_fails_closed():
+    registry = TextRegistry.load()
+    skill = registry.skills['create_ecs_registry']
+    registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        arcade_shooter.reviewed_code(registry)

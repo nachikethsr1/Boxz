@@ -10,6 +10,7 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
+    'create_ecs_registry': 'ee91b3166202a4a03a7b1f36e3122992885d1763db88184c708e0a9a7a02a63d',
     'create_object_id_map': 'aac3ee47e054ac3bed1b1e1d8322671c020874a2b10d9cfca0ed833f7cb79541',
     'create_budgeted_queue': '776cef7999778c7bbcdce99b58d7083c0e211f9c8832884e9e1ad9a507f81255',
     'steer_avoid_circle_obstacles': 'e9259b470e0bfb195ceef2dc1d7a123586daf59654712991d2d2af46126c75e9',
@@ -153,7 +154,7 @@ def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str], str]
     return list(REVIEWED), '\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
 
-HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Enable target lock to keep aiming at one enemy until it is defeated. Avoid the solid barriers, survive three waves and defeat the boss. P pauses and R restarts.</p><p id="status" aria-live="polite"></p><div id="health" class="hp-track" role="progressbar" aria-label="Lives" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5"><div id="health-fill" class="hp-fill"></div></div><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="pause" aria-pressed="false">Pause</button> <button id="target-lock" aria-pressed="false">Target lock: off</button> <button id="sound">Sound: off</button> <button id="perf-toggle" aria-pressed="false">Show performance</button><p id="perf" hidden>Estimating frame rate…</p><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Enable target lock to keep aiming at one enemy until it is defeated. When injured, every fourth defeated enemy can drop a temporary green health kit. Avoid the solid barriers, survive three waves and defeat the boss. P pauses and R restarts.</p><p id="status" aria-live="polite"></p><div id="health" class="hp-track" role="progressbar" aria-label="Lives" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5"><div id="health-fill" class="hp-fill"></div></div><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="pause" aria-pressed="false">Pause</button> <button id="target-lock" aria-pressed="false">Target lock: off</button> <button id="sound">Sound: off</button> <button id="perf-toggle" aria-pressed="false">Show performance</button><p id="perf" hidden>Estimating frame rate…</p><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
 CSS = '''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#101b34;border:2px solid #64748b}button{font:inherit;padding:.65rem;margin:.6rem 0}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}@media (any-pointer:coarse){#touch{display:block}}'''
 GLUE = r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status');
@@ -184,13 +185,13 @@ const touch={left:createTouchButton(touchParent,'←',{right:'160px',bottom:'24p
   up:createTouchButton(touchParent,'↑',{right:'92px',bottom:'90px',size:'56px'}),
   down:createTouchButton(touchParent,'↓',{right:'92px',bottom:'24px',size:'56px'})};
 let player,enemies,bullets,hostile,waves,weapon,invuln,combo,powerups,particles,outcome;
-let shake,hitstop,squash,banner,elapsed,bulletPool,telemetry,spawnPending,spawnDelay,effectsQueue,enemyRegistry,lockedId=null,lockEnabled=false,audio=null,soundEnabled=false,paused=false;
+let shake,hitstop,squash,banner,elapsed,bulletPool,telemetry,spawnPending,spawnDelay,effectsQueue,enemyRegistry,collectibles,defeatedCount,lockedId=null,lockEnabled=false,audio=null,soundEnabled=false,paused=false;
 const soundButton=document.getElementById('sound'),pauseButton=document.getElementById('pause'),lockButton=document.getElementById('target-lock');
 const scenes=createSceneStack();
 const pauseScene={render(c){c.save();c.fillStyle='rgba(2,6,23,.7)';c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle='#f8fafc';c.font='bold 28px system-ui';c.textAlign='center';c.fillText('PAUSED',canvas.width/2,canvas.height/2);c.restore();}};
 function resetGame(){
   if(paused){scenes.pop();paused=false;pauseButton.setAttribute('aria-pressed','false');pauseButton.textContent='Pause';}
-  player={x:360,y:210,radius:12,lives:5};enemies=[];bullets=[];hostile=[];enemyRegistry=createIdRegistry();lockedId=null;lockEnabled=false;lockButton.setAttribute('aria-pressed','false');lockButton.textContent='Target lock: off';
+  player={x:360,y:210,radius:12,lives:5};enemies=[];bullets=[];hostile=[];enemyRegistry=createIdRegistry();collectibles=createEcsRegistry();defeatedCount=0;lockedId=null;lockEnabled=false;lockButton.setAttribute('aria-pressed','false');lockButton.textContent='Target lock: off';
   telemetry=createTelemetryCounter();effectsQueue=createBudgetQueue(4,48);
   bulletPool=createObjectPool(()=>({}),(obj,source)=>{for(const key of Object.keys(obj))delete obj[key];Object.assign(obj,source);},32);
   weapon=createWeaponController({fireRate:6,magSize:18,reloadSec:.7});invuln=createInvulnTimer(1);
@@ -229,6 +230,23 @@ function updateSpawns(dt){
  }
 }
 function queueEffect(x,y,count,color){return effectsQueue.push(()=>particles.emit(x,y,count,{color}));}
+function dropHealth(x,y){
+ if(collectibles.query('position','healthKit').length>=8)return false;
+ const id=collectibles.createEntity();
+ collectibles.addComponent(id,'position',{x:Math.max(12,Math.min(canvas.width-12,x)),y:Math.max(12,Math.min(canvas.height-12,y))});
+ collectibles.addComponent(id,'healthKit',{remaining:10});return true;
+}
+function updateHealthKits(dt){
+ for(const id of collectibles.query('position','healthKit')){
+  const pos=collectibles.getComponent(id,'position'),kit=collectibles.getComponent(id,'healthKit');
+  kit.remaining-=dt;
+  if(kit.remaining<=0){collectibles.destroyEntity(id);continue;}
+  if(player.lives<5 && pointInCircle(pos.x,pos.y,player.x,player.y,player.radius+10)){
+   player.lives=Math.min(5,player.lives+1);collectibles.destroyEntity(id);banner.show('Health +1');
+  }
+ }
+}
+
 function hitPlayer(){if(!invuln.isInvulnerable()){player.lives--;invuln.trigger();shake.add(5);hitstop.trigger(.04);squash.setImpulse(1.3,.7);if(player.lives<=0){player.lives=0;outcome='lost';}}}
 function update(rawDt){
   const dt=clampDeltaTime(rawDt,.05);if(outcome!=='playing')return;
@@ -241,7 +259,7 @@ function update(rawDt){
     up:input.isHeld('up')||touch.up.isDown(),down:input.isHeld('down')||touch.down.isDown()},
     {x:joy.x+(pad?.lx||0),y:joy.y+(pad?.ly||0)});
   Object.assign(player,vec2Add(player,vec2Scale(direction,180*dt)));
-  wrapScreenBounds(player,canvas.width,canvas.height,0);actorAgainstBarriers(player);
+  wrapScreenBounds(player,canvas.width,canvas.height,0);actorAgainstBarriers(player);updateHealthKits(dt);
   if(waves.wave()>=3 && enemies.length===0 && spawnPending.length===0){outcome='won';return;}
   const started=waves.update(enemies.length+spawnPending.length,dt);updateSpawns(dt);if(started){banner.show('Wave '+waves.wave());if(waves.wave()===2)powerups.activate('spread',10);}
   let target=lockEnabled && lockedId!==null ? enemyRegistry.get(lockedId) : null,nearest=Infinity;
@@ -303,7 +321,7 @@ function update(rawDt){
   }
   compactAlive(bullets,b=>{const live=b.life>0 && b.x>=0 && b.y>=0 && b.x<=canvas.width && b.y<=canvas.height;if(!live)bulletPool.release(b);return live;});
   compactAlive(hostile,b=>b.life>0 && b.x>=0 && b.y>=0 && b.x<=canvas.width && b.y<=canvas.height);
-  for(const e of enemies)if(e.hp<=0){enemyRegistry.remove(e.id);if(lockedId===e.id)lockedId=null;combo.registerHit(e.boss?500:100);queueEffect(e.x,e.y,12,'#38bdf8');if(soundEnabled && audio?.ctx)playNoiseBurst(audio.ctx,.08,.025);}
+  for(const e of enemies)if(e.hp<=0){enemyRegistry.remove(e.id);if(lockedId===e.id)lockedId=null;defeatedCount++;if(player.lives<5 && defeatedCount%4===0)dropHealth(e.x,e.y);combo.registerHit(e.boss?500:100);queueEffect(e.x,e.y,12,'#38bdf8');if(soundEnabled && audio?.ctx)playNoiseBurst(audio.ctx,.08,.025);}
   compactAlive(enemies,e=>e.hp>0);input.endFrame();
 }
 function render(){
@@ -314,6 +332,10 @@ function render(){
   for(const e of enemies){ctx.fillStyle=e.color||(e.boss?'#c084fc':'#fb7185');ctx.beginPath();ctx.arc(e.x,e.y,e.radius,0,Math.PI*2);ctx.fill();
     if(e.boss)drawRing(ctx,e.x,e.y,e.radius+5,'#fbbf24',2);
     if(lockEnabled && e.id===lockedId)drawRing(ctx,e.x,e.y,e.radius+9,'#67e8f9',2);}
+  for(const id of collectibles.query('position','healthKit')){
+    const p=collectibles.getComponent(id,'position');ctx.fillStyle='#22c55e';ctx.fillRect(p.x-9,p.y-9,18,18);
+    ctx.fillStyle='#052e16';ctx.fillRect(p.x-2,p.y-6,4,12);ctx.fillRect(p.x-6,p.y-2,12,4);
+  }
   for(const b of bullets){ctx.fillStyle='#fde047';ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);ctx.fill();}
   for(const b of hostile){ctx.fillStyle='#f472b6';ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);ctx.fill();}
   particles.render(ctx);
