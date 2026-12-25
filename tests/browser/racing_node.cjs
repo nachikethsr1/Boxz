@@ -13,6 +13,10 @@ for(let i=0;i<40;i++){perfNow+=16.667;run('render()')};assert(perf.textContent.i
 assert.throws(()=>run('createIntervalTask(0,()=>{})'),/interval/);
 assert.equal(run('createIntervalTask(1,()=>{})(NaN)'),false,'invalid time rejected');
 run('player.angle=0;player.vx=0;player.vy=100');assert.equal(read('sidewaysSpeed(player)'),100,'lateral speed measures drift');
+assert(Math.abs(read('slipAngle(player)')-Math.PI/2)<1e-8,'sideways velocity shows right-angle slip');
+run('render()');assert(status.textContent.includes('90° slip'),'drift slip angle is displayed');
+run('player.vx=-100;player.vy=0');assert.equal(read('slipAngle(player)'),0,'reverse motion is aligned');
+run('player.vx=0;player.vy=100');
 run('update(.05)');assert.equal(read('skids.toArray().length'),2,'drifting leaves two wheel marks');
 assert(read('skids.toArray()[0].y')!==read('skids.toArray()[1].y'),'wheel marks have distinct positions');
 run('resetGame()');assert.equal(read('skids.toArray().length'),0,'restart clears skid marks');

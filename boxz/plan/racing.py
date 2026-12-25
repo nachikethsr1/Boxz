@@ -47,6 +47,8 @@ REVIEWED = {
 
 NEW_REVIEWED = {'2D Physics and Collision Skill Library.txt': {
     'apply_friction_stop': '1799cc931c49a55df6b9dc48b72caf66944798745adc06b1d2c0fc39fe7bf088',
+}, 'JS Fundamentals and Math Skill Library.txt': {
+    'wrap_angle_diff': '7495e6510a666ac7a761e154e561d9cea5e6758aa0e573d64ddef21d97e94dda',
 }, 'Performance Optimization Skill Library.txt': {
     'create_fps_counter': 'defd4a3f5a40b008130ce154b7d7743ad03a339c4a523cb61ffaf73a6b3926e3',
     'throttle_interval': '0880fce3cc93342cbde233c04ca1bf906a4d35d08abbcbe5cf6e9ec6e603862e',
@@ -130,6 +132,11 @@ function sidewaysSpeed(car){
  const forward=vec2Rotate({x:1,y:0},car.angle);
  return Math.abs(vec2Dot({x:car.vx,y:car.vy},vec2Perp(forward)));
 }
+function slipAngle(car){
+ if(Math.hypot(car.vx,car.vy)<1)return 0;
+ const diff=Math.abs(angleDiff(car.angle,Math.atan2(car.vy,car.vx)));
+ return Math.min(diff,Math.PI-diff); // reverse motion is aligned rather than sideways
+}
 function checkCheckpoint(c,lap){
  const state=lap.state(),cp=checkpoints[state.nextCp];
  if(Math.hypot(c.x-cp.x,c.y-cp.y)<38)lap.hit(state.nextCp);
@@ -172,7 +179,7 @@ function render(){
  drawProgressArc(ctx,40,40,25,mapRange(speed,0,170,0,1),'#38bdf8',4*scale);
  const state=playerLap.state();
  status.textContent=`Lap ${state.lap}/3 · Checkpoint ${state.nextCp+1}/${checkpoints.length} · Time ${timer.formatted()} · Speed ${Math.round(speed)} · Heading ${Math.round(radToDeg(displayHeading))}°`+
-  (sidewaysSpeed(player)>18?' · Drifting':'')+(outcome==='won'?' · You win!':outcome==='lost'?' · Rival wins.':outcome==='timeout'?' · Time up.':'');
+  (sidewaysSpeed(player)>18?` · Drifting (${Math.round(radToDeg(slipAngle(player)))}° slip)`:'')+(outcome==='won'?' · You win!':outcome==='lost'?' · Rival wins.':outcome==='timeout'?' · Time up.':'');
 }
 document.getElementById('restart').addEventListener('click',resetGame);
 window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(e.code==='KeyR'&&!e.repeat)resetGame();});
