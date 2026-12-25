@@ -10,6 +10,7 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
+    'circle_circle_resolve': 'ed7151c51d59f9b0ad4f835c0ae32bb4ef7181977507b4dade8d10bab95931cb',
     'spawn_spread_bullets': '6ce40d60db80e9a37fc6ccb2950d6d8aa69bf18e32d32c08658985d1e06d80dc',
     'spawn_radial_burst': 'd3e653a0b5a14183a1ac0565a79a843f87b540c4f5652555078eaf0df577ec75',
     'update_homing_missile': 'cf91339b576ceec740aa5c5028ffcead53d23a2bc51ec9b90244c1b481344b91',
@@ -193,7 +194,7 @@ function update(rawDt){
     else if(e.type==='armored' && fleeTarget(e,player,e.maxSpeed*.7,65,dt)){}
     else steerSeekArrive(e,player,e.boss?110:25,dt);
     applySeparation(e,enemies,32,50,dt);
-    if(circleOverlap(player,e))hitPlayer();
+    if(circleOverlap(player,e)){hitPlayer();resolveCircleCircle(player,e,0);}
     if(e.boss){
       const phase=e.phases.evaluate(Math.max(0,e.hp/e.maxHp)).phase;
       e.shotTimer-=dt;

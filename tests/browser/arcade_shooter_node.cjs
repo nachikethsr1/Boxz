@@ -81,6 +81,10 @@ run(`resetGame();waves={wave:()=>1,update:()=>false};enemies=[
 assert(read('Math.hypot(enemies[0].x-enemies[1].x,enemies[0].y-enemies[1].y)')>=19.999,'coincident enemy centers are separated');
 run(`let ballA={x:0,y:0,radius:5,vx:1,vy:0},ballB={x:0,y:0,radius:5,vx:-1,vy:0};resolveCircleBounce(ballA,ballB,1)`);
 assert.equal(read('ballA.x'),-5);assert.equal(read('ballB.x'),5);assert(read('ballA.vx')<0 && read('ballB.vx')>0,'coincident bounce exchanges velocities');
+run(`resetGame();waves={wave:()=>1,update:()=>false};enemies=[{x:player.x,y:player.y,vx:0,vy:0,maxSpeed:1,radius:10,hp:20,boss:false}];update(.01)`);
+assert.equal(read('player.lives'),4,'contact damages player');
+assert(read('Math.hypot(player.x-enemies[0].x,player.y-enemies[0].y)')>=21.999,'contact separates player and enemy');
+
 
 run('resetGame()');
 run(`resetGame();let bulletArray=bullets;let recycled=bulletPool.acquire({x:10,y:10,vx:0,vy:0,life:0,radius:1,damage:1,stale:true});bullets.push(recycled);update(.01)`);

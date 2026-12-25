@@ -163,8 +163,8 @@ brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
 brick-breaker additions have Node DOM/canvas-stub tests; a separate
 headless-Chromium smoke test now covers selected brick-breaker behavior, but
-not full visual verification. Coverage currently reports 191 of 219 older uploaded skills
-connected; 28 remain unconnected. This is not general skill composition.
+not full visual verification. Coverage currently reports 192 of 219 older uploaded skills
+connected; 27 remain unconnected. This is not general skill composition.
 
 The dungeon also uses pinned floating combat text and a directional damage
 indicator. These provide feedback during combat, not a full effects system.
@@ -317,3 +317,6 @@ invalid layouts rather than continuing with inconsistent geometry.
 
 The arena shooter can pause with P or its Pause button. A scene stack freezes
 gameplay while drawing a pause overlay; restart also clears pause.
+
+Shooter contact also separates the player and enemy after damage, including
+coincident centers, while preserving the existing invulnerability timer.

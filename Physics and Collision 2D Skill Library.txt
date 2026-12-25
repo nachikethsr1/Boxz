@@ -104,8 +104,8 @@ function resolveCircleCircle(a, b, restitution = 0.6) {
   const dx = b.x - a.x, dy = b.y - a.y;
   const dist = Math.hypot(dx, dy);
   const minDist = a.radius + b.radius;
-  if (dist === 0 || dist >= minDist) return false;
-  const nx = dx / dist, ny = dy / dist;
+  if (dist >= minDist) return false;
+  const nx = dist === 0 ? 1 : dx / dist, ny = dist === 0 ? 0 : dy / dist;
   const overlap = (minDist - dist) / 2;
   a.x -= nx * overlap; a.y -= ny * overlap;
   b.x += nx * overlap; b.y += ny * overlap;
