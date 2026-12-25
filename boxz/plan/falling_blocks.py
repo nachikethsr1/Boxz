@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from ..coding.engine import validate
-from ..skills.text_registry import TextRegistry
+from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED={
@@ -28,6 +28,26 @@ REVIEWED={
 }
 
 
+NEW_REVIEWED = {'Performance Optimization Skill Library.txt': {
+    'clamp_max_entities': '03162aefda474d048cf615e8d1da012a48c550966d39bb2bbc7cc23f0617a6c6',
+}}
+
+
+def reviewed_new_code(registries=None):
+    parts=[]
+    for filename,pins in NEW_REVIEWED.items():
+        source=registries[filename] if registries is not None else TextRegistry.load([ROOT/filename])
+        resolved=source.resolve_dependencies(pins)
+        if not resolved['ok'] or resolved['order']!=list(pins):
+            raise ValueError('Falling-block edition dependencies changed or are unresolved; review required')
+        for sid,expected in pins.items():
+            skill=source.get_skill(sid);code=skill.fields.get('IMPLEMENTATION','')
+            if not skill.fields.get('LANGUAGE','').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest()!=expected:
+                raise ValueError(f'{sid} changed; review required')
+            parts.append('// Reviewed source: '+filename+' / '+sid+'\n'+code)
+    return '\n\n'.join(parts)
+
+
 def matches(message:str)->bool:
     text=re.sub(r'\s+(?:build|make|create)\s+(?:it|this|that)[.!?]*\s*$','',message,flags=re.I)
     return bool(re.fullmatch(r'\s*(?:(?:can you|please)\s+)?(?:make|build|create)\s+'
@@ -47,7 +67,7 @@ def reviewed_code(registry:TextRegistry|None=None)->tuple[list[str],str]:
         skill=registry.get_skill(sid);code=skill.fields.get('IMPLEMENTATION','')
         if not skill.fields.get('LANGUAGE','').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest()!=expected:raise ValueError(f'{sid} changed; review required')
         parts.append('// Original text skill: '+sid+'\n'+code)
-    return list(REVIEWED),'\n\n'.join(parts)
+    return list(REVIEWED),'\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
 HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Falling Blocks</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Falling Blocks</h1><p>Move with arrows, rotate with up, hard drop with space, pause with P and restart with R.</p><p id="status" aria-live="polite"></p><canvas id="game" width="300" height="600" aria-label="Falling blocks board"></canvas><div id="controls"><button data-action="left">←</button><button data-action="rotate">Rotate</button><button data-action="right">→</button><button data-action="down">↓</button><button data-action="drop">Drop</button><button data-action="pause">Pause</button><button data-action="restart">Restart</button></div></main><script src="game.js"></script></body></html>'''
 CSS='''*{box-sizing:border-box}body{background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif;margin:0}main{max-width:520px;margin:auto;padding:1rem}canvas{display:block;max-width:100%;height:auto;border:2px solid #64748b}button{font:inherit;padding:.6rem;margin:.2rem}#status{min-height:1.5em}'''
@@ -64,7 +84,7 @@ function newPiece(){
 function initGame(){
  board=Array.from({length:ROWS},()=>Array(COLS).fill(0));score=0;lines=0;fallTime=0;fade=createScreenFade();
  shake=createMicroShake();puffs=[];bus=createEventBus();
- bus.on('linesCleared',count=>{lines+=count;score+=count*count*100;shake.add(3);puffs.push(...spawnDustPuffs(canvas.width/2,canvas.height-20,8,60));});
+ bus.on('linesCleared',count=>{lines+=count;score+=count*count*100;shake.add(3);puffs.push(...spawnDustPuffs(canvas.width/2,canvas.height-20,8,60));capArraySize(puffs,160);});
  newPiece();
 }
 function lockPiece(){

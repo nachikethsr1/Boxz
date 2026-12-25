@@ -287,6 +287,7 @@ INPUTS: list (Array), maxCount (number)
 OUTPUTS: void
 IMPLEMENTATION:
 function capArraySize(list, maxCount = 200) {
+  if (!Array.isArray(list) || !Number.isSafeInteger(maxCount) || maxCount < 0) throw new RangeError('Invalid entity cap');
   if (list.length > maxCount) list.splice(0, list.length - maxCount);
 }
 USAGE:

@@ -35,6 +35,7 @@ NEW_REVIEWED = {
         'draw_parallax_band': '84a1ca336ffd3482d50ca66e57e5479c9cf51da2d82f3c7b6c5de158fd318cfe',
     },
     'Game Feel and Polish Skill Library.txt': {
+        'create_screen_shake': '2dfb58ade5f0394cb8e1005cf156e098d1c27fb1d0c8db15c14b2c21a18287d8',
         'ease_out_back': '5352615256cbcbbc23c59db46ea5a956fe7aad220dbb6163fce254677ccb0dcd',
         'play_sfx_tone': '2861ed54b8b8bf016b8342578070aa8915d421b7a846bbadef0c86c264bcba1e',
         'create_floating_text': 'c29fd7993d641e0c996a3ee973e3970bada6bcdf6840cc2b53a1ab190a359ce7',
@@ -43,6 +44,7 @@ NEW_REVIEWED = {
         'create_squash_spring': 'f8a0e73b0f3acfcd8126741c6361f17280dc5d0d10043d6f0bd1342a65120b8f',
     },
     'Game Architecture Skill Library.txt': {
+        'clone_config': '7dacea558a7b68ccc52501a2c5c5c14018ead555aa2851b350d39216e970c00c',
         'create_entity_manager': '0ca07eedd5b621004b45cfc4d0620b9a459ab4f9e35aa6d7a7c57f1823db92c7',
         'create_event_emitter': '1f57fe0fee6287922572f15f2efba8561c5bb35652c363566ca1d115170569d1',
         'create_fsm': '3974b044a22eba548aa5325dc71181662c973d48d5bf90ad0f847976db4c31de',
@@ -140,7 +142,7 @@ def reviewed_code(registry=None, registries=None):
     return '\n\n'.join(parts)
 
 
-HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Endless Runner</title><link rel="stylesheet" href="style.css"></head><body><main id="game-shell" class="boxz-fullscreen"><h1>Endless Runner</h1><p>Jump over obstacles and collect coins; nearby coins are attracted to you. Press Space, ↑, W or the Jump button. Press R to restart.</p><canvas id="game" width="720" height="360" aria-label="Endless runner game"></canvas><div class="hud-layer"><div class="hud-interactive"><p id="status" aria-live="polite">Ready</p><div id="hud" aria-label="Current score"></div></div><div id="runner-actions" class="hud-interactive"><button id="restart">Restart</button> <button id="sound" aria-pressed="false">Sound: off</button> <button id="haptics" aria-pressed="false">Vibration: off</button> <button id="fullscreen" aria-pressed="false">Fullscreen</button></div></div></main><script src="game.js"></script></body></html>'''
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Endless Runner</title><link rel="stylesheet" href="style.css"></head><body><main id="game-shell" class="boxz-fullscreen"><h1>Endless Runner</h1><p>Jump over obstacles and collect coins; nearby coins are attracted to you. Press Space, ↑, W or the Jump button. Press R to restart.</p><canvas id="game" width="720" height="360" aria-label="Endless runner game"></canvas><div class="hud-layer"><div class="hud-interactive"><p id="status" aria-live="polite">Ready</p><div id="hud" aria-label="Current score"></div></div><div id="runner-actions" class="hud-interactive"><label>Difficulty (on restart) <select id="difficulty"><option value="easy">Easy</option><option value="normal" selected>Normal</option><option value="hard">Hard</option></select></label> <button id="restart">Restart</button> <button id="sound" aria-pressed="false">Sound: off</button> <button id="haptics" aria-pressed="false">Vibration: off</button> <button id="fullscreen" aria-pressed="false">Fullscreen</button></div></div></main><script src="game.js"></script></body></html>'''
 CSS = '''*{box-sizing:border-box}body{font:16px system-ui;background:#172033;color:#f8fafc;margin:0}main{max-width:760px;margin:auto;padding:1rem}canvas{width:100%;height:auto;display:block;border-radius:8px;background:#93c5fd}button{font:inherit;padding:.75rem 1.25rem;touch-action:manipulation;cursor:pointer}'''
 JS = r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
@@ -148,7 +150,10 @@ const statusEl=document.getElementById('status'),soundButton=document.getElement
 const actionParent=document.getElementById('runner-actions');
 const jumpAction=createTouchActionButton(actionParent,'Jump',{id:'jump',inline:true,onPress:()=>jump()});
 const jumpButton=jumpAction.element;actionParent.prepend(jumpButton);
-const gameShell=document.getElementById('game-shell'),fullscreenButton=document.getElementById('fullscreen'),hapticsButton=document.getElementById('haptics');
+const gameShell=document.getElementById('game-shell'),fullscreenButton=document.getElementById('fullscreen'),hapticsButton=document.getElementById('haptics'),difficultyEl=document.getElementById('difficulty');
+const defaults={initialSpeed:220,maxSpeed:300,firstDelay:1.4,minDelay:1.1,maxDelay:1.6};
+const presets={easy:{initialSpeed:185,maxSpeed:255,firstDelay:1.7,minDelay:1.4,maxDelay:1.9},normal:{},hard:{initialSpeed:250,maxSpeed:330,firstDelay:1.2,minDelay:.95,maxDelay:1.35}};
+let config,rewardShake;
 let hapticsEnabled=false;
 let soundEnabled=false,synth=null;
 function playSfx(settings){if(soundEnabled&&synth)synth.play(settings);}
@@ -167,7 +172,7 @@ const runnerAnim=createSpriteAnimator({run:{row:0,frames:4,fps:8,loop:true}});
 const obstaclePool=createPool(()=>({}), (obj,data)=>Object.assign(obj,data),8);
 const obstacles=[],coinEntities=createEntityManager(),coins=coinEntities.list(),passedObstacles=new Set();
 const events=createEventEmitter();let floating=createFloatingText();
-events.on('coin',coin=>{score.addScore(25);playSfx({from:600,to:900,dur:.08,vol:.04});if(!reducedMotion)floating.spawn(coin.x,coin.y,'+25','#facc15');});
+events.on('coin',coin=>{score.addScore(25);playSfx({from:600,to:900,dur:.08,vol:.04});if(!reducedMotion){rewardShake.add(1);floating.spawn(coin.x,coin.y,'+25','#facc15');}});
 events.on('obstaclePassed',()=>score.addScore(10));
 function makeCoin(x,y){return {x,y,radius:10,age:0,dead:false,
  update(dt){
@@ -189,14 +194,14 @@ const machine=createFSM({
   over:{enter(){statusEl.textContent=`Game over. Score ${Math.floor(score.get().score)}. Best ${best}. Restart to play again.`;if(!reducedMotion){replayCssAnim(statusEl,'anim-pop-in');replayCssAnim(canvas,'anim-shake');}}}
 },'ready');
 function clearObstacles(){for(const item of obstacles)obstaclePool.release(item);obstacles.length=0;}
-function reset(){clearObstacles();passedObstacles.clear();coinEntities.clear();floating=createFloatingText();ids.reset();score.reset();distance=0;speed=220;
+function reset(){clearObstacles();passedObstacles.clear();coinEntities.clear();floating=createFloatingText();rewardShake=createShake();config=mergeConfig(defaults,presets[difficultyEl.value]||{});ids.reset();score.reset();distance=0;speed=config.initialSpeed;
  player={x:100,y:ground-36,width:28,height:36,vx:0,vy:0,onGround:true};
- coyote.consume();buffer.consume();squash.pop(1,1);spawnTimer.reset(1.4);previousGround=true;machine.set('ready');}
+ coyote.consume();buffer.consume();squash.pop(1,1);spawnTimer.reset(config.firstDelay);previousGround=true;machine.set('ready');}
 function jump(){if(machine.current()==='over')return;if(machine.current()==='ready')machine.set('playing');buffer.press();if(hapticsEnabled)hapticTap(12);}
 function restart(){reset();}
 function update(dt){
  jumpAction.endFrame();
- if(!reducedMotion){squash.update(dt);floating.update(dt);}
+ if(!reducedMotion){squash.update(dt);floating.update(dt);rewardShake.update(dt);}
  if(machine.current()!=='playing')return;
  if(!reducedMotion&&player.onGround)runnerAnim.update(dt);
  coyote.update(player.onGround,dt);
@@ -207,13 +212,13 @@ function update(dt){
  landOnOneWay(player,prevBottom,{x:0,y:ground,width:W});
  if(player.onGround&&!previousGround&&!reducedMotion)squash.pop(1.2,.8);
  previousGround=player.onGround;
- distance+=speed*dt;speed=lerp(220,300,smoothstep(0,5000,distance));
+ distance+=speed*dt;speed=lerp(config.initialSpeed,config.maxSpeed,smoothstep(0,5000,distance));
  score.addScore(speed*dt/10);
  if(spawnTimer.update(dt)){
    const height=randInt(24,52);
    obstacles.push(obstaclePool.get({id:ids.next(),x:W+20,y:ground-height,width:26,height,alive:true}));
    coinEntities.add(makeCoin(W+180,ground-70));
-   spawnTimer.reset(randFloat(1.1,1.6));
+   spawnTimer.reset(randFloat(config.minDelay,config.maxDelay));
  }
  for(const obstacle of obstacles){obstacle.x-=speed*dt;
    if(obstacle.x+obstacle.width<player.x && !passedObstacles.has(obstacle.id)){passedObstacles.add(obstacle.id);events.emit('obstaclePassed',obstacle);}
@@ -225,7 +230,7 @@ function update(dt){
 }
 function render(){
  const points=Math.floor(score.get().score);if(points!==shownScore){scoreBadge.set(points);shownScore=points;}
- clearCanvas(ctx,W,H,'#bfdbfe');
+ clearCanvas(ctx,W,H,'#bfdbfe');ctx.save();const shakeOffset=reducedMotion?{x:0,y:0}:rewardShake.offset();ctx.translate(shakeOffset.x,shakeOffset.y);
  drawParallaxBand(ctx,skyline,distance,.2,W,ground-100,100);
  drawParallaxLayer(ctx,hills,distance,.4,ground-90,240,W);
  ctx.fillStyle='#166534';ctx.fillRect(0,ground,W,H-ground);drawLine(ctx,0,ground,W,ground,'#14532d',3);
@@ -234,9 +239,9 @@ function render(){
  coinEntities.draw(ctx);
  if(!reducedMotion)floating.draw(ctx);
  const scale=reducedMotion?{scaleX:1,scaleY:1}:squash.scale();ctx.save();ctx.translate(player.x+player.width/2,player.y+player.height);ctx.scale(scale.scaleX,scale.scaleY);ctx.fillStyle='#1d4ed8';ctx.fillRect(-player.width/2,-player.height,player.width,player.height);drawCircle(ctx,6,-player.height+10,3,'#fff');
- const leg=(reducedMotion||!player.onGround)?0:(runnerAnim.frame().col%2?3:-3);ctx.fillStyle='#172554';ctx.fillRect(-10,-5,7+leg,5);ctx.fillRect(3,-5,7-leg,5);ctx.restore();
+ const leg=(reducedMotion||!player.onGround)?0:(runnerAnim.frame().col%2?3:-3);ctx.fillStyle='#172554';ctx.fillRect(-10,-5,7+leg,5);ctx.fillRect(3,-5,7-leg,5);ctx.restore();ctx.restore();
  drawTextOutlined(ctx,`Score ${Math.floor(score.get().score)}  Best ${best}`,12,12);
- drawTextOutlined(ctx,'Speed',W-150,12,{size:14});drawBar(ctx,W-150,32,130,8,clamp((speed-220)/80,0,1),'#38bdf8');
+ drawTextOutlined(ctx,'Speed',W-150,12,{size:14});drawBar(ctx,W-150,32,130,8,clamp((speed-config.initialSpeed)/(config.maxSpeed-config.initialSpeed),0,1),'#38bdf8');
 }
 const fixed=createFixedTimestep(),loop=createGameLoop(dt=>{fixed.step(dt,update);},render);
 if(typeof navigator==='undefined'||typeof navigator.vibrate!=='function'){hapticsButton.disabled=true;hapticsButton.textContent='Vibration unavailable';}
@@ -257,7 +262,7 @@ soundButton.addEventListener('click',()=>{
  synth.unlock();soundEnabled=true;soundButton.textContent='Sound: on';soundButton.setAttribute('aria-pressed','true');
 });
 document.getElementById('restart').addEventListener('click',restart);
-document.addEventListener('keydown',event=>{if(event.target?.tagName==='BUTTON' && event.code==='Space')return;if(['Space','ArrowUp','KeyW','KeyR'].includes(event.code)){event.preventDefault();if(event.repeat)return;if(event.code==='KeyR')restart();else jump();}});
+document.addEventListener('keydown',event=>{if(['SELECT','INPUT','TEXTAREA'].includes(event.target?.tagName))return;if(event.target?.tagName==='BUTTON' && event.code==='Space')return;if(['Space','ArrowUp','KeyW','KeyR'].includes(event.code)){event.preventDefault();if(event.repeat)return;if(event.code==='KeyR')restart();else jump();}});
 reset();loop.start();
 '''
 

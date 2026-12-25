@@ -186,14 +186,14 @@ visually verified.
 ### Ten-file mobile edition
 
 The ten newer libraries are inventoried separately because 17 IDs overlap
-older libraries and may have incompatible implementations. Ninety-one of their 100
+older libraries and may have incompatible implementations. Ninety-four of their 100
 entries are currently connected through fixed plans, with
 source-specific hash and dependency checks: `create_pause_toggle` controls
 pause/resume; `create_particle_burst` and `create_hit_flash` provide effects;
 `create_score_state`, `create_storage_slot`, and `create_action_registry`
 manage score/lives, browser-local best scores, and control dispatch. Their
 Node DOM/canvas-stub tests cover pause, restart and the effect trigger; a
-separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 9 edition entries are not connected.
+separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 6 edition entries are not connected.
 `python -m boxz.skills.coverage` reports this edition separately from the
 earlier 219 entries.
 
@@ -380,3 +380,8 @@ taps and pointer cancellation, lost-capture, and blur handling.
 
 The runner Jump control uses a pointer-aware action button with capture,
 cancellation, blur cleanup, and native keyboard or assistive activation.
+
+Runner difficulty presets take effect on restart. Coin rewards have a subtle
+view shake unless reduced motion is preferred; text HUD remains stationary.
+
+Falling-block line-clear particles are capped to bound their array size.

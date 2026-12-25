@@ -12,6 +12,9 @@ run('act("pause")');const y=read('py');run('machine.update(5)');assert.equal(rea
 run('act("pause"); machine.update(.7)');assert(read('py')>y,'resuming continues without reset');
 run('act("restart"); board[19]=Array(10).fill(1);board[19][4]=0; piece=[[1]];px=4;py=18;pieceId=0;act("drop")');
 assert.equal(read('lines'),1);assert.equal(read('score'),100);assert(read('puffs.length')>0,'line-clear event emits particles');
+run('for(let i=0;i<40;i++)bus.emit("linesCleared",1)');assert.equal(read('puffs.length'),160,'particle count is bounded');
+assert.throws(()=>run('capArraySize([], -1)'),/Invalid/);
+
 run('render(); for(let i=0;i<90;i++)machine.update(1/60)');assert.equal(read('puffs.length'),0,'expired particles are compacted');assert.equal(read('board[19].reduce((a,b)=>a+b,0)'),0,'full line clears');
 run('act("restart"); board[0]=Array(10).fill(1);newPiece()');assert.equal(read('machine.current()'),'gameover','blocked spawn ends game');
 run('machine.update(.5);render()');assert(status.textContent.includes('Game over'));

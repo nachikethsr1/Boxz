@@ -30,3 +30,12 @@ def test_falling_blocks_through_planner_in_node_stub(tmp_path):
     script=Path(__file__).parent/'browser'/'falling_blocks_node.cjs'
     result=subprocess.run(['node',str(script),str(reply.run.path/'game.js')],capture_output=True,text=True,timeout=20)
     assert result.returncode==0,result.stdout+result.stderr
+
+
+def test_particle_cap_source_pin_fails_closed():
+    registries={name:TextRegistry.load([falling_blocks.ROOT/name]) for name in falling_blocks.NEW_REVIEWED}
+    registry=registries['Performance Optimization Skill Library.txt']
+    skill=registry.skills['clamp_max_entities']
+    registry.skills[skill.id]=replace(skill,fields={**skill.fields,'IMPLEMENTATION':'changed'})
+    with pytest.raises(ValueError,match='review required'):
+        falling_blocks.reviewed_new_code(registries=registries)
