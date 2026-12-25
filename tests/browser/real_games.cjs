@@ -163,6 +163,15 @@ const urls = JSON.parse(process.argv[2]);
       togglePause();scenes.update(.05);const paused=effectsQueue.pending();togglePause();update(.01);
       return {pending,paused,after:effectsQueue.pending(),calls};})()`);
     assert.deepEqual(effects,{pending:1,paused:1,after:0,calls:1},'impact queue pauses and then emits');
+    await page.evaluate(`resetGame();waves={wave:()=>1,update:()=>false};player.x=360;player.y=210;
+      spawnWaveEnemy({wave:1,index:0,count:2});spawnWaveEnemy({wave:1,index:1,count:2});`);
+    await page.click('#target-lock');assert.equal(await page.locator('#target-lock').getAttribute('aria-pressed'),'true');
+    const targetLock=await page.evaluate(`(() => {update(.01);const id=lockedId;player.x=100;update(.01);const stable=lockedId===id;
+      render();const label=status.textContent.includes('Locked:');enemyRegistry.get(id).hp=0;update(.01);const removed=enemyRegistry.get(id)===null;
+      update(.01);return {stable,label,removed,reacquired:lockedId!==null&&lockedId!==id};})()`);
+    assert.deepEqual(targetLock,{stable:true,label:true,removed:true,reacquired:true},'target lock persists and reacquires after defeat');
+    await page.click('#target-lock');assert.equal(await page.locator('#target-lock').getAttribute('aria-pressed'),'false');
+
 
     const spread=await page.evaluate(`(() => {resetGame();waves={wave:()=>1,update:()=>false};
       enemies=[{x:100,y:100,vx:0,vy:0,maxSpeed:1,radius:10,hp:20,boss:false},

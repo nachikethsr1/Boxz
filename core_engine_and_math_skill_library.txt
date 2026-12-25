@@ -1011,11 +1011,18 @@ Assigns an auto-incrementing integer id and keeps entries in a Map.
 IMPLEMENTATION:
 function createIdRegistry() {
   let next = 1;
-  const map = new Map();
+  const map = new Map(), ids = new WeakMap();
   return {
-    add(obj) { const id = next++; obj.id = id; map.set(id, obj); return id; },
+    add(obj) {
+      if (!obj || typeof obj !== 'object') throw new TypeError('Invalid registry object');
+      if (ids.has(obj)) return ids.get(obj);
+      if (!Number.isSafeInteger(next)) throw new RangeError('Registry exhausted');
+      const id = next; obj.id = id;
+      if (obj.id !== id) throw new TypeError('Object id is not writable');
+      next++; map.set(id, obj); ids.set(obj, id); return id;
+    },
     get: (id) => map.get(id) || null,
-    remove: (id) => map.delete(id),
+    remove(id) { const obj = map.get(id); if (!obj) return false; ids.delete(obj); return map.delete(id); },
     values: () => Array.from(map.values())
   };
 }

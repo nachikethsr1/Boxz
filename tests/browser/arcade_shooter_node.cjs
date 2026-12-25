@@ -8,7 +8,7 @@ class Target{
  appendChild(el){this.children.push(el)}
  setPointerCapture(){} releasePointerCapture(){} remove(){} setAttribute(){} getBoundingClientRect(){return {left:0,top:0,width:116,height:116}}
 }
-const win=new Target(), canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),sound=new Target(),pauseButton=new Target(),health=new Target(),healthFill=new Target(),perf=new Target(),perfButton=new Target();perf.hidden=true;
+const win=new Target(), canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),sound=new Target(),pauseButton=new Target(),health=new Target(),healthFill=new Target(),perf=new Target(),perfButton=new Target(),lockButton=new Target();perf.hidden=true;
 let radialGradients=0,cacheBlits=0,backgroundCanvases=0;
 const c2d=new Proxy({drawImage(){cacheBlits++},measureText:()=>({width:80}),createRadialGradient(){radialGradients++;return {addColorStop(){}}}},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
 canvas.width=720;canvas.height=420;canvas.getContext=()=>c2d;
@@ -20,7 +20,7 @@ win.AudioContext=class {constructor(){this.state='running';this.currentTime=0;th
  createBuffer(_channels,n){return {getChannelData:()=>new Float32Array(n)}}
  createBufferSource(){noises++;return {connect(){},start(){}};}
 };
-const nodes={game:canvas,status,restart,touch,sound,pause:pauseButton,health,'health-fill':healthFill,perf,'perf-toggle':perfButton};
+const nodes={game:canvas,status,restart,touch,sound,pause:pauseButton,health,'health-fill':healthFill,perf,'perf-toggle':perfButton,'target-lock':lockButton};
 let pad=null,perfNow=0;
 const context=vm.createContext({console,performance:{now:()=>perfNow},window:win,navigator:{maxTouchPoints:1,getGamepads:()=>[pad]},document:{getElementById:id=>nodes[id],createElement:tag=>{if(tag==='canvas'){backgroundCanvases++;return {width:0,height:0,getContext:()=>c2d}}return new Target()}},
  requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
@@ -43,7 +43,14 @@ assert.equal(read('pickWeightedEntry([{weight:Infinity}],()=>0)'),null,'nonfinit
 assert.throws(()=>run('pickWeightedEntry([{weight:1}],()=>1)'),/random/);
 run('resetGame();var savedRandom=Math.random;Math.random=()=>0;spawnWaveEnemy({wave:1,index:0,count:3});Math.random=()=>.999;spawnWaveEnemy({wave:1,index:1,count:3});Math.random=savedRandom');
 assert.equal(read('enemies[0].type'),'grunt');assert.equal(read('enemies[1].type'),'armored');
-run('resetGame()');
+run('resetGame();waves={wave:()=>1,update:()=>false};player.x=360;player.y=210;spawnWaveEnemy({wave:1,index:0,count:2});spawnWaveEnemy({wave:1,index:1,count:2});');
+assert.equal(read('enemyRegistry.values().length'),2,'spawned enemies are registered');
+lockButton.emit('click');run('update(.01)');const firstId=read('lockedId');assert(firstId!==null,'lock acquires a target');
+run('player.x=100;update(.01)');assert.equal(read('lockedId'),firstId,'lock persists as nearest enemy changes');
+run('enemyRegistry.get(lockedId).hp=0;update(.01)');assert.equal(read('enemyRegistry.get('+firstId+')'),null,'defeated enemy is removed');
+run('update(.01)');assert.notEqual(read('lockedId'),firstId,'lock reacquires another target');
+lockButton.emit('click');assert.equal(read('lockedId'),null,'disabling lock clears selection');
+run('resetGame()');assert.equal(read('enemyRegistry.values().length'),0,'restart clears registry');
 // Swift enemies pursue directly; armored enemies retreat when the player is close.
 run(`waves={wave:()=>1,update:()=>false};player.x=350;player.y=210;
 enemies=[{x:200,y:210,vx:0,vy:0,maxSpeed:80,radius:10,hp:100,type:'swift'},
