@@ -96,6 +96,8 @@ assert(read('weapon.state().ammo')<18 || read('combo.score()')>0,'automatic gun 
 run('resetGame(); hitPlayer(); hitPlayer()');assert.equal(read('player.lives'),4,'invulnerability prevents repeat damage');
 run('for(let i=0;i<70;i++)update(1/60); hitPlayer()');assert.equal(read('player.lives'),3,'invulnerability expires');
 run('resetGame();powerups.activate("spread",1);update(.05)');assert(read('powerups.isActive("spread")'));
+run('hostile=[{x:player.x+30,y:player.y,radius:3,life:1}]');run('render()');assert(status.textContent.includes('Incoming projectile!'),'nearby hostile warning shown');
+run('hostile=[];render()');assert(!status.textContent.includes('Incoming projectile!'),'warning clears when danger passes');
 const gradientCount=radialGradients;run('render()');assert(radialGradients>=gradientCount+2,'powerup glow and vignette drawn');assert(status.textContent.includes(`Enemies ${read('enemies.length')}`),'HUD displays enemy count');
 run('for(let i=0;i<22;i++)update(.05)');assert(!read('powerups.isActive("spread")'),'powerup expires');
 // Exercise boss phases, radial attack and homing update through the game loop.

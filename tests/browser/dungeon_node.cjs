@@ -20,6 +20,10 @@ assert.equal(read('findWeightedPath([[1]],{col:-1,row:0},{col:0,row:0}).path.len
 assert.throws(()=>run('findWeightedPath([[1,-1]],{col:0,row:0},{col:1,row:0})'),/non-negative/);
 assert.throws(()=>run('findWeightedPath([[1],[1,2]],{col:0,row:0},{col:0,row:1})'),/rectangular/);
 assert.equal(read('findBfsPath([[1,0]],{col:0,row:0},{col:1,row:0}).length'),0,'blocked starting cell is rejected');
+assert.equal(read('bfsPath([], {c:0,r:0},{c:0,r:0}).length'),0,'empty grid rejected');
+assert.equal(read('bfsPath([[1,0]],{c:0,r:0},{c:1,r:0}).length'),0,'blocked start rejected');
+assert.equal(read('bfsPath([[0],[0,0]],{c:0,r:0},{c:0,r:1}).length'),0,'ragged grid rejected');
+assert.equal(read('bfsPath([[0,1],[0,0]],{c:0,r:0},{c:1,r:1}).length'),3,'path around wall');
 assert.equal(read('findBfsPath([[0]],{col:-1,row:0},{col:0,row:0}).length'),0,'out of range start is rejected');
 assert.equal(read('buildFlowField([[0]],-1,0)[0][0].dx'),0,'invalid flow target returns neutral field');
 assert.equal(read('hasLineOfSightGrid([[0]],0,0,3,0,32)'),false,'line of sight cannot leave grid');
@@ -54,6 +58,7 @@ run(`for(let i=0;i<100;i++)for(let stage=1;stage<=2;stage++){
   if((g.col===f.start.col&&g.row===f.start.row)||(g.col===f.goal.col&&g.row===f.goal.row)||(g.col===f.spawn.col&&g.row===f.spawn.row))throw Error('gem conflicts with marker');
  }
 }`);
+run('let gemPathCalls=0;const originalGemPath=bfsPath;bfsPath=(...a)=>{gemPathCalls++;return originalGemPath(...a)};makeLevel("gem-check",1)');assert(read('gemPathCalls')>0,'gem placement checks BFS reachability');
 run('let caveCalls=0;const originalCave=smoothCaveGrid;smoothCaveGrid=(...a)=>{caveCalls++;return originalCave(...a)};makeLevel("cave-test",2)');assert.equal(read('caveCalls'),2,'second floor uses cave smoothing');
 assert.equal(read('JSON.stringify(makeLevel("repeat",1))'),read('JSON.stringify(makeLevel("repeat",1))'),'seed and gems are deterministic');
 // Collect an actual gem by moving onto it; the optional score resets correctly.

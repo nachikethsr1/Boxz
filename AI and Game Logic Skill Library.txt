@@ -133,9 +133,11 @@ INPUTS: grid (0=open, 1=wall), start ({c, r}), goal ({c, r})
 OUTPUTS: Array<{c, r}>
 IMPLEMENTATION:
 function bfsPath(grid, start, goal) {
+  if (!Array.isArray(grid) || !grid.length || !Array.isArray(grid[0]) || !grid[0].length || grid.some(row => !Array.isArray(row) || row.length !== grid[0].length)) return [];
   const rows = grid.length, cols = grid[0].length;
+  const valid = p => p && Number.isInteger(p.c) && Number.isInteger(p.r) && p.r >= 0 && p.r < rows && p.c >= 0 && p.c < cols && grid[p.r][p.c] === 0;
   const key = (c, r) => `${c},${r}`;
-  if (grid[goal.r]?.[goal.c] !== 0) return [];
+  if (!valid(start) || !valid(goal)) return [];
   const q = [{ c: start.c, r: start.r }];
   const prev = new Map([[key(start.c, start.r), null]]);
   let head = 0;

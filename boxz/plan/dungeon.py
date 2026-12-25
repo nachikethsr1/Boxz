@@ -56,6 +56,7 @@ REVIEWED = {
 
 
 NEW_REVIEWED = {'AI and Game Logic Skill Library.txt': {
+    'ai_bfs_grid_path': '95b633a7664d0d3420b3520922bb841f7fee3c9c73af8eed733eb0b2bc788ff7',
     'ai_in_range': 'ddbbafe4e08ec23a433ac05c10d5f93fd269b15a0ea7d368fa57f6ec3716c561',
     'create_grid_neighbors': '7acdd6247480404368da2a974e94e0c9f9fbcf4d843f844bbddd6ed93bc848c6',
 }}
@@ -144,7 +145,7 @@ function makeLevel(seed,stage){
  for(const p of scatterSpacedPoints(COLS,ROWS,3.2,60,gemRng)){
   const col=Math.floor(p.x),row=Math.floor(p.y);
   if(map[row]?.[col]!==0 || (col===start.col&&row===start.row) || (col===goal.col&&row===goal.row) || (col===spawn.col&&row===spawn.row))continue;
-  if(!findBfsPath(map,start,{col,row}).length)continue;
+  if(!bfsPath(map,{c:start.col,r:start.row},{c:col,r:row}).length)continue;
   gemTiles.push({col,row});if(gemTiles.length===5)break;
  }
  const data={id:'floor-'+stage,grid:map,start,goal,spawn,stage,gems:gemTiles};

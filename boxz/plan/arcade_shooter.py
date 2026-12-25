@@ -59,6 +59,7 @@ NEW_REVIEWED = {'2D Physics and Collision Skill Library.txt': {
     'circle_overlap': 'a56bcbb2ebca82125f8d4b534367e6d723cbe7489161d5c5ee5a922058e5a8ea',
     'substep_movement': '0dae6c6d715f3ef62bae02fcdae04fb39318ae09f3f006e2d7544377cfd05176',
 }, 'AI and Game Logic Skill Library.txt': {
+    'pick_nearest_entity': 'd27680a3f3e3e3e03ef2432299e72108eb3316fb194c8139f4d5d3ee29834241',
     'ai_chase_target': '7f3e0fd66b8700042bfd8883a6f85c8b17f267aff4520aa3281a7605c5cc75db',
     'ai_flee_target': '7a5c17274f509896cbaa17a14de3f7031ad63546ee9a59a850f8cfb7eedf6e5f',
 }, 'Mobile Controls and Touch Skill Library.txt': {
@@ -227,9 +228,11 @@ function render(){
   ctx.restore();drawVignette(ctx,canvas.width,canvas.height,.3);banner.draw(ctx,canvas.width);
   drawHealthPips(ctx,20,20,player.lives,5,6,18);
   if(invuln.isInvulnerable())drawScreenFlash(ctx,canvas.width,canvas.height,'#f8fafc',.05);
+  const incoming=findNearest(player,hostile);
+  const danger=incoming && vec2DistSq(incoming,player)<100*100;
   const state=weapon.state();telemetry.set('enemies',enemies.length);
   status.textContent=`Wave ${waves.wave()}/3 · Enemies ${telemetry.get('enemies')} · Score ${combo.score()} · Combo ×${combo.multiplier()} · Ammo ${state.ammo}/${state.magSize}`+
-    (state.reloading?' · Reloading':'')+(powerups.isActive('spread')?' · Spread fire':'')+
+    (danger?' · Incoming projectile!':'')+(state.reloading?' · Reloading':'')+(powerups.isActive('spread')?' · Spread fire':'')+
     (outcome==='won'?' · You win!':outcome==='lost'?' · Game over.':'');
 }
 document.getElementById('restart').addEventListener('click',resetGame);

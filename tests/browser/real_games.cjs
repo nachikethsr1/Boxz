@@ -55,6 +55,7 @@ const urls = JSON.parse(process.argv[2]);
     await page.goto(urls.dungeon);await page.waitForSelector('canvas');
     assert(await page.evaluate('findBfsPath(grid,player,level.goal).length>0'),'dungeon exit reachable');
     assert(await page.evaluate('level.gems.every(g=>findBfsPath(grid,level.start,g).length>0)'),'gems reachable');
+    assert(await page.evaluate('level.gems.every(g=>bfsPath(grid,{c:level.start.col,r:level.start.row},{c:g.col,r:g.row}).length>0)'),'edition BFS finds each gem');
     await page.click('#save');await page.waitForFunction("notice.includes('saved')");
     await page.fill('#seed','browser-test-seed');await page.click('#restart');
     assert.equal(await page.evaluate('activeSeed'),'browser-test-seed');
@@ -66,6 +67,8 @@ const urls = JSON.parse(process.argv[2]);
     const playerX=await page.evaluate('player.x');await page.keyboard.down('d');
     await page.waitForTimeout(200);await page.keyboard.up('d');
     assert.notEqual(await page.evaluate('player.x'),playerX,'keyboard moves shooter');
+    await page.evaluate("hostile=[{x:player.x+30,y:player.y,radius:3,life:1}];render()");
+    assert((await page.locator('#status').innerText()).includes('Incoming projectile!'),'shooter warns about nearby projectile');
     const substepHit=await page.evaluate(`(() => {
       loop.stop();resetGame();waves={wave:()=>1,update:()=>false};
       enemies=[{x:110,y:100,vx:0,vy:0,maxSpeed:1,radius:2,hp:50,boss:false}];

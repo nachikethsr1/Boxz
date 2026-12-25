@@ -186,14 +186,14 @@ visually verified.
 ### Ten-file mobile edition
 
 The ten newer libraries are inventoried separately because 17 IDs overlap
-older libraries and may have incompatible implementations. Sixty-one of their 100
+older libraries and may have incompatible implementations. Sixty-three of their 100
 entries are currently connected through fixed plans, with
 source-specific hash and dependency checks: `create_pause_toggle` controls
 pause/resume; `create_particle_burst` and `create_hit_flash` provide effects;
 `create_score_state`, `create_storage_slot`, and `create_action_registry`
 manage score/lives, browser-local best scores, and control dispatch. Their
 Node DOM/canvas-stub tests cover pause, restart and the effect trigger; a
-separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 39 edition entries are not connected.
+separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 37 edition entries are not connected.
 `python -m boxz.skills.coverage` reports this edition separately from the
 earlier 219 entries.
 
@@ -302,3 +302,6 @@ angle wrap boundary without making a full rotation.
 
 Racing applies a bounded friction helper when the throttle is released,
 so low-speed coasting reaches zero without reversing direction.
+
+Dungeon gem placement checks reachability with a validated source-specific BFS.
+The shooter HUD warns when a hostile projectile is within range.
