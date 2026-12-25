@@ -90,6 +90,27 @@ def reviewed_new_code(registries=None):
     return '\n\n'.join(parts)
 
 
+NEW_STYLE_REVIEWED = {'CSS Animations and Mobile UI Skill Library.txt': {
+    'css_progress_bar_smooth': 'd92eb00f77dbd109959c29aae07344312e7257f7ccf270c54f624ad78d8d7bc9',
+}}
+
+
+def reviewed_new_style(registry=None):
+    filename = 'CSS Animations and Mobile UI Skill Library.txt'
+    source = registry or TextRegistry.load([ROOT / filename])
+    pins = NEW_STYLE_REVIEWED[filename]
+    resolved = source.resolve_dependencies(pins)
+    if not resolved['ok'] or resolved['order'] != list(pins):
+        raise ValueError('Shooter style dependencies changed or are unresolved; review required')
+    parts = []
+    for sid, expected in pins.items():
+        skill = source.get_skill(sid); code = skill.fields.get('IMPLEMENTATION', '')
+        if not skill.fields.get('LANGUAGE', '').lower().startswith('css') or hashlib.sha256(code.encode()).hexdigest() != expected:
+            raise ValueError(f'{sid} changed; review required')
+        parts.append(code)
+    return '\n'.join(parts)
+
+
 def matches(message: str) -> bool:
     text = re.sub(r'\s+(?:build|make|create)\s+(?:it|this|that)[.!?]*\s*$', '', message, flags=re.I)
     return bool(re.fullmatch(r'\s*(?:(?:can you|please)\s+)?(?:make|build|create)\s+'
@@ -103,6 +124,7 @@ def is_request(message: str) -> bool:
 
 
 def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str], str]:
+    reviewed_new_style()
     registry = registry or TextRegistry.load()
     resolved = registry.resolve_dependencies(REVIEWED)
     if not resolved['ok'] or resolved['order'] != list(REVIEWED):
@@ -118,10 +140,11 @@ def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str], str]
     return list(REVIEWED), '\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
 
-HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Survive three waves and defeat the boss. P pauses and R restarts.</p><p id="status" aria-live="polite"></p><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="pause" aria-pressed="false">Pause</button> <button id="sound">Sound: off</button><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Survive three waves and defeat the boss. P pauses and R restarts.</p><p id="status" aria-live="polite"></p><div id="health" class="hp-track" role="progressbar" aria-label="Lives" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5"><div id="health-fill" class="hp-fill"></div></div><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="pause" aria-pressed="false">Pause</button> <button id="sound">Sound: off</button><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
 CSS = '''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#101b34;border:2px solid #64748b}button{font:inherit;padding:.65rem;margin:.6rem 0}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}@media (any-pointer:coarse){#touch{display:block}}'''
 GLUE = r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status');
+const healthEl=document.getElementById('health'),healthFill=document.getElementById('health-fill');let displayedLives=-1;
 const input=createInputMapper({left:['KeyA','ArrowLeft'],right:['KeyD','ArrowRight'],up:['KeyW','ArrowUp'],down:['KeyS','ArrowDown']});
 const touchParent=document.getElementById('touch');
 const joystick=isTouchDevice()?createVirtualJoystick(touchParent):null;
@@ -242,6 +265,7 @@ function render(){
   if(invuln.isInvulnerable())drawScreenFlash(ctx,canvas.width,canvas.height,'#f8fafc',.05);
   const incoming=findNearest(player,hostile);
   const danger=incoming && vec2DistSq(incoming,player)<100*100;
+  if(player.lives!==displayedLives){displayedLives=player.lives;healthEl.setAttribute('aria-valuenow',String(player.lives));healthFill.style.width=`${player.lives*20}%`;}
   const state=weapon.state();telemetry.set('enemies',enemies.length);
   status.textContent=`Wave ${waves.wave()}/3 · Enemies ${telemetry.get('enemies')} · Score ${combo.score()} · Combo ×${combo.multiplier()} · Ammo ${state.ammo}/${state.magSize}`+
     (danger?' · Incoming projectile!':'')+(state.reloading?' · Reloading':'')+(powerups.isActive('spread')?' · Spread fire':'')+
@@ -275,7 +299,7 @@ def build(workspace: Path) -> RunResult:
             raise ValueError('JavaScript syntax could not be verified: ' + str(syntax))
         workspace.mkdir(parents=True, exist_ok=True)
         path = Path(tempfile.mkdtemp(prefix='arena-shooter-', dir=str(workspace)))
-        for name, body in {'index.html': HTML, 'style.css': CSS, 'game.js': js}.items():
+        for name, body in {'index.html': HTML, 'style.css': CSS + '\n' + reviewed_new_style() + '\n@media (prefers-reduced-motion:reduce){.hp-fill{transition:none}}', 'game.js': js}.items():
             (path / name).write_text(body, encoding='utf-8')
         result.project = SimpleNamespace(order=order)
         result.path, result.ok, result.stage = path, True, 'assembled'

@@ -70,3 +70,19 @@ def test_shooter_physics_pin_fails_closed():
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(ValueError, match='review required'):
         arcade_shooter.reviewed_new_code(registries)
+
+
+def test_shooter_style_pin_fails_closed(monkeypatch):
+    from boxz.skills.coverage import report
+    filename = 'CSS Animations and Mobile UI Skill Library.txt'
+    registry = TextRegistry.load([arcade_shooter.ROOT / filename])
+    skill = registry.skills['css_progress_bar_smooth']
+    registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        arcade_shooter.reviewed_new_style(registry)
+    def broken(*args):
+        raise ValueError('style changed; review required')
+    monkeypatch.setattr(arcade_shooter, 'reviewed_new_style', broken)
+    coverage = report()
+    assert 'arcade_shooter' in coverage['unavailable_plans']
+    assert all('arcade_shooter' not in routes for routes in coverage['new_edition_connected'].values())

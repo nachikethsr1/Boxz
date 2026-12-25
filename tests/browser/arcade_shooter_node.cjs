@@ -8,7 +8,7 @@ class Target{
  appendChild(el){this.children.push(el)}
  setPointerCapture(){} releasePointerCapture(){} remove(){} setAttribute(){} getBoundingClientRect(){return {left:0,top:0,width:116,height:116}}
 }
-const win=new Target(), canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),sound=new Target(),pauseButton=new Target();
+const win=new Target(), canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),sound=new Target(),pauseButton=new Target(),health=new Target(),healthFill=new Target();
 let radialGradients=0;
 const c2d=new Proxy({measureText:()=>({width:80}),createRadialGradient(){radialGradients++;return {addColorStop(){}}}},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
 canvas.width=720;canvas.height=420;canvas.getContext=()=>c2d;
@@ -20,7 +20,7 @@ win.AudioContext=class {constructor(){this.state='running';this.currentTime=0;th
  createBuffer(_channels,n){return {getChannelData:()=>new Float32Array(n)}}
  createBufferSource(){noises++;return {connect(){},start(){}};}
 };
-const nodes={game:canvas,status,restart,touch,sound,pause:pauseButton};
+const nodes={game:canvas,status,restart,touch,sound,pause:pauseButton,health,'health-fill':healthFill};
 let pad=null;
 const context=vm.createContext({console,window:win,navigator:{maxTouchPoints:1,getGamepads:()=>[pad]},document:{getElementById:id=>nodes[id],createElement:()=>new Target()},
  requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
@@ -110,7 +110,7 @@ run('resetGame(); for(let i=0;i<40;i++)update(1/60)');
 assert.equal(read('waves.wave()'),1);assert(read('enemies.length')>0);
 run('for(let i=0;i<30;i++)update(1/60)');
 assert(read('weapon.state().ammo')<18 || read('combo.score()')>0,'automatic gun fired');
-run('resetGame(); hitPlayer(); hitPlayer()');assert.equal(read('player.lives'),4,'invulnerability prevents repeat damage');
+run('resetGame(); hitPlayer(); hitPlayer()');assert.equal(read('player.lives'),4,'invulnerability prevents repeat damage');run('render()');assert.equal(healthFill.style.width,'80%','health bar tracks remaining lives');
 run('for(let i=0;i<70;i++)update(1/60); hitPlayer()');assert.equal(read('player.lives'),3,'invulnerability expires');
 run('resetGame();powerups.activate("spread",1);update(.05)');assert(read('powerups.isActive("spread")'));
 run('hostile=[{x:player.x+30,y:player.y,radius:3,life:1}]');run('render()');assert(status.textContent.includes('Incoming projectile!'),'nearby hostile warning shown');
