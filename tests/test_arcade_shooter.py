@@ -61,3 +61,12 @@ def test_compaction_pin_fails_closed():
     reg.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(ValueError, match='review required'):
         arcade_shooter.reviewed_new_code(registries)
+
+
+def test_shooter_physics_pin_fails_closed():
+    registries = {name: TextRegistry.load([arcade_shooter.ROOT / name]) for name in arcade_shooter.NEW_REVIEWED}
+    registry = registries['2D Physics and Collision Skill Library.txt']
+    skill = registry.skills['substep_movement']
+    registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        arcade_shooter.reviewed_new_code(registries)

@@ -53,10 +53,12 @@ NEW_REVIEWED = {'2D Physics and Collision Skill Library.txt': {
     'create_static_cache': '60ad4278b5aaff24a406c8ba7f9adc0655d0cf26740e551874b61034d9d9e8bf',
 }}
 
-def reviewed_new_code(registry=None):
+def reviewed_new_code(registry=None, registries=None):
     parts = []
     for filename, pins in NEW_REVIEWED.items():
-        source = registry if registry is not None and filename == 'Performance Optimization Skill Library.txt' else TextRegistry.load([ROOT / filename])
+        source = (registries[filename] if registries is not None else
+                  registry if registry is not None and filename == 'Performance Optimization Skill Library.txt' else
+                  TextRegistry.load([ROOT / filename]))
         resolved = source.resolve_dependencies(pins)
         if not resolved['ok'] or resolved['order'] != list(pins):
             raise ValueError('Racing dependencies changed or are unresolved; review required')

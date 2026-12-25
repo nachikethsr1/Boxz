@@ -46,3 +46,12 @@ def test_performance_source_pin_fails_closed(monkeypatch):
     coverage = report()
     assert 'racing' in coverage['unavailable_plans']
     assert all('racing' not in routes for routes in coverage['new_edition_connected'].values())
+
+
+def test_racing_physics_source_pin_fails_closed():
+    registries = {name: TextRegistry.load([racing.ROOT / name]) for name in racing.NEW_REVIEWED}
+    registry = registries['2D Physics and Collision Skill Library.txt']
+    skill = registry.skills['apply_friction_stop']
+    registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        racing.reviewed_new_code(registries=registries)
