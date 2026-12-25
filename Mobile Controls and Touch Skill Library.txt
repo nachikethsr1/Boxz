@@ -193,6 +193,7 @@ IMPLEMENTATION:
 function createPointerTracker(targetEl) {
   const pointers = new Map();
   const onDown = (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     pointers.set(e.pointerId, { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY });
   };
   const onMove = (e) => {
@@ -200,19 +201,25 @@ function createPointerTracker(targetEl) {
     if (p) { p.x = e.clientX; p.y = e.clientY; }
   };
   const onUp = (e) => { pointers.delete(e.pointerId); };
+  const clear = () => pointers.clear();
   targetEl.addEventListener('pointerdown', onDown);
+  targetEl.addEventListener('lostpointercapture', onUp);
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
   window.addEventListener('pointercancel', onUp);
+  window.addEventListener('blur', clear);
   return {
-    list: () => Array.from(pointers.values()),
+    list: () => Array.from(pointers.values(), p => ({ ...p })),
     count: () => pointers.size,
-    get: (id) => pointers.get(id) || null,
+    get: (id) => pointers.has(id) ? { ...pointers.get(id) } : null,
     destroy() {
+      clear();
       targetEl.removeEventListener('pointerdown', onDown);
+      targetEl.removeEventListener('lostpointercapture', onUp);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('blur', clear);
     }
   };
 }

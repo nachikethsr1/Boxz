@@ -32,6 +32,10 @@ REVIEWED={
 
 # Separate source-specific registry avoids replacing existing colliding IDs.
 NEW_REVIEWED = {
+    'Mobile Controls and Touch Skill Library.txt': {
+        'create_pointer_tracker': '039ed3be46958037ade794751a462fd08889c49dc991cc1caaba435671cc5a3d',
+        'prevent_context_menu': '737d342cf1dfa199a550a85bf25b9d241655c69584174e04d54a0123976fb778',
+    },
     'Game Architecture Skill Library.txt': {
         'create_score_state': '1d4b04311a59bcfb42c29283780d6252177144b733d18f54ed8a2977d9901527',
         'create_storage_slot': '19f69eb8a9b90daa6c7b417baccc3ab34f3be1c303674e6622e3767a4593772d',
@@ -117,7 +121,8 @@ const ballSheet=document.createElement('canvas');ballSheet.width=64;ballSheet.he
 for(let i=0;i<4;i++){ballSheetCtx.fillStyle='#f8fafc';ballSheetCtx.beginPath();ballSheetCtx.arc(i*16+8,8,7,0,Math.PI*2);ballSheetCtx.fill();ballSheetCtx.fillStyle='#38bdf8';ballSheetCtx.fillRect(i*16+4+i,6,3,3);}
 const ballAnim=createSpriteAnimator(4,8);
 const bestSlot=createStorageSlot('boxz-brick-breaker-v1',{best:0});
-const actions=createActionRegistry();
+const actions=createActionRegistry(),pointerTracker=createPointerTracker(canvas);
+blockContextMenu(canvas);
 let paddle,ball,bricks,spatial,popups,ticker,gameState,outcome,launched,pause,particles,hitFlash,hitstop,paddleSpring;
 function resetBall(){ballAnim.reset();ball={x:paddle.x+paddle.width/2,y:paddle.y-R-1,vx:100,vy:-260,spin:0};launched=false;}
 function rebuildGrid(){spatial.clear();for(const brick of bricks)if(brick.alive)spatial.insertRect(brick);}
@@ -136,9 +141,11 @@ actions.register('left',()=>{if(outcome==='playing'&&!pause.isPaused())setPaddle
 actions.register('right',()=>{if(outcome==='playing'&&!pause.isPaused())setPaddle(paddle.x+35);});
 function action(name){actions.run(name);}
 controls.addEventListener('click',e=>{const btn=e.target.closest('button[data-action]');if(btn&&controls.contains(btn))action(btn.dataset.action);});
-function pointer(e){if(outcome!=='playing'||pause.isPaused())return;const rect=canvas.getBoundingClientRect();if(rect.width>0)setPaddle((e.clientX-rect.left)*W/rect.width-paddle.width/2);}
-canvas.addEventListener('pointerdown',e=>{pointer(e);try{canvas.setPointerCapture(e.pointerId);}catch(_){}});
-canvas.addEventListener('pointermove',e=>{if(e.buttons)pointer(e);});
+function pointer(p){if(outcome!=='playing'||pause.isPaused())return;const rect=canvas.getBoundingClientRect();if(rect.width>0)setPaddle((p.x-rect.left)*W/rect.width-paddle.width/2);}
+canvas.addEventListener('pointerdown',e=>{
+ const active=pointerTracker.list()[0];if(!active || active.id!==e.pointerId)return;
+ pointer(active);try{canvas.setPointerCapture(e.pointerId);}catch(_){}
+});
 window.addEventListener('keydown',e=>{if(e.target?.tagName==='BUTTON'&&e.code==='Space')return;if(['ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.repeat)return;if(e.code==='Space')action('launch');else if(e.code==='KeyR')action('restart');else if(e.code==='KeyP')action('pause');});
 function normalAt(x,y,rect){
  const faces=[{d:Math.abs(x-rect.x),x:-1,y:0},{d:Math.abs(x-(rect.x+rect.width)),x:1,y:0},
@@ -151,6 +158,7 @@ function update(dt){
  if(hitstop.update(dt)){input.endFrame();return;}
  const dir=Number(input.isHeld('right'))-Number(input.isHeld('left'));
  paddle.vx=dir*340;setPaddle(paddle.x+paddle.vx*dt);
+ const activePointer=pointerTracker.list()[0];if(activePointer)pointer(activePointer);
  if(!launched){ball.y=paddle.y-R-1;input.endFrame();return;}
  applyBallSpin(ball,.3,dt);
  const old={x:ball.x,y:ball.y};integrateBody(ball,dt,0,0);
