@@ -163,8 +163,8 @@ brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
 brick-breaker additions have Node DOM/canvas-stub tests; a separate
 headless-Chromium smoke test now covers selected brick-breaker behavior, but
-not full visual verification. Coverage currently reports 185 of 219 older uploaded skills
-connected; 34 remain unconnected. This is not general skill composition.
+not full visual verification. Coverage currently reports 189 of 219 older uploaded skills
+connected; 30 remain unconnected. This is not general skill composition.
 
 The dungeon also uses pinned floating combat text and a directional damage
 indicator. These provide feedback during combat, not a full effects system.
@@ -186,14 +186,14 @@ visually verified.
 ### Ten-file mobile edition
 
 The ten newer libraries are inventoried separately because 17 IDs overlap
-older libraries and may have incompatible implementations. Fifty-two of their 100
+older libraries and may have incompatible implementations. Sixty of their 100
 entries are currently connected through fixed plans, with
 source-specific hash and dependency checks: `create_pause_toggle` controls
 pause/resume; `create_particle_burst` and `create_hit_flash` provide effects;
 `create_score_state`, `create_storage_slot`, and `create_action_registry`
 manage score/lives, browser-local best scores, and control dispatch. Their
 Node DOM/canvas-stub tests cover pause, restart and the effect trigger; a
-separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 48 edition entries are not connected.
+separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 40 edition entries are not connected.
 `python -m boxz.skills.coverage` reports this edition separately from the
 earlier 219 entries.
 
@@ -285,3 +285,17 @@ preferred.
 
 The runner has a text score badge alongside its canvas display. Its game-over
 status animation is disabled when reduced motion is preferred at load.
+
+Shooter swift enemies chase directly; armored enemies retreat at close range.
+Player projectiles use bounded substeps and circle collision checks to reduce
+tunneling at the game’s current projectile speed and frame clamp. The helper
+caps substeps and does not guarantee collision detection at arbitrary speeds.
+
+The runner briefly highlights Jump while ready and signals collisions with a
+short canvas shake. Both visual cues honor reduced-motion preference.
+
+Brick breaker draws an internally generated animated ball sprite; the animation
+is static when reduced motion is preferred. No external assets are required.
+
+Racing displays a smoothed heading in degrees, interpolated across the
+angle wrap boundary without making a full rotation.

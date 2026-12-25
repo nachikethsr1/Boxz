@@ -5,13 +5,14 @@ const win=new Target(),canvas=new Target(),status=new Target(),controls=new Targ
 canvas.getBoundingClientRect=()=>({left:10,top:20,width:320,height:240});
 canvas.getContext=()=>new Proxy({},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
 const saved=new Map();const localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)};
-const nodes={game:canvas,status,controls};const context=vm.createContext({console,localStorage,window:win,document:{getElementById:id=>nodes[id]},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
+const nodes={game:canvas,status,controls};const context=vm.createContext({console,localStorage,window:win,document:{getElementById:id=>nodes[id],createElement:()=>({width:0,height:0,getContext:()=>canvas.getContext()})},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
 vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:3000});const read=x=>vm.runInContext(x,context,{timeout:3000});
 assert.equal(read('bricks.length'),32);assert(!read('launched'));let x=read('paddle.x');
 win.emit('keydown',{code:'ArrowRight',repeat:false,preventDefault(){}});run('update(.05)');assert(read('paddle.x')>x);win.emit('blur');
 canvas.emit('pointerdown',{clientX:170,pointerId:1});assert(Math.abs(read('paddle.x')-270)<.001,'scaled pointer mapping');
 run('action("launch")');assert(read('launched'));
+run('ballAnim.update(.13)');assert.equal(read('ballAnim.frameIndex()'),1,'ball sprite animation advances');run('render()');
 run('action("pause");let pausedBall=JSON.stringify(ball),pausedPaddle=paddle.x;update(.05);render()');
 assert(read('pause.isPaused()'));assert.equal(read('JSON.stringify(ball)'),read('pausedBall'),'pause freezes ball');
 canvas.emit('pointerdown',{clientX:300,pointerId:1});assert.equal(read('paddle.x'),read('pausedPaddle'),'pointer cannot move paddle while paused');

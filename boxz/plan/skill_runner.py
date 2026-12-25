@@ -73,6 +73,8 @@ NEW_REVIEWED = {
 
 NEW_STYLE_REVIEWED = {'CSS Animations and Mobile UI Skill Library.txt': {
     'css_keyframe_pop_in': '71b6f51bb3395de4b662cd842b19bff935cc5a5dd567b70a2e35a824d09a973a',
+    'css_keyframe_pulse': 'b72c2feb64c163879db6c099d4fb8a33ef673f293d6086c9186ef6183d5c6621',
+    'css_keyframe_shake': '9b185d5459479b47c64a2fad693cce0fd0ff9f1306cde65df89f77e17fc1cfc5',
 }}
 
 
@@ -128,7 +130,7 @@ HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name=
 CSS = '''*{box-sizing:border-box}body{font:16px system-ui;background:#172033;color:#f8fafc;margin:0}main{max-width:760px;margin:auto;padding:1rem}canvas{width:100%;height:auto;display:block;border-radius:8px;background:#93c5fd}button{font:inherit;padding:.75rem 1.25rem;touch-action:manipulation;cursor:pointer}'''
 JS = r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
-const statusEl=document.getElementById('status');
+const statusEl=document.getElementById('status'),jumpButton=document.getElementById('jump');
 const W=canvas.width,H=canvas.height,ground=300;
 const scoreBadge=createHudBadge(document.getElementById('hud'),'Score',0);let shownScore=-1;
 const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
@@ -147,9 +149,9 @@ const events=createEventEmitter();let floating=createFloatingText();
 events.on('coin',coin=>{score.addScore(25);if(!reducedMotion)floating.spawn(coin.x,coin.y,'+25','#facc15');});
 let player,distance=0,speed=220,previousGround=true;
 const machine=createFSM({
-  ready:{enter(){statusEl.textContent='Ready — jump to start.';}},
-  playing:{enter(){statusEl.textContent='Running';}},
-  over:{enter(){statusEl.textContent=`Game over. Score ${Math.floor(score.get().score)}. Best ${best}. Restart to play again.`;if(!reducedMotion)replayCssAnim(statusEl,'anim-pop-in');}}
+  ready:{enter(){statusEl.textContent='Ready — jump to start.';canvas.classList.remove('anim-shake');if(!reducedMotion)replayCssAnim(jumpButton,'anim-pulse');}},
+  playing:{enter(){statusEl.textContent='Running';jumpButton.classList.remove('anim-pulse');}},
+  over:{enter(){statusEl.textContent=`Game over. Score ${Math.floor(score.get().score)}. Best ${best}. Restart to play again.`;if(!reducedMotion){replayCssAnim(statusEl,'anim-pop-in');replayCssAnim(canvas,'anim-shake');}}}
 },'ready');
 function clearObstacles(){for(const item of obstacles)obstaclePool.release(item);obstacles.length=0;}
 function reset(){clearObstacles();coins.length=0;floating=createFloatingText();ids.reset();score.reset();distance=0;speed=220;
@@ -201,7 +203,7 @@ function render(){
  drawTextOutlined(ctx,'Speed',W-150,12,{size:14});drawBar(ctx,W-150,32,130,8,clamp((speed-220)/80,0,1),'#38bdf8');
 }
 const fixed=createFixedTimestep(),loop=createGameLoop(dt=>{fixed.step(dt,update);},render);
-document.getElementById('jump').addEventListener('click',jump);
+jumpButton.addEventListener('click',jump);
 document.getElementById('restart').addEventListener('click',restart);
 document.addEventListener('keydown',event=>{if(event.target?.tagName==='BUTTON' && event.code==='Space')return;if(['Space','ArrowUp','KeyW','KeyR'].includes(event.code)){event.preventDefault();if(event.repeat)return;if(event.code==='KeyR')restart();else jump();}});
 reset();loop.start();
@@ -218,7 +220,7 @@ def build(workspace: Path) -> RunResult:
             raise ValueError('JavaScript syntax could not be verified: ' + str(syntax))
         workspace.mkdir(parents=True, exist_ok=True)
         path = Path(tempfile.mkdtemp(prefix='runner-', dir=str(workspace)))
-        for filename, content in {'index.html': HTML, 'style.css': CSS + '\n' + reviewed_style_code() + '\n@media (prefers-reduced-motion: reduce){.anim-pop-in{animation:none}}', 'game.js': js}.items():
+        for filename, content in {'index.html': HTML, 'style.css': CSS + '\n' + reviewed_style_code() + '\n.anim-pulse{animation-iteration-count:2}@media (prefers-reduced-motion: reduce){.anim-pop-in,.anim-pulse,.anim-shake{animation:none}}', 'game.js': js}.items():
             (path / filename).write_text(content, encoding='utf-8')
         result.project = SimpleNamespace(order=list(REVIEWED))
         result.path, result.ok, result.stage = path, True, 'assembled'

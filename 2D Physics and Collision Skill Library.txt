@@ -221,15 +221,18 @@ INPUTS: body ({ x, y, vx, vy }), dt, maxStepDist, onStepFn(subDt)
 OUTPUTS: number (steps executed)
 IMPLEMENTATION:
 function substepMotion(body, dt, maxStepDist = 8, onStepFn = () => {}) {
+  if (!Number.isFinite(dt) || dt < 0 || !Number.isFinite(maxStepDist) || maxStepDist <= 0 || typeof onStepFn !== 'function') throw new RangeError('Invalid substep settings');
   const dist = Math.hypot((body.vx || 0) * dt, (body.vy || 0) * dt);
-  const steps = Math.max(1, Math.min(8, Math.ceil(dist / Math.max(1, maxStepDist))));
+  const steps = Math.max(1, Math.min(8, Math.ceil(dist / maxStepDist)));
   const subDt = dt / steps;
+  let completed = 0;
   for (let i = 0; i < steps; i++) {
     body.x += (body.vx || 0) * subDt;
     body.y += (body.vy || 0) * subDt;
-    onStepFn(subDt);
+    completed++;
+    if (onStepFn(subDt) === false) break;
   }
-  return steps;
+  return completed;
 }
 USAGE:
 substepMotion(bullet, dt, 6, () => checkWallHits(bullet));

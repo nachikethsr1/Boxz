@@ -38,6 +38,10 @@ NEW_REVIEWED = {
         'create_action_registry': '0d57ae9a6f14b493f4f537ac4ecc15b2ba7868d9b8ed6641631dd778e2a9401d',
         'create_pause_toggle': '72180c8a8f07f743b6aff54c46ca0fbcad22b69a0b06e6f92fb7e2023a48e9c2',
     },
+    'Game Loops and Rendering Skill Library.txt': {
+        'create_sprite_animator': 'fc69847f7a00816064252bfd86a83c98a9a0744ae9dc75d8f29a0ae876bc3b82',
+        'draw_sprite_frame': '9e6cadf5fd22512e08ac1d01375ac093b2b3bc8f54d3366ede42be4d2bf5af00',
+    },
     'Game Feel and Polish Skill Library.txt': {
         'create_hitstop': 'b7dc4a05ad335cefbb19a42a34131199d3eacd311190b82d9f2007cbf49daf9b',
         'create_squash_spring': 'f8a0e73b0f3acfcd8126741c6361f17280dc5d0d10043d6f0bd1342a65120b8f',
@@ -109,10 +113,13 @@ const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=
 const input=createInputMapper({left:['ArrowLeft','KeyA'],right:['ArrowRight','KeyD']});
 const W=canvas.width,H=canvas.height,R=7;
 const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+const ballSheet=document.createElement('canvas');ballSheet.width=64;ballSheet.height=16;const ballSheetCtx=ballSheet.getContext('2d');
+for(let i=0;i<4;i++){ballSheetCtx.fillStyle='#f8fafc';ballSheetCtx.beginPath();ballSheetCtx.arc(i*16+8,8,7,0,Math.PI*2);ballSheetCtx.fill();ballSheetCtx.fillStyle='#38bdf8';ballSheetCtx.fillRect(i*16+4+i,6,3,3);}
+const ballAnim=createSpriteAnimator(4,8);
 const bestSlot=createStorageSlot('boxz-brick-breaker-v1',{best:0});
 const actions=createActionRegistry();
 let paddle,ball,bricks,spatial,popups,ticker,gameState,outcome,launched,pause,particles,hitFlash,hitstop,paddleSpring;
-function resetBall(){ball={x:paddle.x+paddle.width/2,y:paddle.y-R-1,vx:100,vy:-260,spin:0};launched=false;}
+function resetBall(){ballAnim.reset();ball={x:paddle.x+paddle.width/2,y:paddle.y-R-1,vx:100,vy:-260,spin:0};launched=false;}
 function rebuildGrid(){spatial.clear();for(const brick of bricks)if(brick.alive)spatial.insertRect(brick);}
 function resetGame(){
  paddle={x:270,y:440,width:100,height:14,vx:0};bricks=[];
@@ -132,7 +139,7 @@ controls.addEventListener('click',e=>{const btn=e.target.closest('button[data-ac
 function pointer(e){if(outcome!=='playing'||pause.isPaused())return;const rect=canvas.getBoundingClientRect();if(rect.width>0)setPaddle((e.clientX-rect.left)*W/rect.width-paddle.width/2);}
 canvas.addEventListener('pointerdown',e=>{pointer(e);try{canvas.setPointerCapture(e.pointerId);}catch(_){}});
 canvas.addEventListener('pointermove',e=>{if(e.buttons)pointer(e);});
-window.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.repeat)return;if(e.code==='Space')action('launch');else if(e.code==='KeyR')action('restart');else if(e.code==='KeyP')action('pause');});
+window.addEventListener('keydown',e=>{if(e.target?.tagName==='BUTTON'&&e.code==='Space')return;if(['ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.repeat)return;if(e.code==='Space')action('launch');else if(e.code==='KeyR')action('restart');else if(e.code==='KeyP')action('pause');});
 function normalAt(x,y,rect){
  const faces=[{d:Math.abs(x-rect.x),x:-1,y:0},{d:Math.abs(x-(rect.x+rect.width)),x:1,y:0},
  {d:Math.abs(y-rect.y),x:0,y:-1},{d:Math.abs(y-(rect.y+rect.height)),x:0,y:1}];
@@ -140,7 +147,7 @@ function normalAt(x,y,rect){
 }
 function update(dt){
  if(outcome!=='playing'||pause.isPaused())return;
- dt=Math.max(0,Math.min(dt,.05));popups.update(dt);ticker.update(dt);particles.update(dt);hitFlash.update(dt);paddleSpring.update(dt);
+ dt=Math.max(0,Math.min(dt,.05));if(!reducedMotion&&launched)ballAnim.update(dt);popups.update(dt);ticker.update(dt);particles.update(dt);hitFlash.update(dt);paddleSpring.update(dt);
  if(hitstop.update(dt)){input.endFrame();return;}
  const dir=Number(input.isHeld('right'))-Number(input.isHeld('left'));
  paddle.vx=dir*340;setPaddle(paddle.x+paddle.vx*dt);
@@ -185,7 +192,7 @@ function render(){
  drawStyledBox(ctx,-paddle.width/2,-paddle.height/2,paddle.width,paddle.height,hitFlash.on()?'#f8fafc':'#38bdf8');ctx.restore();
  if(!launched){const end=segmentIntersect({x:ball.x,y:ball.y},{x:ball.x+ball.vx*4,y:ball.y+ball.vy*4},{x:0,y:0},{x:W,y:0});
   if(end){ctx.strokeStyle='rgba(255,255,255,.3)';ctx.beginPath();ctx.moveTo(ball.x,ball.y);ctx.lineTo(end.x,end.y);ctx.stroke();}}
- ctx.fillStyle='#f8fafc';ctx.beginPath();ctx.arc(ball.x,ball.y,R,0,Math.PI*2);ctx.fill();particles.draw(ctx);popups.draw(ctx);
+ const frame=reducedMotion?0:ballAnim.frameIndex();drawSpriteFrame(ctx,ballSheet,frame*16,0,16,16,ball.x,ball.y,16,16);particles.draw(ctx);popups.draw(ctx);
  status.textContent=`Lives ${gameState.get().lives} · Score ${ticker.value()} · Best ${gameState.get().best} · Bricks ${bricks.filter(b=>b.alive).length}`+(outcome==='won'?' · You win!':outcome==='lost'?' · Game over.':pause.isPaused()?' · Paused.':!launched?' · Launch to play.':'');
 }
 resetGame();render();const loop=createFixedTimestepLoop(update,render);loop.start();

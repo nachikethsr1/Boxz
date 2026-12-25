@@ -38,3 +38,8 @@ assert.equal(read('outcome'),'lost','AI can complete three laps and win');
 assert(read('rivalLap.state().finished'),'AI follows ordered checkpoints');
 win.emit('keydown',{code:'KeyR',preventDefault(){}});assert.equal(read('outcome'),'playing');
 console.log('Racing input, steering, surfaces, AI, ordered laps and win checks passed');
+
+// Heading interpolation takes the short path across the -pi/pi seam.
+run('resetGame();displayHeading=Math.PI-.05;player.angle=-Math.PI+.05;update(.05);render()');
+assert(Math.abs(read('displayHeading'))>3,'heading interpolation avoids a full rotation');
+assert(status.textContent.includes('Heading'), 'heading is shown in the HUD');

@@ -55,7 +55,13 @@ REVIEWED = {
 }
 
 
-NEW_REVIEWED = {'Mobile Controls and Touch Skill Library.txt': {
+NEW_REVIEWED = {'2D Physics and Collision Skill Library.txt': {
+    'circle_overlap': 'a56bcbb2ebca82125f8d4b534367e6d723cbe7489161d5c5ee5a922058e5a8ea',
+    'substep_movement': 'a604d79deed32ea020f3369f07cb5aba9d729a11b8c300055c495e35ee981239',
+}, 'AI and Game Logic Skill Library.txt': {
+    'ai_chase_target': '7f3e0fd66b8700042bfd8883a6f85c8b17f267aff4520aa3281a7605c5cc75db',
+    'ai_flee_target': '7a5c17274f509896cbaa17a14de3f7031ad63546ee9a59a850f8cfb7eedf6e5f',
+}, 'Mobile Controls and Touch Skill Library.txt': {
     'create_virtual_joystick': 'a99881757598d6dc75bf9b01590f5178bdb12f3b7652964b1d6597f975e69b50',
     'apply_joystick_deadzone': '0be1eb4d46d04d98cc521457d73d1c10bd0e389e29b2958f0c4e4cdd02ac1e55',
     'detect_is_touch_device': '299929b4e021fc974805a17737c4f3d046072ef99e279431034219b6668a5ae1',
@@ -176,9 +182,11 @@ function update(rawDt){
     if(soundEnabled && audio?.ctx)playToneSfx(audio.ctx,{startFreq:440,endFreq:620,duration:.06,volume:.03});
   }
   for(const e of enemies){
-    steerSeekArrive(e,player,e.boss?110:25,dt);
+    if(e.type==='swift')chaseTarget(e,player,e.maxSpeed,dt);
+    else if(e.type==='armored' && fleeTarget(e,player,e.maxSpeed*.7,65,dt)){}
+    else steerSeekArrive(e,player,e.boss?110:25,dt);
     applySeparation(e,enemies,32,50,dt);
-    if(pointInCircle(player.x,player.y,e.x,e.y,e.radius+player.radius))hitPlayer();
+    if(circleOverlap(player,e))hitPlayer();
     if(e.boss){
       const phase=e.phases.evaluate(Math.max(0,e.hp/e.maxHp)).phase;
       e.shotTimer-=dt;
@@ -188,9 +196,12 @@ function update(rawDt){
     }
   }
   for(const b of bullets){
-    b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
-    for(const e of enemies){if(e.hp>0 && pointInCircle(b.x,b.y,e.x,e.y,e.radius+b.radius)){
-      e.hp-=b.damage;b.life=0;shake.add(.5);particles.emit(b.x,b.y,3,{color:'#fbbf24'});break;}}
+    b.life-=dt;if(b.life<=0)continue;
+    substepMotion(b,dt,4,()=>{
+      for(const e of enemies){if(e.hp>0 && circleOverlap(b,e)){
+        e.hp-=b.damage;b.life=0;shake.add(.5);particles.emit(b.x,b.y,3,{color:'#fbbf24'});return false;}}
+      return true;
+    });
   }
   for(const b of hostile){
     if(b.homing)updateHomingMissile(b,player,1.3,dt);else{b.x+=b.vx*dt;b.y+=b.vy*dt;}

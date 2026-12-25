@@ -23,7 +23,7 @@ const urls = JSON.parse(process.argv[2]);
     assert.equal(await page.evaluate('cursor.c'),1,'real pointer drag moves grid cursor');
 
     await page.goto(urls.brick);await page.waitForSelector('canvas');
-    await page.click('[data-action="launch"]');await page.click('[data-action="pause"]');
+    await page.click('[data-action="launch"]');await page.waitForFunction('ballAnim.frameIndex()>0',{timeout:2000});await page.click('[data-action="pause"]');
     const stopped=await page.evaluate('JSON.stringify(ball)');await page.waitForTimeout(150);
     assert.equal(await page.evaluate('JSON.stringify(ball)'),stopped,'paused game stops ball');
     await page.click('[data-action="pause"]');
@@ -66,9 +66,17 @@ const urls = JSON.parse(process.argv[2]);
     const playerX=await page.evaluate('player.x');await page.keyboard.down('d');
     await page.waitForTimeout(200);await page.keyboard.up('d');
     assert.notEqual(await page.evaluate('player.x'),playerX,'keyboard moves shooter');
+    const substepHit=await page.evaluate(`(() => {
+      loop.stop();resetGame();waves={wave:()=>1,update:()=>false};
+      enemies=[{x:110,y:100,vx:0,vy:0,maxSpeed:1,radius:2,hp:50,boss:false}];
+      bullets.push(bulletPool.acquire({x:100,y:100,vx:380,vy:0,life:1,radius:1,damage:14}));
+      update(.05);return enemies[0].hp;
+    })()`);
+    assert.equal(substepHit,36,'shooter projectile hits a target between frame endpoints');
 
     await page.goto(urls.runner);await page.waitForSelector('canvas');
     assert.equal(await page.evaluate('machine.current()'),'ready');
+    assert(await page.locator('#jump').evaluate(e=>e.classList.contains('anim-pulse')),'ready cue shown');
     assert(await page.evaluate(`(() => {
       try { createFixedTimestep(0); return false; } catch (e) {}
       const fixed=createFixedTimestep(.01,2);let calls=0;
@@ -77,6 +85,7 @@ const urls = JSON.parse(process.argv[2]);
     })()`),'fixed step validates settings and bounds backlog');
     await page.keyboard.press('Space');
     await page.waitForFunction("machine.current()==='playing' && player.y < ground-36",{timeout:3000});
+    assert.equal(await page.locator('#jump').evaluate(e=>e.classList.contains('anim-pulse')),false,'ready cue stops when playing');
     await page.waitForFunction('obstacles.length>0',{timeout:4000});
     assert(await page.evaluate('runnerAnim.frame().col>=0 && runnerAnim.frame().col<4'),'runner animation advances within its clip');
     const beforeCoin=await page.evaluate('score.get().score');
@@ -86,6 +95,7 @@ const urls = JSON.parse(process.argv[2]);
     await page.waitForFunction("machine.current()==='over'",{timeout:3000});
     assert((await page.locator('#hud').innerText()).includes('Score'),'DOM score badge is present');
     assert(await page.locator('#status').evaluate(e=>e.classList.contains('anim-pop-in')),'game-over cue animates');
+    assert(await page.locator('#game').evaluate(e=>e.classList.contains('anim-shake')),'collision cue animates');
     const runnerBest=await page.evaluate('best');assert(runnerBest>0);
     await page.reload();assert.equal(await page.evaluate('best'),runnerBest,'runner high score survives reload');
     await page.click('#jump');await page.waitForFunction("machine.current()==='playing'");
@@ -99,6 +109,7 @@ const urls = JSON.parse(process.argv[2]);
     await page.evaluate("machine.set('playing');obstacles.push(obstaclePool.get({id:ids.next(),x:player.x,y:player.y,width:28,height:36,alive:true}))");
     await page.waitForFunction("machine.current()==='over'",{timeout:2000});
     assert.equal(await page.locator('#status').evaluate(e=>e.classList.contains('anim-pop-in')),false,'reduced motion disables game-over animation');
+    assert.equal(await page.locator('#game').evaluate(e=>e.classList.contains('anim-shake')),false,'reduced motion disables collision cue');
     await page.emulateMedia({reducedMotion:'no-preference'});
 
     const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});

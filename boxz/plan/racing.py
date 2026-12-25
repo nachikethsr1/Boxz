@@ -10,6 +10,10 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
+    'wrap_angle': 'b93084ee303a0e086a2ec61ec63b93a21bb5ea13391b79b759d5f5cecb2f4e9c',
+    'lerp_angle': 'c333a746902b54c147254f74b75e0da3b2477ed3ddb65c5558757cf6e0356929',
+    'deg_to_rad': 'c9c985aebc9d2e2facb335b707ab2ab39741c959ef89adad004a616b06c1352f',
+    'rad_to_deg': 'e0228727bced0b768fd4d71a3c0402d34c1affa57ed49e6a8278527a5fa56c4a',
     'apply_car_thrust_steer': '5ed1ac3089440193fe23f4b17f182c7c96db7216cf44061370abf0f35d079724',
     'apply_drift_physics': 'ee84737199626844b3ab563f81328837d43858873e70cea7fa58b8ec7b5fe879',
     'get_surface_modifier': '378665e5a43bf0ddcf252b2f5227bbe225a9b83d63555853e04a7263a1515d44',
@@ -105,10 +109,10 @@ const parent=document.getElementById('touch');
 const touch={left:createTouchButton(parent,'←',{right:'160px',bottom:'24px',size:'56px'}),right:createTouchButton(parent,'→',{right:'24px',bottom:'24px',size:'56px'}),
  up:createTouchButton(parent,'↑',{right:'92px',bottom:'90px',size:'56px'}),down:createTouchButton(parent,'↓',{right:'92px',bottom:'24px',size:'56px'})};
 const checkpoints=[{x:240,y:100},{x:600,y:100},{x:600,y:380},{x:120,y:380},{x:120,y:100}];
-let player,rival,playerLap,rivalLap,timer,clock,outcome,trail,skids,skidTimer,displaySpeed;
-function car(x,y){return{x,y,vx:0,vy:0,angle:0,accel:210,maxSpeed:155,turnRate:2.8,radius:12};}
+let player,rival,playerLap,rivalLap,timer,clock,outcome,trail,skids,skidTimer,displaySpeed,displayHeading;
+function car(x,y){return{x,y,vx:0,vy:0,angle:0,accel:210,maxSpeed:155,turnRate:degToRad(160),radius:12};}
 function resetGame(){player=car(145,95);rival=car(145,125);playerLap=createLapTracker(checkpoints.length,3);rivalLap=createLapTracker(checkpoints.length,3);
- timer=createMatchClock(180);clock=createWorldClock(120);outcome='playing';trail=createRingBuffer(12);skids=createRingBuffer(120);skidTimer=0;displaySpeed=0;}
+ timer=createMatchClock(180);clock=createWorldClock(120);outcome='playing';trail=createRingBuffer(12);skids=createRingBuffer(120);skidTimer=0;displaySpeed=0;displayHeading=player.angle;}
 function progress(lap){const s=lap.state();return (s.lap-1)*checkpoints.length+s.nextCp;}
 function surface(c){return c.x<185||c.x>535||c.y<160||c.y>320?'asphalt':'grass';}
 function moveCar(c,throttle,steer,dt){
@@ -144,6 +148,7 @@ function update(rawDt){
   skidTimer=.06;
  }
  displaySpeed=dampValue(displaySpeed,Math.hypot(player.vx,player.vy),8,dt);
+ displayHeading=wrapAngle(lerpAngle(displayHeading,player.angle,Math.min(1,8*dt)));
  if(playerLap.state().finished)outcome='won';else if(rivalLap.state().finished)outcome='lost';else if(timer.isOver())outcome='timeout';
  input.endFrame();
 }
@@ -162,7 +167,7 @@ function render(){
  const speed=displaySpeed,scale=computeHudScale(canvas.width,canvas.height,720,480);
  drawProgressArc(ctx,40,40,25,mapRange(speed,0,170,0,1),'#38bdf8',4*scale);
  const state=playerLap.state();
- status.textContent=`Lap ${state.lap}/3 · Checkpoint ${state.nextCp+1}/${checkpoints.length} · Time ${timer.formatted()} · Speed ${Math.round(speed)}`+
+ status.textContent=`Lap ${state.lap}/3 · Checkpoint ${state.nextCp+1}/${checkpoints.length} · Time ${timer.formatted()} · Speed ${Math.round(speed)} · Heading ${Math.round(radToDeg(displayHeading))}°`+
   (sidewaysSpeed(player)>18?' · Drifting':'')+(outcome==='won'?' · You win!':outcome==='lost'?' · Rival wins.':outcome==='timeout'?' · Time up.':'');
 }
 document.getElementById('restart').addEventListener('click',resetGame);

@@ -34,6 +34,18 @@ assert.throws(()=>run('pickWeightedEntry([{weight:1}],()=>1)'),/random/);
 run('resetGame();var savedRandom=Math.random;Math.random=()=>0;spawnWaveEnemy({wave:1,index:0,count:3});Math.random=()=>.999;spawnWaveEnemy({wave:1,index:1,count:3});Math.random=savedRandom');
 assert.equal(read('enemies[0].type'),'grunt');assert.equal(read('enemies[1].type'),'armored');
 run('resetGame()');
+// Swift enemies pursue directly; armored enemies retreat when the player is close.
+run(`waves={wave:()=>1,update:()=>false};player.x=350;player.y=210;
+enemies=[{x:200,y:210,vx:0,vy:0,maxSpeed:80,radius:10,hp:100,type:'swift'},
+{x:390,y:210,vx:0,vy:0,maxSpeed:40,radius:10,hp:100,type:'armored'}];update(.05)`);
+assert(read('enemies[0].x')>200,'swift enemy chases');
+assert(read('enemies[1].x')>390,'armored enemy retreats');
+run(`resetGame();waves={wave:()=>1,update:()=>false};
+enemies=[{x:110,y:100,vx:0,vy:0,maxSpeed:1,radius:2,hp:50,boss:false}];
+bullets.push(bulletPool.acquire({x:100,y:100,vx:380,vy:0,life:1,radius:1,damage:14}));update(.05)`);
+assert.equal(read('enemies[0].hp'),36,'substepping detects a small target between frame endpoints');
+assert.throws(()=>run('substepMotion({x:0,y:0},.1,0)'),/Invalid/);
+run('resetGame()');
 
 assert.deepEqual(JSON.parse(run('JSON.stringify(applyDeadzone({x:0,y:0},0))')),{x:0,y:0});
 assert.throws(()=>run('applyDeadzone({x:1,y:0},1)'),/deadzone/);
