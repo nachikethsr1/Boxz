@@ -55,3 +55,13 @@ def test_racing_physics_source_pin_fails_closed():
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(ValueError, match='review required'):
         racing.reviewed_new_code(registries=registries)
+
+
+@pytest.mark.parametrize('skill_id', ['setup_hidpi_canvas', 'bind_canvas_resize'])
+def test_canvas_source_pin_fails_closed(skill_id):
+    registries = {name: TextRegistry.load([racing.ROOT / name]) for name in racing.NEW_REVIEWED}
+    registry = registries['HTML and Canvas 2D Skill Library.txt']
+    skill = registry.skills[skill_id]
+    registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        racing.reviewed_new_code(registries=registries)

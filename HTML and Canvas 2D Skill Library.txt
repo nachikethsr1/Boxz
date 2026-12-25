@@ -21,14 +21,18 @@ DEPENDS_ON: NONE
 INPUTS: canvas (HTMLCanvasElement), cssW, cssH
 OUTPUTS: { ctx, width, height, dpr }
 IMPLEMENTATION:
-function resizeHiDpiCanvas(canvas, cssW = window.innerWidth, cssH = window.innerHeight) {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+function resizeHiDpiCanvas(canvas, cssW = window.innerWidth, cssH = window.innerHeight, responsive = false) {
+  if (!Number.isFinite(cssW) || !Number.isFinite(cssH) || cssW <= 0 || cssH <= 0 || cssW > 4096 || cssH > 4096) throw new RangeError('Invalid canvas size');
+  const rawDpr = window.devicePixelRatio;
+  const dpr = Number.isFinite(rawDpr) && rawDpr > 0 ? Math.min(2, rawDpr) : 1;
   canvas.style.width = `${cssW}px`;
-  canvas.style.height = `${cssH}px`;
-  canvas.width = Math.max(1, Math.floor(cssW * dpr));
-  canvas.height = Math.max(1, Math.floor(cssH * dpr));
+  canvas.style.height = responsive ? 'auto' : `${cssH}px`;
+  const pixelW = Math.max(1, Math.round(cssW * dpr)), pixelH = Math.max(1, Math.round(cssH * dpr));
+  if (canvas.width !== pixelW) canvas.width = pixelW;
+  if (canvas.height !== pixelH) canvas.height = pixelH;
   const ctx = canvas.getContext('2d');
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (!ctx) throw new Error('Canvas 2D unavailable');
+  ctx.setTransform(pixelW / cssW, 0, 0, pixelH / cssH, 0, 0);
   return { ctx, width: cssW, height: cssH, dpr };
 }
 USAGE:
@@ -264,21 +268,15 @@ PURPOSE: Keep a canvas full-screen cleanly on mobile orientation changes and win
 LANGUAGE: JavaScript (ES2020)
 ENVIRONMENT: Browser DOM
 FILE: src/canvas/setup.js
-DEPENDS_ON: NONE
-INPUTS: canvas, onResized(info)
+DEPENDS_ON: setup_hidpi_canvas
+INPUTS: canvas, onResized(info), options (optional logical width, height, responsive)
 OUTPUTS: function cleanup()
 IMPLEMENTATION:
-function bindCanvasResize(canvas, onResized) {
+function bindCanvasResize(canvas, onResized, options = {}) {
   const apply = () => {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = window.innerWidth, h = window.innerHeight;
-    canvas.style.width = `${w}px`;
-    canvas.style.height = `${h}px`;
-    canvas.width = Math.max(1, Math.floor(w * dpr));
-    canvas.height = Math.max(1, Math.floor(h * dpr));
-    const ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (typeof onResized === 'function') onResized({ ctx, width: w, height: h, dpr });
+    const w = options.width ?? window.innerWidth, h = options.height ?? window.innerHeight;
+    const info = resizeHiDpiCanvas(canvas, w, h, options.responsive === true);
+    if (typeof onResized === 'function') onResized(info);
   };
   apply();
   window.addEventListener('resize', apply);

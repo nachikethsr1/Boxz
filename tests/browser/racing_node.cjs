@@ -8,6 +8,10 @@ const context=vm.createContext({console,window:win,document:{getElementById:id=>
 vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:5000});const read=x=>vm.runInContext(x,context,{timeout:5000});
 assert.equal(touch.children.length,4);
+assert.equal(canvas.width,720);win.devicePixelRatio=2;win.emit('resize');assert.equal(canvas.width,1440);assert.equal(canvas.height,960);
+assert.equal(canvas.style.height,'auto','responsive aspect ratio preserved');assert.throws(()=>run('resizeHiDpiCanvas(canvas,0,10)'),/Invalid/);
+run('stopCanvasResize()');win.devicePixelRatio=1;win.emit('resize');assert.equal(canvas.width,1440,'resize cleanup detaches listener');
+
 assert.equal(offscreenCreated,1,'static track cached once');
 for(let i=0;i<40;i++){perfNow+=16.667;run('render()')};assert(perf.textContent.includes('FPS'),'frame counter displayed');
 assert.throws(()=>run('createIntervalTask(0,()=>{})'),/interval/);

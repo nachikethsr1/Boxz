@@ -269,6 +269,17 @@ const urls = JSON.parse(process.argv[2]);
       assert.equal(await soundPage.evaluate('hapticCalls.length'),1,'disabled haptics produce no more taps');
     } finally {await soundContext.close();}
 
+    const hiDpi=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3});
+    try {
+      const retina=await hiDpi.newPage();await retina.goto(urls.racing);await retina.waitForSelector('#game');
+      const dims=await retina.evaluate(`(() => {const r=canvas.getBoundingClientRect();return {w:canvas.width,h:canvas.height,cssW:r.width,cssH:r.height,scale:ctx.getTransform().a};})()`);
+      assert.equal(dims.w,1440,'DPR capped at two');assert.equal(dims.h,960);assert.equal(dims.scale,2,'drawing remains in world coordinates');
+      assert(dims.cssW<390 && Math.abs(dims.cssW/dims.cssH-1.5)<.03,'canvas remains responsive with correct aspect');
+      await retina.setViewportSize({width:650,height:700});
+      assert.equal(await retina.evaluate('canvas.width'),1440,'resize preserves high-DPI backing');
+      await retina.focus('body');await retina.keyboard.down('w');await retina.waitForTimeout(300);await retina.keyboard.up('w');
+      assert(await retina.evaluate('player.x>110'),'high-DPI rendering preserves game movement');
+    } finally {await hiDpi.close();}
     const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
     try {
       const phone=await mobile.newPage();phone.on('pageerror',e=>errors.push(e.message));

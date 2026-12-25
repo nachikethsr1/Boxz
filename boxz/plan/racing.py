@@ -47,6 +47,9 @@ REVIEWED = {
 
 NEW_REVIEWED = {'2D Physics and Collision Skill Library.txt': {
     'apply_friction_stop': '1799cc931c49a55df6b9dc48b72caf66944798745adc06b1d2c0fc39fe7bf088',
+}, 'HTML and Canvas 2D Skill Library.txt': {
+    'setup_hidpi_canvas': 'be28b4fc4774a29a940614c08ba40e8dd8a00a76d3151c13028e7a314289419e',
+    'bind_canvas_resize': 'dab4eb64fd3f6874eeec34229d7c81f5c82df5d0da056401839a5a3387f5151f',
 }, 'JS Fundamentals and Math Skill Library.txt': {
     'wrap_angle_diff': '7495e6510a666ac7a761e154e561d9cea5e6758aa0e573d64ddef21d97e94dda',
 }, 'Performance Optimization Skill Library.txt': {
@@ -104,10 +107,12 @@ HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="v
 CSS='''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#225b3c;border:2px solid #64748b}button{font:inherit;padding:.65rem;margin:.6rem 0}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}'''
 GLUE=r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status');
+const WORLD_W=720,WORLD_H=480;
+const stopCanvasResize=bindCanvasResize(canvas,null,{width:WORLD_W,height:WORLD_H,responsive:true});
 const perf=document.getElementById('perf'),fpsCounter=createFpsCounter();let lastFrame=null;
 const refreshFps=createIntervalTask(.5,()=>{perf.textContent=`Frame rate: ${fpsCounter.fps()} FPS (estimate)`;});
-const trackCache=createStaticCache(canvas.width,canvas.height,c=>{
- c.fillStyle='#286747';c.fillRect(0,0,canvas.width,canvas.height);
+const trackCache=createStaticCache(WORLD_W,WORLD_H,c=>{
+ c.fillStyle='#286747';c.fillRect(0,0,WORLD_W,WORLD_H);
  c.fillStyle='#475569';c.fillRect(60,40,600,400);c.fillStyle='#286747';c.fillRect(185,160,350,160);
 });
 const input=createInputMapper({left:['KeyA','ArrowLeft'],right:['KeyD','ArrowRight'],up:['KeyW','ArrowUp'],down:['KeyS','ArrowDown']});
@@ -126,7 +131,7 @@ function moveCar(c,throttle,steer,dt){
  c.maxSpeed=c.baseSpeed*surfaceStats.speedMult;
  applyCarThrustSteer(c,throttle,steer,dt);applyDriftPhysics(c,surfaceStats.grip,dt);
  if(!throttle){c.vx=approachZero(c.vx,80,dt);c.vy=approachZero(c.vy,80,dt);}
- constrainToArena(c,canvas.width,canvas.height,.15);
+ constrainToArena(c,WORLD_W,WORLD_H,.15);
 }
 function sidewaysSpeed(car){
  const forward=vec2Rotate({x:1,y:0},car.angle);
@@ -166,16 +171,16 @@ function update(rawDt){
 function render(){
  const now=performance.now();
  if(lastFrame!==null){const dt=(now-lastFrame)/1000;fpsCounter.tick(dt);refreshFps(dt);}lastFrame=now;
- ctx.clearRect(0,0,canvas.width,canvas.height);trackCache.blit(ctx,0,0,canvas.width,canvas.height);
+ ctx.clearRect(0,0,WORLD_W,WORLD_H);trackCache.blit(ctx,0,0,WORLD_W,WORLD_H);
  for(const skid of skids.toArray()){ctx.save();ctx.translate(skid.x,skid.y);ctx.rotate(skid.angle);ctx.fillStyle='rgba(15,23,42,.45)';ctx.fillRect(-4,-2,8,4);ctx.restore();}
  const cp=checkpoints[playerLap.state().nextCp];ctx.fillStyle='rgba(250,204,21,.55)';ctx.beginPath();ctx.arc(cp.x,cp.y,38,0,Math.PI*2);ctx.fill();
  drawMotionTrail(ctx,trail.toArray(),'#38bdf8',8);
  for(const [c,color] of [[player,'#38bdf8'],[rival,'#fb7185']]){
   drawDropShadow(ctx,c.x,c.y+12,14,5,.3);drawArrow(ctx,c.x,c.y,c.angle,16,color);
  }
- ctx.fillStyle=getDayNightAmbient(clock.cycle01()).rgba;ctx.fillRect(0,0,canvas.width,canvas.height);
- drawRadarMinimap(ctx,{x:canvas.width-100,y:10,size:88,worldW:canvas.width,worldH:canvas.height,player,blips:[{x:rival.x,y:rival.y,color:'#fb7185'}]});
- const speed=displaySpeed,scale=computeHudScale(canvas.width,canvas.height,720,480);
+ ctx.fillStyle=getDayNightAmbient(clock.cycle01()).rgba;ctx.fillRect(0,0,WORLD_W,WORLD_H);
+ drawRadarMinimap(ctx,{x:WORLD_W-100,y:10,size:88,worldW:WORLD_W,worldH:WORLD_H,player,blips:[{x:rival.x,y:rival.y,color:'#fb7185'}]});
+ const speed=displaySpeed,scale=computeHudScale(WORLD_W,WORLD_H,720,480);
  drawProgressArc(ctx,40,40,25,mapRange(speed,0,170,0,1),'#38bdf8',4*scale);
  const state=playerLap.state();
  status.textContent=`Lap ${state.lap}/3 · Checkpoint ${state.nextCp+1}/${checkpoints.length} · Time ${timer.formatted()} · Speed ${Math.round(speed)} · Heading ${Math.round(radToDeg(displayHeading))}°`+
