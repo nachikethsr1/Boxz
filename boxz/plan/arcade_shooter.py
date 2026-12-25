@@ -20,6 +20,7 @@ REVIEWED = {
     'create_boss_phase_controller': '3dc2ed9822b70f150f92429e862c7ebedeb182e98f37293d63911d25d158f1ef',
     'create_powerup_timer': '0a365e783354b70c280da8845f10fb8cfb4ab595259af34bc3846580476be4f1',
     'update_screen_wrap': '489b9787bb7ebce019268a03b912483bd0cf0e05dc7bfddc91879c3f149d0221',
+    'steering_separation': 'c9544a37844d8f9250b5fcc6354aec4d73c986ebd2c0695679ab882ff2839ae6',
     'steering_seek_arrive': 'b6f49c5023fd1a1a7b4c1ffc2792fcb11e19c98368cb427bfa4f50945eb981a4',
     'point_in_circle': 'e09f36cee257b5a4e461869cab3557a79e6f831833f0dba4e9957ce95ffa1c13',
     'create_touch_button': '8053d152be117f6c46c09fafb77acdb42206ed279f883a64f885f4de9bdc5f53',
@@ -33,6 +34,9 @@ REVIEWED = {
     'draw_health_pip_row': '3b527282b5675b0297cff7681555b7920342b3daafa7d9239711dd026613f84d',
     'create_input_mapper': '678d0ffc70263c4ad4fe1fff5eb29b889bdd15c4b0dc9b8455ef37f73564e757',
     'vec2_create': '01c7af9015a86cdde56863f4edae2aae6685262990d6fdd1709d280f77f23d56',
+    'vec2_add': 'ff14113908675236c06fac7afc9991241e8cc848adb2f5c414c4ad30beabbcac',
+    'vec2_sub': '213b606f6b430bef885c744f074d7fd90b72d2d97a44fc0cd6cad6e34eaeef1d',
+    'vec2_scale': 'bd42607ab505ed4cefa5f13109f6f4f8663e476094b58a1f0ade9bf5351a42b9',
     'vec2_length': '65ef689daa9d5e83691aa172a3b89dc0287d51a084d75ff7af012968a8db089c',
     'vec2_distance_sq': '986776035fa2e98ff1d7059d0d6f79437681372c6a1763d78d19e61c348ccbe8',
     'create_object_pool': 'b19a75a441cd5d01b43233f366fee2a1b270eef766f81fd5a5c8b02613de5c5d',
@@ -114,19 +118,20 @@ function update(rawDt){
   let pad=null;try { if(typeof navigator!=='undefined')pad=readGamepadState(); } catch (_) { /* gamepad access may be blocked */ }
   const dx=Number(input.isHeld('right')||touch.right.isDown())-Number(input.isHeld('left')||touch.left.isDown())+(pad?.lx || 0);
   const dy=Number(input.isHeld('down')||touch.down.isDown())-Number(input.isHeld('up')||touch.up.isDown())+(pad?.ly || 0);
-  const direction=vec2Normalize({x:dx,y:dy});player.x+=direction.x*180*dt;player.y+=direction.y*180*dt;
+  const direction=vec2Normalize({x:dx,y:dy});Object.assign(player,vec2Add(player,vec2Scale(direction,180*dt)));
   wrapScreenBounds(player,canvas.width,canvas.height,0);
   if(waves.wave()>=3 && enemies.length===0){outcome='won';return;}
   const started=waves.update(enemies.length,dt);if(started){banner.show('Wave '+waves.wave());if(waves.wave()===2)powerups.activate('spread',10);}
   let target=null,nearest=Infinity;
   for(const e of enemies){const d=vec2DistSq(e,player);if(d<nearest){nearest=d;target=e;}}
   if(target && weapon.tryFire()){
-    const angle=Math.atan2(target.y-player.y,target.x-player.x);
+    const aim=vec2Sub(target,player),angle=Math.atan2(aim.y,aim.x);
     bullets.push(...spawnSpreadBullets(player.x,player.y,angle,powerups.isActive('spread')?3:1,.4,380,14).map(b=>bulletPool.acquire(b)));
     if(soundEnabled && audio?.ctx)playToneSfx(audio.ctx,{startFreq:440,endFreq:620,duration:.06,volume:.03});
   }
   for(const e of enemies){
     steerSeekArrive(e,player,e.boss?110:25,dt);
+    applySeparation(e,enemies,32,50,dt);
     if(pointInCircle(player.x,player.y,e.x,e.y,e.radius+player.radius))hitPlayer();
     if(e.boss){
       const phase=e.phases.evaluate(Math.max(0,e.hp/e.maxHp)).phase;

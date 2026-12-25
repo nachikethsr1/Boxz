@@ -4,7 +4,8 @@ class Target{constructor(){this.listeners={};this.textContent='';}addEventListen
 const win=new Target(),canvas=new Target(),status=new Target(),controls=new Target();canvas.width=640;canvas.height=480;
 canvas.getBoundingClientRect=()=>({left:10,top:20,width:320,height:240});
 canvas.getContext=()=>new Proxy({},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
-const nodes={game:canvas,status,controls};const context=vm.createContext({console,window:win,document:{getElementById:id=>nodes[id]},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
+const saved=new Map();const localStorage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)};
+const nodes={game:canvas,status,controls};const context=vm.createContext({console,localStorage,window:win,document:{getElementById:id=>nodes[id]},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
 vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:3000});const read=x=>vm.runInContext(x,context,{timeout:3000});
 assert.equal(read('bricks.length'),32);assert(!read('launched'));let x=read('paddle.x');
@@ -20,7 +21,7 @@ run('let bursts=0;const originalBurst=particles.burst;particles.burst=(...args)=
 // A fast ball travels through a brick in a single tick; swept ray must catch it.
 run(`bricks=[{x:100,y:100,width:68,height:20,alive:true,color:'red'}, {x:500,y:100,width:68,height:20,alive:true,color:'red'}];rebuildGrid();
  ball={x:130,y:155,vx:0,vy:-1200,spin:0};launched=true;update(.05);`);
-assert.equal(read('bursts'),1,'brick destruction emits particles');assert(!read('bricks[0].alive'),'swept collision prevents tunneling');assert(read('ball.vy')>0,'brick collision reflects velocity');assert.equal(read('score'),100);
+assert.equal(read('bursts'),1,'brick destruction emits particles');assert(!read('bricks[0].alive'),'swept collision prevents tunneling');assert(read('ball.vy')>0,'brick collision reflects velocity');assert.equal(read('gameState.get().score'),100);assert.equal(JSON.parse(saved.get('boxz-brick-breaker-v1')).best,100,'high score saved');
 // If starting overlapped and traveling inward, the MTV pushes it outside and reflects it.
 run(`bricks=[{x:100,y:100,width:68,height:20,alive:true,color:'red'},{x:500,y:100,width:68,height:20,alive:true,color:'red'}];rebuildGrid();
  ball={x:134,y:124,vx:0,vy:-100,spin:0};update(.01);`);
@@ -30,7 +31,10 @@ run('resetGame(); launched=true; ball={x:310,y:430,vx:0,vy:300,spin:0};update(.0
 assert(read('ball.vy')<0,'paddle rebounds upward');assert(Number.isFinite(read('ball.vx')));
 run('let spinning={vx:100,vy:50,spin:1};const initialSpeed=Math.hypot(spinning.vx,spinning.vy);for(let i=0;i<100;i++)applyBallSpin(spinning,.8,.01)');
 assert(Math.abs(read('Math.hypot(spinning.vx,spinning.vy)-initialSpeed'))<1e-8,'spin rotates without injecting energy');
-run('resetGame(); launched=true; ball.x=300;ball.y=479;ball.vx=0;ball.vy=250;update(.05)');assert.equal(read('lives'),2);assert(!read('launched'));
-run('launched=true;lives=1;ball.x=300;ball.y=479;ball.vx=0;ball.vy=250;update(.05);render()');assert.equal(read('outcome'),'lost');assert(status.textContent.includes('Game over'));
+run('resetGame()');assert.equal(read('gameState.get().best'),200,'high score survives restart');assert.equal(read('gameState.get().score'),0);
+saved.set('boxz-brick-breaker-v1','broken JSON');run('resetGame()');assert.equal(read('gameState.get().best'),0,'invalid saves fall back safely');
+localStorage.setItem=()=>{throw Error('storage disabled')};
+run('resetGame(); launched=true; ball.x=300;ball.y=479;ball.vx=0;ball.vy=250;update(.05)');assert.equal(read('gameState.get().lives'),2);assert(!read('launched'));assert(read('hitFlash.on()'),'losing a life triggers flash');
+run('launched=true;gameState.loseLife();ball.x=300;ball.y=479;ball.vx=0;ball.vy=250;update(.05);render()');assert.equal(read('outcome'),'lost');assert(status.textContent.includes('Game over'));
 run('resetGame(); bricks=[{x:100,y:100,width:68,height:20,alive:true,color:"red"}];rebuildGrid();launched=true;ball={x:130,y:155,vx:0,vy:-1200,spin:0};update(.05);render()');assert.equal(read('outcome'),'won');assert(status.textContent.includes('You win'));
 console.log('Brick breaker controls, swept collisions, spin, paddle, score, win and loss passed');

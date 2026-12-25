@@ -28,6 +28,13 @@ vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:5000});
 const read=x=>vm.runInContext(x,context,{timeout:5000});
 assert.equal(touch.children.length,4,'four touch controls');
+run(`let separationCalls=0;const separateOriginal=applySeparation;
+applySeparation=(...args)=>{separationCalls++;return separateOriginal(...args)};
+resetGame();waves=createWaveSpawner(1,0,()=>{},0);
+enemies=[{x:100,y:100,vx:0,vy:0,maxSpeed:1,radius:10,hp:20,boss:false},
+{x:105,y:100,vx:0,vy:0,maxSpeed:1,radius:10,hp:20,boss:false}];update(.05);`);
+assert(read('separationCalls')>=2,'each enemy applies separation');
+run('resetGame()');
 run(`resetGame();let recycled=bulletPool.acquire({x:10,y:10,vx:0,vy:0,life:0,radius:1,damage:1,stale:true});bullets.push(recycled);update(.01)`);
 assert.equal(read('bulletPool.activeCount()'),0,'expired projectile returned to pool');
 run(`let reused=bulletPool.acquire({x:1,y:1,vx:0,vy:0,life:1,radius:1,damage:1})`);

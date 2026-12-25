@@ -162,8 +162,8 @@ A fixed, hash-pinned brick-breaker plan provides paddle controls, ball spin,
 brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
 brick-breaker additions have Node DOM/canvas-stub tests, not real-browser or
-visual verification. Coverage currently reports 163 of 219 new skills
-connected; 56 remain unconnected. This is not general skill composition.
+visual verification. Coverage currently reports 167 of 219 new skills
+connected; 52 remain unconnected. This is not general skill composition.
 
 The dungeon also uses pinned floating combat text and a directional damage
 indicator. These provide feedback during combat, not a full effects system.
@@ -184,11 +184,17 @@ only been exercised with canvas stubs, not visually verified in a browser.
 ### Ten-file mobile edition
 
 The ten newer libraries are inventoried separately because 17 IDs overlap
-older libraries and may have incompatible implementations. Two of their 100
+older libraries and may have incompatible implementations. Six of their 100
 entries are currently connected through the brick-breaker plan, with
 source-specific hash and dependency checks: `create_pause_toggle` controls
-pause/resume, and `create_particle_burst` renders brick-break effects. Their
+pause/resume; `create_particle_burst` and `create_hit_flash` provide effects;
+`create_score_state`, `create_storage_slot`, and `create_action_registry`
+manage score/lives, browser-local best scores, and control dispatch. Their
 Node DOM/canvas-stub tests cover pause, restart and the effect trigger, not a
-real browser or device. The remaining 98 edition entries are not connected.
+real browser or device. The remaining 94 edition entries are not connected.
 `python -m boxz.skills.coverage` reports this edition separately from the
 earlier 219 entries.
+
+Shooter enemies also apply local separation to reduce crowd stacking; the
+current separation helper does not separate enemies at exactly the same
+coordinates. Vector operations drive player displacement and targeting.
