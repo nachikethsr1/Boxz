@@ -16,7 +16,10 @@ run('act("pause")');const y=read('py');run('machine.update(5)');assert.equal(rea
 run('act("pause"); machine.update(.7)');assert(read('py')>y,'resuming continues without reset');
 run('act("restart"); board[19]=Array(10).fill(1);board[19][4]=0; piece=[[1]];px=4;py=18;pieceId=0;act("drop")');
 assert.equal(read('lines'),1);assert.equal(read('score'),100);assert.equal(read('effectsQueue.pending()'),1,'line-clear effect is queued');
-run('machine.update(0)');assert(read('puffs.length')>0,'line-clear event emits particles');
+run('render();machine.update(0)');assert(status.textContent.includes('1 line cleared!'),'line-clear message shown');assert(read('puffs.length')>0,'line-clear event emits particles');
+run('act("pause");machine.update(5)');assert.equal(read('clearNotice'),'1 line cleared!','pause freezes feedback timer');run('act("pause");machine.update(1.5)');assert.equal(read('clearNotice'),'','feedback expires');
+assert.throws(()=>run('createTimer(0,()=>{})'),/Invalid/);assert.throws(()=>run('noticeTimer.update(-1)'),/Invalid/);
+
 run('for(let i=0;i<40;i++)bus.emit("linesCleared",1)');assert.equal(read('effectsQueue.pending()'),32,'effect backlog is bounded');
 run('machine.update(0)');assert.equal(read('effectsQueue.pending()'),30,'only two effect batches execute per frame');
 run('act("pause");machine.update(1)');assert.equal(read('effectsQueue.pending()'),30,'pause freezes queued effects');

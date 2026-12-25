@@ -680,15 +680,17 @@ EXPLANATION:
 Pauses naturally whenever game delta is paused.
 IMPLEMENTATION:
 function createTimer(duration, onDone, repeat = false) {
+  if (!Number.isFinite(duration) || duration <= 0 || typeof onDone !== 'function') throw new RangeError('Invalid timer');
   let elapsed = 0, done = false;
   return {
     update(dt) {
+      if (!Number.isFinite(dt) || dt < 0) throw new RangeError('Invalid timer delta');
       if (done) return;
       elapsed += dt;
       if (elapsed >= duration) {
-        onDone();
-        if (repeat) elapsed -= duration;
+        if (repeat) elapsed %= duration;
         else done = true;
+        onDone();
       }
     },
     reset() { elapsed = 0; done = false; },

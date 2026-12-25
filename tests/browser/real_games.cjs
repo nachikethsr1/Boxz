@@ -43,6 +43,7 @@ const urls = JSON.parse(process.argv[2]);
       machine.update(.1);const paused=effectsQueue.pending();act('pause');machine.update(0);
       return {before,paused,after:effectsQueue.pending(),puffs:puffs.length};})()`);
     assert.equal(queuedEffects.before.score,100,'score updates immediately');
+    assert.equal(await page.evaluate('clearNotice'),'1 line cleared!','line-clear feedback is shown');
     assert.equal(queuedEffects.before.pending,1);assert.equal(queuedEffects.paused,1,'pause retains work');
     assert.equal(queuedEffects.after,0);assert(queuedEffects.puffs>0,'resume renders queued effects');
     await page.evaluate('board[0]=Array(10).fill(1);newPiece()');

@@ -163,8 +163,8 @@ brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
 brick-breaker additions have Node DOM/canvas-stub tests; a separate
 headless-Chromium smoke test now covers selected brick-breaker behavior, but
-not full visual verification. Coverage currently reports 200 of 219 older uploaded skills
-connected; 19 remain unconnected. This is not general skill composition.
+not full visual verification. Coverage currently reports 201 of 219 older uploaded skills
+connected; 18 remain unconnected. This is not general skill composition.
 
 The dungeon also uses pinned floating combat text and a directional damage
 indicator. These provide feedback during combat, not a full effects system.
@@ -399,3 +399,5 @@ Racing uses a capped high-DPI canvas backing store while retaining logical world
 Racing loads a self-contained checkpoint flag image asynchronously and retains its vector marker if loading fails; no network asset is required.
 
 Sokoban uses a bounded 50-move undo and redo history, clearing redo after a new move.
+
+Falling blocks displays a short line-clear notice whose timer pauses with gameplay.

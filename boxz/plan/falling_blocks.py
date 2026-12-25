@@ -10,6 +10,7 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED={
+    'create_timer': '30fccccd02e8b8117a814c0a0cc75380151afb61451ad2712129c3bcc7977bfa',
     'create_time_scaler': '08add667369b17919e39180eec93f425e67b00a7d0709ee015e198d5b523cb4d',
     'check_piece_fit': '3e2f5e9348dec9a0adad540a68770c22e9528339dbe8c96a315094496f3c2cd4',
     'clear_full_board_lines': 'e00e9172c4a6a5bdb868e7a4c1f30819139340ef9d14785315b3e36898f064ff',
@@ -82,7 +83,7 @@ speedControl.addEventListener('change',()=>{const value=Number(speedControl.valu
 const shapes=[[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]],[[0,1,1],[1,1,0]],[[1,1,0],[0,1,1]]];
 const colors=['#38bdf8','#facc15','#c084fc','#fb923c','#60a5fa','#4ade80','#fb7185'];
 const COLS=10,ROWS=20,TILE=30;
-let board,piece,px,py,pieceId,score,lines,fallTime,fade,machine,shake,puffs,bus,effectsQueue;
+let board,piece,px,py,pieceId,score,lines,fallTime,fade,machine,shake,puffs,bus,effectsQueue,clearNotice,noticeTimer;
 const gameOverDialog=createModalOverlay(document.getElementById('game-shell'),'Game over','Restart',()=>act('restart'));
 function newPiece(){
  pieceId=Math.floor(randomFloat(0,shapes.length));piece=shapes[pieceId].map(row=>row.slice());px=Math.floor((COLS-piece[0].length)/2);py=0;
@@ -90,8 +91,8 @@ function newPiece(){
 }
 function initGame(){
  gameOverDialog.hide();board=Array.from({length:ROWS},()=>Array(COLS).fill(0));score=0;lines=0;fallTime=0;fade=createScreenFade();
- shake=createMicroShake();puffs=[];bus=createEventBus();effectsQueue=createWorkQueue(2,32);
- bus.on('linesCleared',count=>{lines+=count;score+=count*count*100;shake.add(3);effectsQueue.push(()=>{puffs.push(...spawnDustPuffs(canvas.width/2,canvas.height-20,8,60));capArraySize(puffs,160);});});
+ shake=createMicroShake();puffs=[];bus=createEventBus();effectsQueue=createWorkQueue(2,32);clearNotice='';noticeTimer=createTimer(1.5,()=>{clearNotice='';});
+ bus.on('linesCleared',count=>{lines+=count;score+=count*count*100;clearNotice=`${count} ${count===1?'line':'lines'} cleared!`;noticeTimer.reset();shake.add(3);effectsQueue.push(()=>{puffs.push(...spawnDustPuffs(canvas.width/2,canvas.height-20,8,60));capArraySize(puffs,160);});});
  newPiece();
 }
 function lockPiece(){
@@ -103,7 +104,7 @@ function lockPiece(){
 }
 function stepDown(){if(doesPieceFit(board,piece,px,py+1)){py++;return true;}lockPiece();return false;}
 function updatePlaying(dt){
- effectsQueue.flush();shake.update(dt);for(const p of puffs){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.radius+=p.growth*dt;}
+ noticeTimer.update(dt);effectsQueue.flush();shake.update(dt);for(const p of puffs){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.radius+=p.growth*dt;}
  compactArrayInPlace(puffs,p=>p.life>0);
  fallTime+=dt;const speed=Math.max(.12,.65-Math.floor(lines/10)*.05);
  if(fallTime>=speed){fallTime=0;stepDown();}
@@ -131,7 +132,7 @@ function render(){
  for(const p of puffs){ctx.save();ctx.globalAlpha=easeCubicInOut(p.life/p.maxLife);ctx.fillStyle='#fef08a';ctx.beginPath();ctx.arc(p.x,p.y,p.radius,0,Math.PI*2);ctx.fill();ctx.restore();}
  ctx.restore();fade.draw(ctx,canvas.width,canvas.height);
  if(machine.current()==='paused')drawModalCard(ctx,canvas.width,canvas.height,'PAUSED','Press P or Pause to resume');
- status.textContent=`Score ${score} · Lines ${lines}`+(machine.current()==='paused'?' · Paused':machine.current()==='gameover'?' · Game over':'');
+ status.textContent=`Score ${score} · Lines ${lines}`+(clearNotice?` · ${clearNotice}`:'')+(machine.current()==='paused'?' · Paused':machine.current()==='gameover'?' · Game over':'');
 }
 controls.addEventListener('click',e=>{const btn=e.target.closest('button[data-action]');if(btn&&controls.contains(btn))act(btn.dataset.action);});
 window.addEventListener('keydown',e=>{if(['SELECT','INPUT','TEXTAREA'].includes(e.target?.tagName))return;if(e.target?.tagName==='BUTTON' && (e.code==='Space'||e.code==='Enter'))return;const keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'rotate',Space:'drop',KeyP:'pause',KeyR:'restart'};
