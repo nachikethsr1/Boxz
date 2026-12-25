@@ -173,6 +173,21 @@ const urls = JSON.parse(process.argv[2]);
 
 
     await page.goto(urls.runner);await page.waitForSelector('canvas');
+    const obstacleChoice=await page.evaluate(`(() => {
+      const low=chooseObstacle(()=>0),wide=chooseObstacle(()=>.99);
+      let zero,empty,invalid;
+      zero=pickWeighted([{item:'skip',weight:0},{item:'ok',weight:2}],()=>0);
+      try{pickWeighted([{item:'x',weight:0}],()=>0);}catch(_){empty=true;}
+      try{pickWeighted([{item:'x',weight:1}],()=>1);}catch(_){invalid=true;}
+      const orig=Math.random;try{loop.stop();reset();machine.set('playing');Math.random=()=>.99;spawnTimer.reset(.001);update(.01);
+        return {low,wide,zero,empty,invalid,spawn:{...obstacles[0]}};
+      }finally{Math.random=orig;reset();loop.start();}
+    })()`);
+    assert.equal(obstacleChoice.low.type,'standard');assert.equal(obstacleChoice.wide.type,'wide');
+    assert.equal(obstacleChoice.zero,'ok');assert(obstacleChoice.empty&&obstacleChoice.invalid,'invalid weighted input is rejected');
+    assert.equal(obstacleChoice.spawn.type,'wide');assert.equal(obstacleChoice.spawn.width,42,'weighted selection controls spawned obstacle');
+    assert(obstacleChoice.spawn.height<=34,'wide obstacle remains low');
+
     assert.equal(await page.evaluate('machine.current()'),'ready');
     assert.notEqual(await page.evaluate('getComputedStyle(document.body).overflow'),'hidden','normal page scrolling remains enabled');
     await page.selectOption('#difficulty','hard');await page.focus('#difficulty');await page.keyboard.press('w');

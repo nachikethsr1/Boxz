@@ -12,6 +12,7 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
+    'create_weighted_picker': 'e5f7964da09bce166175da0e4ff85c306f2ca43bdd591eded69ddf09cc67c5ef',
     'create_sprite_animator': '8939d48fb46dd681a94ef7d0c6c68c6d41878addc2151c3dfb9d92f2758df455',
     'set_pixel_art_smoothing': '83c11256b324001a29832898140e3eb66af0473d27b019d024e5ea6cc69647b3',
     'smoothstep': '499180178e3af4f5f00312f3ab0ee6b8eedd8b9d715d4999ea02a10d482fc3b2',
@@ -199,6 +200,10 @@ function reset(){clearObstacles();passedObstacles.clear();coinEntities.clear();f
  coyote.consume();buffer.consume();squash.pop(1,1);spawnTimer.reset(config.firstDelay);previousGround=true;machine.set('ready');}
 function jump(){if(machine.current()==='over')return;if(machine.current()==='ready')machine.set('playing');buffer.press();if(hapticsEnabled)hapticTap(12);}
 function restart(){reset();}
+function chooseObstacle(random=Math.random){
+ const type=pickWeighted([{item:'standard',weight:3},{item:'wide',weight:1}],random);
+ return type==='wide'?{type,width:42,height:randInt(24,34)}:{type,width:26,height:randInt(24,52)};
+}
 function update(dt){
  jumpAction.endFrame();
  if(!reducedMotion){squash.update(dt);floating.update(dt);rewardShake.update(dt);}
@@ -215,8 +220,8 @@ function update(dt){
  distance+=speed*dt;speed=lerp(config.initialSpeed,config.maxSpeed,smoothstep(0,5000,distance));
  score.addScore(speed*dt/10);
  if(spawnTimer.update(dt)){
-   const height=randInt(24,52);
-   obstacles.push(obstaclePool.get({id:ids.next(),x:W+20,y:ground-height,width:26,height,alive:true}));
+   const shape=chooseObstacle();
+   obstacles.push(obstaclePool.get({id:ids.next(),x:W+20,y:ground-shape.height,...shape,alive:true}));
    coinEntities.add(makeCoin(W+180,ground-70));
    spawnTimer.reset(randFloat(config.minDelay,config.maxDelay));
  }

@@ -916,13 +916,23 @@ EXPLANATION:
 Sums all weights, picks a random point in [0, total), and returns the bucket.
 IMPLEMENTATION:
 function pickWeighted(entries, random = Math.random) {
-  const total = entries.reduce((sum, e) => sum + e.weight, 0);
-  let r = random() * total;
-  for (const e of entries) {
-    r -= e.weight;
-    if (r <= 0) return e.item;
+  if (!Array.isArray(entries) || !entries.length || typeof random !== 'function') throw new TypeError('Invalid weighted entries');
+  let total = 0, last;
+  for (const entry of entries) {
+    if (!entry || !Number.isFinite(entry.weight) || entry.weight < 0) throw new RangeError('Invalid weight');
+    total += entry.weight;
+    if (entry.weight > 0) last = entry;
   }
-  return entries[entries.length - 1].item;
+  if (!Number.isFinite(total) || total <= 0) throw new RangeError('Invalid total weight');
+  const sample = random();
+  if (!Number.isFinite(sample) || sample < 0 || sample >= 1) throw new RangeError('Invalid random sample');
+  let target = sample * total;
+  for (const entry of entries) {
+    if (entry.weight === 0) continue;
+    if (target < entry.weight) return entry.item;
+    target -= entry.weight;
+  }
+  return last.item; // Floating-point rounding at the upper edge.
 }
 USAGE:
 const loot = pickWeighted([{item:'coin',weight:70},{item:'gem',weight:30}]);

@@ -163,8 +163,8 @@ brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
 brick-breaker additions have Node DOM/canvas-stub tests; a separate
 headless-Chromium smoke test now covers selected brick-breaker behavior, but
-not full visual verification. Coverage currently reports 205 of 219 older uploaded skills
-connected; 14 remain unconnected. This is not general skill composition.
+not full visual verification. Coverage currently reports 206 of 219 older uploaded skills
+connected; 13 remain unconnected. This is not general skill composition.
 
 The dungeon also uses pinned floating combat text and a directional damage
 indicator. These provide feedback during combat, not a full effects system.
@@ -409,3 +409,5 @@ The racing checkpoint flag is drawn facing the approaching car.
 Dungeon waypoints can be selected on the main view as well as the minimap, subject to explored-floor checks.
 
 Falling blocks uses a capped fixed-step runner that drops excess catch-up backlog after long stalls.
+
+Runner obstacle patterns include a rarer wide, low obstacle alongside the standard shape.

@@ -72,3 +72,11 @@ def test_runner_haptic_source_pin_fails_closed():
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(ValueError, match='review required'):
         skill_runner.reviewed_code(registries=registries)
+
+
+def test_weighted_picker_source_pin_fails_closed():
+    registry = TextRegistry.load()
+    skill = registry.skills['create_weighted_picker']
+    registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        skill_runner.reviewed_code(registry)
