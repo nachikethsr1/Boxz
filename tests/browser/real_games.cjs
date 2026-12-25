@@ -82,6 +82,8 @@ const urls = JSON.parse(process.argv[2]);
     const playerX=await page.evaluate('player.x');await page.keyboard.down('d');
     await page.waitForTimeout(200);await page.keyboard.up('d');
     assert.notEqual(await page.evaluate('player.x'),playerX,'keyboard moves shooter');
+    await page.click('#perf-toggle');await page.waitForFunction("document.getElementById('perf').textContent.includes('FPS')",{timeout:3000});
+    assert.equal(await page.locator('#perf-toggle').getAttribute('aria-pressed'),'true','performance diagnostics are optional');
     assert.equal(await page.locator('#health').getAttribute('aria-valuenow'),'5');
     await page.evaluate('hitPlayer();render()');
     assert.equal(await page.locator('#health').getAttribute('aria-valuenow'),'4','accessible health updates on damage');

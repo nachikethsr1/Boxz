@@ -86,3 +86,11 @@ def test_shooter_style_pin_fails_closed(monkeypatch):
     coverage = report()
     assert 'arcade_shooter' in coverage['unavailable_plans']
     assert all('arcade_shooter' not in routes for routes in coverage['new_edition_connected'].values())
+
+
+def test_shooter_diagnostics_pin_fails_closed():
+    registry = TextRegistry.load()
+    skill = registry.skills['create_fps_monitor']
+    registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        arcade_shooter.reviewed_code(registry)

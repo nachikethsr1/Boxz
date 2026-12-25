@@ -163,8 +163,8 @@ brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
 brick-breaker additions have Node DOM/canvas-stub tests; a separate
 headless-Chromium smoke test now covers selected brick-breaker behavior, but
-not full visual verification. Coverage currently reports 192 of 219 older uploaded skills
-connected; 27 remain unconnected. This is not general skill composition.
+not full visual verification. Coverage currently reports 196 of 219 older uploaded skills
+connected; 23 remain unconnected. This is not general skill composition.
 
 The dungeon also uses pinned floating combat text and a directional damage
 indicator. These provide feedback during combat, not a full effects system.
@@ -333,3 +333,9 @@ player when nearby; collection still requires a collision.
 
 Shooter waves can include scouts that patrol and roamers that wander when far
 from the player; both pursue nearby players and stay within the arena.
+
+The shooter renders a static, batched starfield from an offscreen cache. No
+rendering-speed improvement has been benchmarked.
+
+Shooter players can optionally display an estimated frame rate and frame time.
+These are runtime estimates, not benchmark results.

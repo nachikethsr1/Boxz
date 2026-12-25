@@ -231,6 +231,7 @@ EXPLANATION:
 Uses an exponential moving average over dtSec so debug HUD numbers stay readable.
 IMPLEMENTATION:
 function createFpsMonitor(alpha = 0.1) {
+  if (!Number.isFinite(alpha) || alpha <= 0 || alpha > 1) throw new RangeError('alpha must be in (0, 1]');
   let avgDt = 1 / 60;
   return {
     tick(dtSec) {
@@ -270,8 +271,10 @@ EXPLANATION:
 Accumulates dt and invokes fn only when elapsed time reaches intervalSec.
 IMPLEMENTATION:
 function createPeriodicRunner(intervalSec, fn) {
+  if (!Number.isFinite(intervalSec) || intervalSec <= 0 || typeof fn !== 'function') throw new RangeError('Invalid interval task');
   let elapsed = 0;
   return function update(dt) {
+    if (!Number.isFinite(dt) || dt < 0) return false;
     elapsed += dt;
     if (elapsed >= intervalSec) {
       elapsed %= intervalSec;

@@ -10,6 +10,10 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
+    'create_fps_monitor': 'a9cae9bbbb4bfd4eff4ee4b5bd9a866b964177622f7236d76230a96c1d2b4649',
+    'throttle_fixed_call': 'f445ced70391be96f18124ef5fa29d136d05e0b20d6565107446ac4c09ed37f3',
+    'batch_rects_by_color': 'c704678e191535030d0d84ef377d9f227ea44a175448ef28bfb791defa02b104',
+    'create_static_layer_cache': 'b8437f8e4e0d22b9d7f88aa940715cdbee83d2081edae655f8ac1efad192f6d9',
     'circle_circle_resolve': 'ed7151c51d59f9b0ad4f835c0ae32bb4ef7181977507b4dade8d10bab95931cb',
     'spawn_spread_bullets': '6ce40d60db80e9a37fc6ccb2950d6d8aa69bf18e32d32c08658985d1e06d80dc',
     'spawn_radial_burst': 'd3e653a0b5a14183a1ac0565a79a843f87b540c4f5652555078eaf0df577ec75',
@@ -143,11 +147,18 @@ def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str], str]
     return list(REVIEWED), '\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
 
-HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Survive three waves and defeat the boss. P pauses and R restarts.</p><p id="status" aria-live="polite"></p><div id="health" class="hp-track" role="progressbar" aria-label="Lives" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5"><div id="health-fill" class="hp-fill"></div></div><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="pause" aria-pressed="false">Pause</button> <button id="sound">Sound: off</button><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Survive three waves and defeat the boss. P pauses and R restarts.</p><p id="status" aria-live="polite"></p><div id="health" class="hp-track" role="progressbar" aria-label="Lives" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5"><div id="health-fill" class="hp-fill"></div></div><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="pause" aria-pressed="false">Pause</button> <button id="sound">Sound: off</button> <button id="perf-toggle" aria-pressed="false">Show performance</button><p id="perf" hidden>Estimating frame rate…</p><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
 CSS = '''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#101b34;border:2px solid #64748b}button{font:inherit;padding:.65rem;margin:.6rem 0}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}@media (any-pointer:coarse){#touch{display:block}}'''
 GLUE = r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status');
 const healthEl=document.getElementById('health'),healthFill=document.getElementById('health-fill');let displayedLives=-1;
+const perfEl=document.getElementById('perf'),perfButton=document.getElementById('perf-toggle'),fpsMonitor=createFpsMonitor();
+let lastRender=null;const refreshPerf=createPeriodicRunner(.5,()=>{perfEl.textContent=`Estimated ${fpsMonitor.fps()} FPS · ${fpsMonitor.frameMs()} ms/frame`;});
+const background=createStaticLayerCache(canvas.width,canvas.height,(c,w,h)=>{
+ c.fillStyle='#101b34';c.fillRect(0,0,w,h);const stars=[];
+ for(let i=0;i<48;i++)stars.push({x:(i*137)%w,y:(i*79)%h,width:i%7===0?3:2,height:i%7===0?3:2,color:i%3===0?'#475569':'#334155'});
+ drawBatchedRects(c,stars);
+});
 const input=createInputMapper({left:['KeyA','ArrowLeft'],right:['KeyD','ArrowRight'],up:['KeyW','ArrowUp'],down:['KeyS','ArrowDown']});
 const touchParent=document.getElementById('touch');
 const joystick=isTouchDevice()?createVirtualJoystick(touchParent):null;
@@ -261,7 +272,8 @@ function update(rawDt){
   compactAlive(enemies,e=>e.hp>0);input.endFrame();
 }
 function render(){
-  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#101b34';ctx.fillRect(0,0,canvas.width,canvas.height);
+  const now=performance.now();if(lastRender!==null){const dt=(now-lastRender)/1000;if(dt>0&&dt<1){fpsMonitor.tick(dt);refreshPerf(dt);}}lastRender=now;
+  ctx.clearRect(0,0,canvas.width,canvas.height);background.draw(ctx);
   ctx.save();ctx.translate(shake.x(),shake.y());
   for(const e of enemies){ctx.fillStyle=e.color||(e.boss?'#c084fc':'#fb7185');ctx.beginPath();ctx.arc(e.x,e.y,e.radius,0,Math.PI*2);ctx.fill();
     if(e.boss)drawRing(ctx,e.x,e.y,e.radius+5,'#fbbf24',2);}
@@ -288,6 +300,7 @@ function togglePause(){
   pauseButton.textContent=paused?'Resume':'Pause';pauseButton.setAttribute('aria-pressed',String(paused));
 }
 pauseButton.addEventListener('click',togglePause);
+perfButton.addEventListener('click',()=>{perfEl.hidden=!perfEl.hidden;perfButton.setAttribute('aria-pressed',String(!perfEl.hidden));perfButton.textContent=perfEl.hidden?'Show performance':'Hide performance';});
 document.getElementById('restart').addEventListener('click',resetGame);
 soundButton.addEventListener('click',()=>{
   if(soundEnabled){soundEnabled=false;soundButton.textContent='Sound: off';return;}

@@ -8,9 +8,9 @@ class Target{
  appendChild(el){this.children.push(el)}
  setPointerCapture(){} releasePointerCapture(){} remove(){} setAttribute(){} getBoundingClientRect(){return {left:0,top:0,width:116,height:116}}
 }
-const win=new Target(), canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),sound=new Target(),pauseButton=new Target(),health=new Target(),healthFill=new Target();
-let radialGradients=0;
-const c2d=new Proxy({measureText:()=>({width:80}),createRadialGradient(){radialGradients++;return {addColorStop(){}}}},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
+const win=new Target(), canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),sound=new Target(),pauseButton=new Target(),health=new Target(),healthFill=new Target(),perf=new Target(),perfButton=new Target();perf.hidden=true;
+let radialGradients=0,cacheBlits=0,backgroundCanvases=0;
+const c2d=new Proxy({drawImage(){cacheBlits++},measureText:()=>({width:80}),createRadialGradient(){radialGradients++;return {addColorStop(){}}}},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
 canvas.width=720;canvas.height=420;canvas.getContext=()=>c2d;
 let tones=0,noises=0;
 const param={setValueAtTime(){},exponentialRampToValueAtTime(){}};
@@ -20,14 +20,18 @@ win.AudioContext=class {constructor(){this.state='running';this.currentTime=0;th
  createBuffer(_channels,n){return {getChannelData:()=>new Float32Array(n)}}
  createBufferSource(){noises++;return {connect(){},start(){}};}
 };
-const nodes={game:canvas,status,restart,touch,sound,pause:pauseButton,health,'health-fill':healthFill};
-let pad=null;
-const context=vm.createContext({console,window:win,navigator:{maxTouchPoints:1,getGamepads:()=>[pad]},document:{getElementById:id=>nodes[id],createElement:()=>new Target()},
+const nodes={game:canvas,status,restart,touch,sound,pause:pauseButton,health,'health-fill':healthFill,perf,'perf-toggle':perfButton};
+let pad=null,perfNow=0;
+const context=vm.createContext({console,performance:{now:()=>perfNow},window:win,navigator:{maxTouchPoints:1,getGamepads:()=>[pad]},document:{getElementById:id=>nodes[id],createElement:tag=>{if(tag==='canvas'){backgroundCanvases++;return {width:0,height:0,getContext:()=>c2d}}return new Target()}},
  requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
 vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:5000});
 const read=x=>vm.runInContext(x,context,{timeout:5000});
 assert.equal(touch.children.length,5,'joystick and four touch controls');
+assert.equal(backgroundCanvases,1,'background cached once');
+perfButton.emit('click');assert(!perf.hidden,'performance toggle reveals metrics');for(let i=0;i<40;i++){perfNow+=16.667;run('render()')}assert(perf.textContent.includes('FPS'),'frame rate estimate is reported');
+assert.throws(()=>run('createPeriodicRunner(0,()=>{})'),/interval/);assert.throws(()=>run('createFpsMonitor(0)'),/alpha/);
+assert.equal(backgroundCanvases,1,'background cached once');const initialBlits=cacheBlits;run('render();render()');assert(cacheBlits>=initialBlits+2,'cached background is rendered');assert.equal(backgroundCanvases,1,'render does not rebuild background');
 pauseButton.emit('click');assert(read('paused'),'pause button pauses scene');
 const pausedElapsed=read('elapsed');run('scenes.update(.05)');assert.equal(read('elapsed'),pausedElapsed,'paused scene does not update gameplay');
 pauseButton.emit('click');assert(!read('paused'),'pause button resumes scene');
