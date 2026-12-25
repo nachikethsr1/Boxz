@@ -23,6 +23,7 @@ def test_generated_games_in_real_headless_chromium(tmp_path):
         pytest.skip('configured Chromium or Playwright Core is missing')
     plans = {
         'minesweeper': grid_games.build('minesweeper', tmp_path),
+        'sokoban': grid_games.build('sokoban', tmp_path),
         'brick': brick_breaker.build(tmp_path),
         'racing': racing.build(tmp_path),
         'dungeon': dungeon.build(tmp_path),

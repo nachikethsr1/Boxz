@@ -65,6 +65,13 @@ if (process.argv[3] === '2048') {
   assert(elements.status.textContent.includes('Puzzle complete'));
   run('action("undo")'); assert.equal(run('allGoalsCovered(goals,crates)'),false);
   run('action("redo")'); assert.equal(run('allGoalsCovered(goals,crates)'),true);
+  run('action("undo");action("up")');assert.equal(run('history.canRedo()'),false,'new move clears redo');
+  assert.throws(()=>run('createArchCommandHistory(0)'),/Invalid/);
+  run('let h=createArchCommandHistory(2), n=0;for(let i=0;i<3;i++)h.execute({do(){n++},undo(){n--}})');
+  assert.equal(run('h.undo()'),true);assert.equal(run('h.undo()'),true);assert.equal(run('h.undo()'),false);assert.equal(run('n'),1,'oldest command evicted');
+  run('let broken=createArchCommandHistory();broken.execute({do(){},undo(){throw Error("failed undo")}})');
+  assert.throws(()=>run('broken.undo()'),/failed undo/);assert.equal(run('broken.canUndo()'),true,'failed undo preserves history');
+
   run('action("restart"); action("up"); action("up")');
   assert.equal(run('player.r'),1,'walls prevent leaving grid'); assert.equal(run('moves'),1);
   const before = run('JSON.stringify(snapshot())');

@@ -17,6 +17,7 @@ REVIEWED = {
     'slide_merge_2048_row': '4ba1c1141ca09cf9f51e546546807d9e6d52f60f1be9e1d19f4eabf2c3ac497d',
     'rotate_matrix_cw': '11fef28be5aa9f0a51aca7ca2515a1bc4c3fc2740db6eb7ea09d32052bf545cd',
     'seeded_rng_range': '3b1b4bcdbf16ea1e885f44b355aea92e37800fae4ffa7148790336d20bbda41f',
+    'create_arch_command_history': '5fee7018253ca115bd6b6bae465f95740d9b3a809283fcc7b242d55b5aa95ec1',
     'create_command_history': '31b14e3934e45b19db8eaf2bdbd4b510ff215efa4ebb7f50bb306717fa064786',
     'count_grid_neighbors_matching': 'c212ad336947198dda51fe09694f9befdb81d70cb4c0a5d472dd6f13beaacd16',
     'parse_ascii_tilemap': '0d44f7b97765e8d5af40378f1c2eacd7528edd7112da55e5e7b20537137bb8c4',
@@ -28,7 +29,7 @@ PLANS = {
     'match3': ('swap_grid_cells', 'find_match3_runs', 'collapse_grid_gravity', 'seeded_rng_range', 'create_command_history'),
     '2048': ('slide_merge_2048_row', 'rotate_matrix_cw', 'seeded_rng_range', 'create_command_history'),
     'minesweeper': ('count_grid_neighbors_matching', 'create_command_history'),
-    'sokoban': ('parse_ascii_tilemap', 'extract_spawn_markers', 'try_sokoban_push', 'check_grid_win_pattern', 'create_command_history'),
+    'sokoban': ('parse_ascii_tilemap', 'extract_spawn_markers', 'try_sokoban_push', 'check_grid_win_pattern', 'create_arch_command_history'),
 }
 
 
@@ -243,7 +244,7 @@ const walls=levelGrid;
 let player, crates, moves;
 function snapshot() { return {player:{...player}, crates:[...crates], moves}; }
 function restore(s) { player = {...s.player}; crates = new Set(s.crates); moves = s.moves; }
-function resetGame() { player = {r:starts[0].row,c:starts[0].col}; crates = new Set(initialCrates.map(m=>`${m.row},${m.col}`)); moves = 0; history = createCommandHistory(); }
+function resetGame() { player = {r:starts[0].row,c:starts[0].col}; crates = new Set(initialCrates.map(m=>`${m.row},${m.col}`)); moves = 0; history = createArchCommandHistory(50); }
 function move(dir) {
   const [dr,dc] = {up:[-1,0],down:[1,0],left:[0,-1],right:[0,1]}[dir];
   const before = snapshot();
@@ -259,7 +260,7 @@ function drawCell(r,c) {
   else cell(goal ? '✦' : '',goal ? 'goal' : '');
 }
 function render() {
-  titleEl.textContent = 'Sokoban'; instructionsEl.textContent = 'Push the crate onto the gold goal. Arrows or WASD move; Z undoes, Y redoes, R restarts.';
+  titleEl.textContent = 'Sokoban'; instructionsEl.textContent = 'Push the crate onto the gold goal. Arrows or WASD move; Z undoes (up to 50 moves), Y redoes, R restarts.';
   statusEl.textContent = `Moves: ${moves}` + (allGoalsCovered(goals, crates) ? ' · Puzzle complete!' : '');
   renderBoard(walls.length,walls[0].length);
 }

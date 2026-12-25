@@ -400,26 +400,26 @@ EXPLANATION:
 Each command provides do() and undo(); clears redo stack whenever a new command runs.
 IMPLEMENTATION:
 function createArchCommandHistory(maxHistory = 50) {
+  if (!Number.isSafeInteger(maxHistory) || maxHistory < 1) throw new RangeError('Invalid history size');
   const undoStack = [], redoStack = [];
   return {
     execute(cmd) {
+      if (!cmd || typeof cmd.do !== 'function' || typeof cmd.undo !== 'function') throw new TypeError('Invalid command');
       cmd.do();
       undoStack.push(cmd);
       if (undoStack.length > maxHistory) undoStack.shift();
       redoStack.length = 0;
     },
     undo() {
-      const cmd = undoStack.pop();
+      const cmd = undoStack[undoStack.length - 1];
       if (!cmd) return false;
-      cmd.undo();
-      redoStack.push(cmd);
+      cmd.undo(); undoStack.pop(); redoStack.push(cmd);
       return true;
     },
     redo() {
-      const cmd = redoStack.pop();
+      const cmd = redoStack[redoStack.length - 1];
       if (!cmd) return false;
-      cmd.do();
-      undoStack.push(cmd);
+      cmd.do(); redoStack.pop(); undoStack.push(cmd);
       return true;
     },
     canUndo: () => undoStack.length > 0,
