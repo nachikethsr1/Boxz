@@ -57,7 +57,7 @@ REVIEWED = {
 
 NEW_REVIEWED = {'2D Physics and Collision Skill Library.txt': {
     'circle_overlap': 'a56bcbb2ebca82125f8d4b534367e6d723cbe7489161d5c5ee5a922058e5a8ea',
-    'substep_movement': 'a604d79deed32ea020f3369f07cb5aba9d729a11b8c300055c495e35ee981239',
+    'substep_movement': '0dae6c6d715f3ef62bae02fcdae04fb39318ae09f3f006e2d7544377cfd05176',
 }, 'AI and Game Logic Skill Library.txt': {
     'ai_chase_target': '7f3e0fd66b8700042bfd8883a6f85c8b17f267aff4520aa3281a7605c5cc75db',
     'ai_flee_target': '7a5c17274f509896cbaa17a14de3f7031ad63546ee9a59a850f8cfb7eedf6e5f',

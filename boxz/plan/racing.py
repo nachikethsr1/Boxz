@@ -45,24 +45,26 @@ REVIEWED = {
 }
 
 
-NEW_REVIEWED = {'Performance Optimization Skill Library.txt': {
+NEW_REVIEWED = {'2D Physics and Collision Skill Library.txt': {
+    'apply_friction_stop': '1799cc931c49a55df6b9dc48b72caf66944798745adc06b1d2c0fc39fe7bf088',
+}, 'Performance Optimization Skill Library.txt': {
     'create_fps_counter': 'defd4a3f5a40b008130ce154b7d7743ad03a339c4a523cb61ffaf73a6b3926e3',
     'throttle_interval': '0880fce3cc93342cbde233c04ca1bf906a4d35d08abbcbe5cf6e9ec6e603862e',
     'create_static_cache': '60ad4278b5aaff24a406c8ba7f9adc0655d0cf26740e551874b61034d9d9e8bf',
 }}
 
 def reviewed_new_code(registry=None):
-    filename = 'Performance Optimization Skill Library.txt'
-    source = registry or TextRegistry.load([ROOT / filename]); pins = NEW_REVIEWED[filename]
-    resolved = source.resolve_dependencies(pins)
-    if not resolved['ok'] or resolved['order'] != list(pins):
-        raise ValueError('Racing performance dependencies changed or are unresolved; review required')
     parts = []
-    for sid, expected in pins.items():
-        skill = source.get_skill(sid); code = skill.fields.get('IMPLEMENTATION', '')
-        if not skill.fields.get('LANGUAGE', '').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest() != expected:
-            raise ValueError(f'{sid} changed; review required')
-        parts.append('// Reviewed source: ' + filename + ' / ' + sid + '\n' + code)
+    for filename, pins in NEW_REVIEWED.items():
+        source = registry if registry is not None and filename == 'Performance Optimization Skill Library.txt' else TextRegistry.load([ROOT / filename])
+        resolved = source.resolve_dependencies(pins)
+        if not resolved['ok'] or resolved['order'] != list(pins):
+            raise ValueError('Racing dependencies changed or are unresolved; review required')
+        for sid, expected in pins.items():
+            skill = source.get_skill(sid); code = skill.fields.get('IMPLEMENTATION', '')
+            if not skill.fields.get('LANGUAGE', '').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest() != expected:
+                raise ValueError(f'{sid} changed; review required')
+            parts.append('// Reviewed source: ' + filename + ' / ' + sid + '\n' + code)
     return '\n\n'.join(parts)
 
 
@@ -119,7 +121,7 @@ function moveCar(c,throttle,steer,dt){
  const surfaceStats=getSurfaceModifier(surface(c));
  c.maxSpeed=c.baseSpeed*surfaceStats.speedMult;
  applyCarThrustSteer(c,throttle,steer,dt);applyDriftPhysics(c,surfaceStats.grip,dt);
- if(!throttle){c.vx*=Math.exp(-1.4*dt);c.vy*=Math.exp(-1.4*dt);}
+ if(!throttle){c.vx=approachZero(c.vx,80,dt);c.vy=approachZero(c.vy,80,dt);}
  constrainToArena(c,canvas.width,canvas.height,.15);
 }
 function sidewaysSpeed(car){

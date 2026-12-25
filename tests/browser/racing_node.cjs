@@ -43,3 +43,7 @@ console.log('Racing input, steering, surfaces, AI, ordered laps and win checks p
 run('resetGame();displayHeading=Math.PI-.05;player.angle=-Math.PI+.05;update(.05);render()');
 assert(Math.abs(read('displayHeading'))>3,'heading interpolation avoids a full rotation');
 assert(status.textContent.includes('Heading'), 'heading is shown in the HUD');
+
+assert.equal(read('approachZero(-3,80,.05)'),0,'coasting friction stops without reversing');
+run('let coasting=car(300,90);coasting.baseSpeed=170;coasting.vx=80;moveCar(coasting,0,0,.05)');
+assert(read('coasting.vx')<80 && read('coasting.vx')>=0,'released throttle decelerates the car');

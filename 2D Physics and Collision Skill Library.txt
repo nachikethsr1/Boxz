@@ -222,13 +222,17 @@ OUTPUTS: number (steps executed)
 IMPLEMENTATION:
 function substepMotion(body, dt, maxStepDist = 8, onStepFn = () => {}) {
   if (!Number.isFinite(dt) || dt < 0 || !Number.isFinite(maxStepDist) || maxStepDist <= 0 || typeof onStepFn !== 'function') throw new RangeError('Invalid substep settings');
-  const dist = Math.hypot((body.vx || 0) * dt, (body.vy || 0) * dt);
+  const vx = body?.vx ?? 0, vy = body?.vy ?? 0;
+  if (!body || !Number.isFinite(body.x) || !Number.isFinite(body.y) || !Number.isFinite(vx) || !Number.isFinite(vy)) throw new RangeError('Invalid substep body');
+  const dist = Math.hypot(vx * dt, vy * dt);
   const steps = Math.max(1, Math.min(8, Math.ceil(dist / maxStepDist)));
   const subDt = dt / steps;
   let completed = 0;
   for (let i = 0; i < steps; i++) {
-    body.x += (body.vx || 0) * subDt;
-    body.y += (body.vy || 0) * subDt;
+    const stepVx = body.vx ?? 0, stepVy = body.vy ?? 0;
+    if (!Number.isFinite(stepVx) || !Number.isFinite(stepVy)) throw new RangeError('Invalid substep velocity');
+    body.x += stepVx * subDt;
+    body.y += stepVy * subDt;
     completed++;
     if (onStepFn(subDt) === false) break;
   }

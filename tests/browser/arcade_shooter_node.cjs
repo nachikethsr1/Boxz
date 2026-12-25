@@ -45,6 +45,8 @@ enemies=[{x:110,y:100,vx:0,vy:0,maxSpeed:1,radius:2,hp:50,boss:false}];
 bullets.push(bulletPool.acquire({x:100,y:100,vx:380,vy:0,life:1,radius:1,damage:14}));update(.05)`);
 assert.equal(read('enemies[0].hp'),36,'substepping detects a small target between frame endpoints');
 assert.throws(()=>run('substepMotion({x:0,y:0},.1,0)'),/Invalid/);
+assert.throws(()=>run('substepMotion({x:0,y:0,vx:Infinity},.1,4)'),/Invalid/);
+run('let stopped={x:0,y:0,vx:10,vy:0};substepMotion(stopped,1,2,()=>false)');assert.equal(read('stopped.x'),2,'callback can stop substeps early');
 run('resetGame()');
 
 assert.deepEqual(JSON.parse(run('JSON.stringify(applyDeadzone({x:0,y:0},0))')),{x:0,y:0});
