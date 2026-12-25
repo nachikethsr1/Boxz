@@ -186,14 +186,14 @@ visually verified.
 ### Ten-file mobile edition
 
 The ten newer libraries are inventoried separately because 17 IDs overlap
-older libraries and may have incompatible implementations. Seventy-five of their 100
+older libraries and may have incompatible implementations. Seventy-eight of their 100
 entries are currently connected through fixed plans, with
 source-specific hash and dependency checks: `create_pause_toggle` controls
 pause/resume; `create_particle_burst` and `create_hit_flash` provide effects;
 `create_score_state`, `create_storage_slot`, and `create_action_registry`
 manage score/lives, browser-local best scores, and control dispatch. Their
 Node DOM/canvas-stub tests cover pause, restart and the effect trigger; a
-separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 25 edition entries are not connected.
+separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 22 edition entries are not connected.
 `python -m boxz.skills.coverage` reports this edition separately from the
 earlier 219 entries.
 
@@ -330,3 +330,6 @@ it does not move the player automatically or reveal unexplored tiles.
 
 Runner coins are managed as transient entities and gently attract toward the
 player when nearby; collection still requires a collision.
+
+Shooter waves can include scouts that patrol and roamers that wander when far
+from the player; both pursue nearby players and stay within the arena.

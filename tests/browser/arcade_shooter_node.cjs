@@ -46,6 +46,12 @@ enemies=[{x:200,y:210,vx:0,vy:0,maxSpeed:80,radius:10,hp:100,type:'swift'},
 {x:390,y:210,vx:0,vy:0,maxSpeed:40,radius:10,hp:100,type:'armored'}];update(.05)`);
 assert(read('enemies[0].x')>200,'swift enemy chases');
 assert(read('enemies[1].x')>390,'armored enemy retreats');
+run(`resetGame();waves={wave:()=>1,update:()=>false};player.x=600;player.y=300;
+enemies=[{x:100,y:100,vx:0,vy:0,maxSpeed:50,radius:10,hp:100,type:'scout',waypoints:[{x:150,y:100}],wpIdx:0},
+{x:100,y:200,vx:0,vy:0,maxSpeed:50,radius:10,hp:100,type:'roamer',wanderAngle:0,wanderTimer:1}];update(.05)`);
+assert(read('enemies[0].x')>100,'distant scout patrols');assert(read('enemies[1].x')>100,'distant roamer wanders');
+run('enemies[1].x=-20;update(.05)');assert(read('enemies[1].x')>=read('enemies[1].radius'),'roamer remains inside arena');
+
 run(`resetGame();waves={wave:()=>1,update:()=>false};
 enemies=[{x:110,y:100,vx:0,vy:0,maxSpeed:1,radius:2,hp:50,boss:false}];
 bullets.push(bulletPool.acquire({x:100,y:100,vx:380,vy:0,life:1,radius:1,damage:14}));update(.05)`);

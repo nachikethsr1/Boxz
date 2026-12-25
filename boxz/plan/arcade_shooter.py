@@ -57,10 +57,13 @@ REVIEWED = {
 
 
 NEW_REVIEWED = {'2D Physics and Collision Skill Library.txt': {
+    'clamp_arena_bounds': '5c390c4b280ab594a92c63e41ebed6f1e7a281738678ca660e4fd84b61458e46',
     'circle_bounce_resolve': '3fe54dbd00d99967b4fc4040d6d985d27fcf4195659e961101db19ef9ac58655',
     'circle_overlap': 'a56bcbb2ebca82125f8d4b534367e6d723cbe7489161d5c5ee5a922058e5a8ea',
     'substep_movement': '0dae6c6d715f3ef62bae02fcdae04fb39318ae09f3f006e2d7544377cfd05176',
 }, 'AI and Game Logic Skill Library.txt': {
+    'ai_patrol_waypoints': '0359a9990f960c6cb666ab2c1e7e9c30494d97ea1a88bba50bdba5f99a7f2220',
+    'ai_wander_timer': '287ffb52c5690c0b52515a1de9aadc489a12d3de45ffd0ffc5ee0fb9f4cc9584',
     'pick_nearest_entity': 'd27680a3f3e3e3e03ef2432299e72108eb3316fb194c8139f4d5d3ee29834241',
     'ai_chase_target': '7f3e0fd66b8700042bfd8883a6f85c8b17f267aff4520aa3281a7605c5cc75db',
     'ai_flee_target': '7a5c17274f509896cbaa17a14de3f7031ad63546ee9a59a850f8cfb7eedf6e5f',
@@ -177,8 +180,13 @@ function spawnWaveEnemy({wave,index,count}){
  const archetype=boss?{type:'boss',hp:180,speed:38,radius:26,color:'#c084fc'}:pickWeightedEntry([
   {type:'grunt',weight:5,hp:28+wave*7,speed:55,radius:14,color:'#fb7185'},
   {type:'swift',weight:2,hp:20+wave*5,speed:78,radius:11,color:'#fbbf24'},
+  {type:'scout',weight:2,hp:25+wave*6,speed:55,radius:12,color:'#34d399'},
+  {type:'roamer',weight:1,hp:25+wave*6,speed:55,radius:12,color:'#22d3ee'},
   {type:'armored',weight:1,hp:52+wave*10,speed:38,radius:17,color:'#a78bfa'}]);
- enemies.push({x:360+Math.cos(a)*340,y:210+Math.sin(a)*240,vx:0,vy:0,maxSpeed:archetype.speed,
+ const x=360+Math.cos(a)*340,y=210+Math.sin(a)*240;
+ const anchorX=Math.max(30,Math.min(canvas.width-30,x)),anchorY=Math.max(30,Math.min(canvas.height-30,y));
+ enemies.push({x,y,vx:0,vy:0,maxSpeed:archetype.speed,
+   waypoints:[{x:Math.max(20,anchorX-45),y:anchorY},{x:Math.min(canvas.width-20,anchorX+45),y:anchorY}],wpIdx:0,
    radius:archetype.radius,hp:archetype.hp,maxHp:archetype.hp,type:archetype.type,color:archetype.color,
    boss,phases:boss?createBossPhaseController():null,shotTimer:1});
 }
@@ -213,10 +221,13 @@ function update(rawDt){
     if(soundEnabled && audio?.ctx)playToneSfx(audio.ctx,{startFreq:440,endFreq:620,duration:.06,volume:.03});
   }
   for(const e of enemies){
-    if(e.type==='swift')chaseTarget(e,player,e.maxSpeed,dt);
+    if(e.type==='scout' && vec2DistSq(e,player)>180*180)patrolWaypoints(e,e.waypoints,e.maxSpeed*.65,dt);
+    else if(e.type==='roamer' && vec2DistSq(e,player)>180*180)wanderStep(e,e.maxSpeed*.6,dt);
+    else if(e.type==='swift'||e.type==='scout'||e.type==='roamer')chaseTarget(e,player,e.maxSpeed,dt);
     else if(e.type==='armored' && fleeTarget(e,player,e.maxSpeed*.7,65,dt)){}
     else steerSeekArrive(e,player,e.boss?110:25,dt);
     applySeparation(e,enemies,32,50,dt);
+    if(e.type==='scout'||e.type==='roamer')keepInsideBounds(e,canvas.width,canvas.height,0);
     if(circleOverlap(player,e)){hitPlayer();resolveCircleCircle(player,e,0);}
     if(e.boss){
       const phase=e.phases.evaluate(Math.max(0,e.hp/e.maxHp)).phase;

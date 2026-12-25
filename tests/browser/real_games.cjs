@@ -105,6 +105,12 @@ const urls = JSON.parse(process.argv[2]);
       {x:100,y:100,vx:0,vy:0,maxSpeed:1,radius:10,hp:20,boss:false}];update(.01);
       return Math.hypot(enemies[0].x-enemies[1].x,enemies[0].y-enemies[1].y);})()`);
     assert(spread>=19.999,'coincident enemies separate in browser');
+    const ai=await page.evaluate(`(() => {resetGame();waves={wave:()=>1,update:()=>false};player.x=600;player.y=300;
+      enemies=[{x:100,y:100,vx:0,vy:0,maxSpeed:50,radius:10,hp:100,type:'scout',waypoints:[{x:150,y:100}],wpIdx:0},
+        {x:100,y:200,vx:0,vy:0,maxSpeed:50,radius:10,hp:100,type:'roamer',wanderAngle:0,wanderTimer:1}];
+      update(.05);return enemies.map(e=>e.x);})()`);
+    assert(ai.every(x=>x>100),'scout patrol and roamer wander in browser');
+
 
 
     await page.goto(urls.runner);await page.waitForSelector('canvas');
