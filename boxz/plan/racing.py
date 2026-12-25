@@ -36,6 +36,7 @@ REVIEWED = {
     'map_range': '848e64513bb89ebf88b84842392e622a269645eef1af39771f7843ccaf4a4a03',
     'create_world_clock': '73f720f04813649533907b79057c54506bff548ef86236dd6279ebc78962f052',
     'draw_progress_arc': '967bcc6f155a1a2f87c39b971d0f4876e0853e08b86c1dadb4bbfd94e59977de',
+    'draw_sprite_flipped': 'ae5a20d6d5713644b4ff65cca087509180052ba6e995261c094d1635895e587d',
     'draw_drop_shadow': 'a15180d73d7641a8c4ee71871ecc17af4602858fcb100f5b85a3aaa3f3dd2115',
     'draw_directional_arrow': 'e494b09bdb4b903fdbfbe497a647ef0729fab46c3f153bb85f5a31225a4102f0',
     'create_fixed_timestep_loop': '2742998d6dfbebcc3fa5fc00f9113f5846ad6e487d15755763ab9963faae2df3',
@@ -180,7 +181,7 @@ function render(){
  ctx.clearRect(0,0,WORLD_W,WORLD_H);trackCache.blit(ctx,0,0,WORLD_W,WORLD_H);
  for(const skid of skids.toArray()){ctx.save();ctx.translate(skid.x,skid.y);ctx.rotate(skid.angle);ctx.fillStyle='rgba(15,23,42,.45)';ctx.fillRect(-4,-2,8,4);ctx.restore();}
  const cp=checkpoints[playerLap.state().nextCp];ctx.fillStyle='rgba(250,204,21,.55)';ctx.beginPath();ctx.arc(cp.x,cp.y,38,0,Math.PI*2);ctx.fill();
- if(checkpointImage)ctx.drawImage(checkpointImage,cp.x-11,cp.y-14,22,28);
+ if(checkpointImage)drawSpriteFlipped(ctx,checkpointImage,0,0,22,28,cp.x-11,cp.y-14,22,28,player.x>cp.x);
  drawMotionTrail(ctx,trail.toArray(),'#38bdf8',8);
  for(const [c,color] of [[player,'#38bdf8'],[rival,'#fb7185']]){
   drawDropShadow(ctx,c.x,c.y+12,14,5,.3);drawArrow(ctx,c.x,c.y,c.angle,16,color);

@@ -90,6 +90,12 @@ const urls = JSON.parse(process.argv[2]);
     await page.goto(urls.racing);await page.waitForSelector('canvas');
     await page.waitForFunction('checkpointImage instanceof HTMLImageElement && checkpointImage.complete',null,{timeout:3000});
     assert(await page.evaluate('checkpointImage.naturalWidth>0'),'embedded checkpoint image loads');
+    const flipped=await page.evaluate(`(() => {const saved=player.x,original=ctx.scale,cp=checkpoints[playerLap.state().nextCp];let flips=0;
+      ctx.scale=function(x,y){if(x===-1)flips++;return original.call(this,x,y)};
+      try{player.x=cp.x+50;render();const left=flips;player.x=cp.x-50;render();return [left,flips-left];}
+      finally{ctx.scale=original;player.x=saved;}})()`);
+    assert.deepEqual(flipped,[1,0],'checkpoint flag faces the approaching side');
+
     assert(await page.evaluate(`(async () => {try {await loadImage('data:image/png;base64,not-an-image',1000);return false;} catch (_) {return true;}})()`),'bad image is rejected');
     assert(await page.evaluate(`(async () => {const Original=window.Image;window.Image=class {set src(value) {}};
       try {await loadImage('unused',20);return false;} catch (_) {return true;} finally {window.Image=Original;}})()`),'image loading times out');
