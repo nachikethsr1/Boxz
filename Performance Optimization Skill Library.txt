@@ -58,27 +58,39 @@ INPUTS: cellSize (default 64)
 OUTPUTS: { clear(), insert(obj), query(obj) }
 IMPLEMENTATION:
 function createSpatialHash(cellSize = 64) {
+  if (!Number.isFinite(cellSize) || cellSize <= 0) throw new RangeError('Invalid spatial cell size');
   const map = new Map();
+  function cells(obj) {
+    if (!obj || !Number.isFinite(obj.x) || !Number.isFinite(obj.y)) throw new RangeError('Invalid spatial object');
+    const radius = obj.radius;
+    let left, top, right, bottom;
+    if (radius !== undefined) {
+      if (!Number.isFinite(radius) || radius < 0) throw new RangeError('Invalid spatial radius');
+      left = obj.x - radius; top = obj.y - radius; right = obj.x + radius; bottom = obj.y + radius;
+    } else {
+      const w = obj.width ?? 0, h = obj.height ?? 0;
+      if (!Number.isFinite(w) || !Number.isFinite(h) || w < 0 || h < 0) throw new RangeError('Invalid spatial extent');
+      left = obj.x; top = obj.y; right = obj.x + w; bottom = obj.y + h;
+    }
+    const x0 = Math.floor(left / cellSize), y0 = Math.floor(top / cellSize);
+    const x1 = Math.floor(right / cellSize), y1 = Math.floor(bottom / cellSize);
+    if (![x0,y0,x1,y1].every(Number.isSafeInteger) || (x1-x0+1)*(y1-y0+1) > 10000) throw new RangeError('Spatial object too large');
+    const out = [];
+    for (let y=y0; y<=y1; y++) for (let x=x0; x<=x1; x++) out.push(`${x},${y}`);
+    return out;
+  }
   return {
     clear() { map.clear(); },
     insert(obj) {
-      const cx = Math.floor(obj.x / cellSize);
-      const cy = Math.floor(obj.y / cellSize);
-      const k = `${cx},${cy}`;
-      if (!map.has(k)) map.set(k, []);
-      map.get(k).push(obj);
+      for (const k of cells(obj)) {
+        if (!map.has(k)) map.set(k, new Set());
+        map.get(k).add(obj);
+      }
     },
     query(obj) {
-      const cx = Math.floor(obj.x / cellSize);
-      const cy = Math.floor(obj.y / cellSize);
-      const out = [];
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const list = map.get(`${cx + dx},${cy + dy}`);
-          if (list) for (const item of list) if (item !== obj) out.push(item);
-        }
-      }
-      return out;
+      const out = new Set();
+      for (const k of cells(obj)) for (const item of map.get(k) || []) if (item !== obj) out.add(item);
+      return Array.from(out);
     }
   };
 }

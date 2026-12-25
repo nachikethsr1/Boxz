@@ -10,6 +10,7 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
+    'boids_flocking_step': 'd978ad4d3dd44d00c7cdf7d2f02e6a03ee098aedea76d514d556be45140f1506',
     'create_fps_monitor': 'a9cae9bbbb4bfd4eff4ee4b5bd9a866b964177622f7236d76230a96c1d2b4649',
     'throttle_fixed_call': 'f445ced70391be96f18124ef5fa29d136d05e0b20d6565107446ac4c09ed37f3',
     'batch_rects_by_color': 'c704678e191535030d0d84ef377d9f227ea44a175448ef28bfb791defa02b104',
@@ -79,6 +80,7 @@ NEW_REVIEWED = {'2D Physics and Collision Skill Library.txt': {
     'detect_is_touch_device': '299929b4e021fc974805a17737c4f3d046072ef99e279431034219b6668a5ae1',
     'unify_move_input': 'b77b8cf4bd92aae4eb5c4e2ef0f3fef02e44f2e59e7f1b7d408efb0fa6372348',
 }, 'Performance Optimization Skill Library.txt': {
+    'create_spatial_hash': 'a1cdfa7aa7c226dab379ebdd2b795e4e352b5dd32c017cf1afba82358c464c40',
     'compact_dead_items': '2ca5e182e3042dcf9c33e03fe29306597e5b84d0920d0cec7731d88cd1655459',
 }}
 
@@ -159,6 +161,7 @@ const background=createStaticLayerCache(canvas.width,canvas.height,(c,w,h)=>{
  for(let i=0;i<48;i++)stars.push({x:(i*137)%w,y:(i*79)%h,width:i%7===0?3:2,height:i%7===0?3:2,color:i%3===0?'#475569':'#334155'});
  drawBatchedRects(c,stars);
 });
+const enemyIndex=createSpatialHash(64);
 const input=createInputMapper({left:['KeyA','ArrowLeft'],right:['KeyD','ArrowRight'],up:['KeyW','ArrowUp'],down:['KeyS','ArrowDown']});
 const touchParent=document.getElementById('touch');
 const joystick=isTouchDevice()?createVirtualJoystick(touchParent):null;
@@ -191,6 +194,7 @@ function spawnWaveEnemy({wave,index,count}){
  const archetype=boss?{type:'boss',hp:180,speed:38,radius:26,color:'#c084fc'}:pickWeightedEntry([
   {type:'grunt',weight:5,hp:28+wave*7,speed:55,radius:14,color:'#fb7185'},
   {type:'swift',weight:2,hp:20+wave*5,speed:78,radius:11,color:'#fbbf24'},
+  {type:'flocker',weight:2,hp:24+wave*5,speed:62,radius:11,color:'#e879f9'},
   {type:'scout',weight:2,hp:25+wave*6,speed:55,radius:12,color:'#34d399'},
   {type:'roamer',weight:1,hp:25+wave*6,speed:55,radius:12,color:'#22d3ee'},
   {type:'armored',weight:1,hp:52+wave*10,speed:38,radius:17,color:'#a78bfa'}]);
@@ -232,7 +236,12 @@ function update(rawDt){
     if(soundEnabled && audio?.ctx)playToneSfx(audio.ctx,{startFreq:440,endFreq:620,duration:.06,volume:.03});
   }
   for(const e of enemies){
-    if(e.type==='scout' && vec2DistSq(e,player)>180*180)patrolWaypoints(e,e.waypoints,e.maxSpeed*.65,dt);
+    if(e.type==='flocker'){
+      const dx=player.x-e.x,dy=player.y-e.y,d=Math.hypot(dx,dy);
+      if(d>0){e.vx+=(dx/d)*90*dt;e.vy+=(dy/d)*90*dt;}
+      stepBoid(e,enemies.filter(other=>other.type==='flocker'),{radius:90,sepDist:28},dt);
+    }
+    else if(e.type==='scout' && vec2DistSq(e,player)>180*180)patrolWaypoints(e,e.waypoints,e.maxSpeed*.65,dt);
     else if(e.type==='roamer' && vec2DistSq(e,player)>180*180)wanderStep(e,e.maxSpeed*.6,dt);
     else if(e.type==='swift'||e.type==='scout'||e.type==='roamer')chaseTarget(e,player,e.maxSpeed,dt);
     else if(e.type==='armored' && fleeTarget(e,player,e.maxSpeed*.7,65,dt)){}
@@ -253,10 +262,11 @@ function update(rawDt){
   for(let i=0;i<enemies.length;i++)for(let j=i+1;j<enemies.length;j++){
     if(circleOverlap(enemies[i],enemies[j]))resolveCircleBounce(enemies[i],enemies[j],0);
   }
+  enemyIndex.clear();for(const enemy of enemies)if(enemy.hp>0)enemyIndex.insert(enemy);
   for(const b of bullets){
     b.life-=dt;if(b.life<=0)continue;
     substepMotion(b,dt,4,()=>{
-      for(const e of enemies){if(e.hp>0 && circleOverlap(b,e)){
+      for(const e of enemyIndex.query(b)){if(e.hp>0 && circleOverlap(b,e)){
         e.hp-=b.damage;b.life=0;shake.add(.5);particles.emit(b.x,b.y,3,{color:'#fbbf24'});return false;}}
       return true;
     });

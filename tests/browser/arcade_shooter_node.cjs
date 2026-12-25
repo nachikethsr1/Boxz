@@ -51,6 +51,12 @@ enemies=[{x:200,y:210,vx:0,vy:0,maxSpeed:80,radius:10,hp:100,type:'swift'},
 assert(read('enemies[0].x')>200,'swift enemy chases');
 assert(read('enemies[1].x')>390,'armored enemy retreats');
 run(`resetGame();waves={wave:()=>1,update:()=>false};player.x=600;player.y=300;
+enemies=[{x:100,y:100,vx:0,vy:0,maxSpeed:50,radius:10,hp:100,type:'flocker'},
+{x:120,y:100,vx:0,vy:0,maxSpeed:50,radius:10,hp:100,type:'flocker'}];update(.05)`);
+assert(read('enemies[0].vx')!==0 && read('enemies[1].vx')!==0,'flock moves with bounded steering');
+assert(read('Math.hypot(enemies[0].vx,enemies[0].vy)')<=50.001,'flocking speed is capped');
+
+run(`resetGame();waves={wave:()=>1,update:()=>false};player.x=600;player.y=300;
 enemies=[{x:100,y:100,vx:0,vy:0,maxSpeed:50,radius:10,hp:100,type:'scout',waypoints:[{x:150,y:100}],wpIdx:0},
 {x:100,y:200,vx:0,vy:0,maxSpeed:50,radius:10,hp:100,type:'roamer',wanderAngle:0,wanderTimer:1}];update(.05)`);
 assert(read('enemies[0].x')>100,'distant scout patrols');assert(read('enemies[1].x')>100,'distant roamer wanders');
@@ -60,6 +66,15 @@ run(`resetGame();waves={wave:()=>1,update:()=>false};
 enemies=[{x:110,y:100,vx:0,vy:0,maxSpeed:1,radius:2,hp:50,boss:false}];
 bullets.push(bulletPool.acquire({x:100,y:100,vx:380,vy:0,life:1,radius:1,damage:14}));update(.05)`);
 assert.equal(read('enemies[0].hp'),36,'substepping detects a small target between frame endpoints');
+assert.throws(()=>run('createSpatialHash(0)'),/Invalid/);
+run(`let hash=createSpatialHash(16),large={x:0,y:0,radius:60},probeBullet={x:55,y:0,radius:2};hash.insert(large);hash.insert(large)`);
+assert.equal(read('hash.query(probeBullet).length'),1,'large multi-cell object is found once');
+assert.throws(()=>run('hash.insert({x:0,y:0,radius:-1})'),/Invalid/);
+run(`let broad=createSpatialHash(32),sample=[];
+for(let i=0;i<80;i++){let o={x:(i*137)%400-40,y:(i*79)%300-30,radius:(i*17)%75};sample.push(o);broad.insert(o)}
+for(const a of sample){const candidates=new Set(broad.query(a));for(const b of sample){
+ if(a!==b && circleOverlap(a,b) && !candidates.has(b))throw Error('broad phase missed an overlapping circle');}}`);
+
 assert.throws(()=>run('substepMotion({x:0,y:0},.1,0)'),/Invalid/);
 assert.throws(()=>run('substepMotion({x:0,y:0,vx:Infinity},.1,4)'),/Invalid/);
 run('let stopped={x:0,y:0,vx:10,vy:0};substepMotion(stopped,1,2,()=>false)');assert.equal(read('stopped.x'),2,'callback can stop substeps early');
