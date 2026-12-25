@@ -78,6 +78,8 @@ NEW_REVIEWED = {
 }
 
 NEW_STYLE_REVIEWED = {'CSS Animations and Mobile UI Skill Library.txt': {
+    'css_mobile_fullscreen_lock': '28ad2c0374d43414f4485ea15850192531825b0743b62c3951dd64fcecb20e24',
+    'css_safe_area_hud': '652c14a7a07c5bde219c38e13ecf24a0532fb53dce3936947aebc7b02969b5f4',
     'css_keyframe_pop_in': '71b6f51bb3395de4b662cd842b19bff935cc5a5dd567b70a2e35a824d09a973a',
     'css_keyframe_pulse': 'b72c2feb64c163879db6c099d4fb8a33ef673f293d6086c9186ef6183d5c6621',
     'css_keyframe_shake': '9b185d5459479b47c64a2fad693cce0fd0ff9f1306cde65df89f77e17fc1cfc5',
@@ -134,11 +136,12 @@ def reviewed_code(registry=None, registries=None):
     return '\n\n'.join(parts)
 
 
-HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Endless Runner</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Endless Runner</h1><p>Jump over obstacles and collect coins; nearby coins are attracted to you. Press Space, ↑, W or the Jump button. Press R to restart.</p><canvas id="game" width="720" height="360" aria-label="Endless runner game"></canvas><p id="status" aria-live="polite">Ready</p><div id="hud" aria-label="Current score"></div><button id="jump">Jump</button> <button id="restart">Restart</button> <button id="sound" aria-pressed="false">Sound: off</button></main><script src="game.js"></script></body></html>'''
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Endless Runner</title><link rel="stylesheet" href="style.css"></head><body><main id="game-shell" class="boxz-fullscreen"><h1>Endless Runner</h1><p>Jump over obstacles and collect coins; nearby coins are attracted to you. Press Space, ↑, W or the Jump button. Press R to restart.</p><canvas id="game" width="720" height="360" aria-label="Endless runner game"></canvas><div class="hud-layer"><div class="hud-interactive"><p id="status" aria-live="polite">Ready</p><div id="hud" aria-label="Current score"></div></div><div class="hud-interactive"><button id="jump">Jump</button> <button id="restart">Restart</button> <button id="sound" aria-pressed="false">Sound: off</button> <button id="fullscreen" aria-pressed="false">Fullscreen</button></div></div></main><script src="game.js"></script></body></html>'''
 CSS = '''*{box-sizing:border-box}body{font:16px system-ui;background:#172033;color:#f8fafc;margin:0}main{max-width:760px;margin:auto;padding:1rem}canvas{width:100%;height:auto;display:block;border-radius:8px;background:#93c5fd}button{font:inherit;padding:.75rem 1.25rem;touch-action:manipulation;cursor:pointer}'''
 JS = r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 const statusEl=document.getElementById('status'),jumpButton=document.getElementById('jump'),soundButton=document.getElementById('sound');
+const gameShell=document.getElementById('game-shell'),fullscreenButton=document.getElementById('fullscreen');
 let soundEnabled=false,synth=null;
 function playSfx(settings){if(soundEnabled&&synth)synth.play(settings);}
 const W=canvas.width,H=canvas.height,ground=300;
@@ -227,6 +230,15 @@ function render(){
  drawTextOutlined(ctx,'Speed',W-150,12,{size:14});drawBar(ctx,W-150,32,130,8,clamp((speed-220)/80,0,1),'#38bdf8');
 }
 const fixed=createFixedTimestep(),loop=createGameLoop(dt=>{fixed.step(dt,update);},render);
+if(typeof gameShell.requestFullscreen!=='function'||document.fullscreenEnabled===false){fullscreenButton.disabled=true;fullscreenButton.textContent='Fullscreen unavailable';}
+fullscreenButton.addEventListener('click',async()=>{
+ try{if(document.fullscreenElement===gameShell)await document.exitFullscreen();else await gameShell.requestFullscreen();}
+ catch(_){fullscreenButton.textContent='Fullscreen unavailable';}
+});
+document.addEventListener('fullscreenchange',()=>{
+ const active=document.fullscreenElement===gameShell;
+ fullscreenButton.textContent=active?'Exit fullscreen':'Fullscreen';fullscreenButton.setAttribute('aria-pressed',String(active));
+});
 soundButton.addEventListener('click',()=>{
  if(soundEnabled){soundEnabled=false;soundButton.textContent='Sound: off';soundButton.setAttribute('aria-pressed','false');return;}
  if(!synth)synth=createSfxSynth();

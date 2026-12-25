@@ -130,6 +130,14 @@ const urls = JSON.parse(process.argv[2]);
 
     await page.goto(urls.runner);await page.waitForSelector('canvas');
     assert.equal(await page.evaluate('machine.current()'),'ready');
+    assert.notEqual(await page.evaluate('getComputedStyle(document.body).overflow'),'hidden','normal page scrolling remains enabled');
+    if(await page.locator('#fullscreen').isEnabled()){
+      await page.click('#fullscreen');await page.waitForFunction("document.fullscreenElement===document.getElementById('game-shell')",null,{timeout:3000});
+      assert.equal(await page.locator('#fullscreen').getAttribute('aria-pressed'),'true');
+      assert.equal(await page.locator('.hud-layer').evaluate(e=>getComputedStyle(e).position),'fixed','fullscreen HUD uses safe area overlay');
+      await page.click('#fullscreen');await page.waitForFunction('!document.fullscreenElement',null,{timeout:3000});
+      assert.equal(await page.locator('#fullscreen').getAttribute('aria-pressed'),'false');
+    }
     assert(await page.locator('#jump').evaluate(e=>e.classList.contains('anim-pulse')),'ready cue shown');
     assert(await page.evaluate(`(() => {
       try { createFixedTimestep(0); return false; } catch (e) {}
@@ -137,8 +145,9 @@ const urls = JSON.parse(process.argv[2]);
       fixed.step(NaN,()=>calls++);fixed.step(1,()=>calls++);
       return calls===2 && fixed.alpha()>=0 && fixed.alpha()<=1;
     })()`),'fixed step validates settings and bounds backlog');
+    await page.evaluate('document.activeElement.blur()');
     await page.keyboard.press('Space');
-    await page.waitForFunction("machine.current()==='playing' && player.y < ground-36",{timeout:3000});
+    await page.waitForFunction("machine.current()==='playing' && player.y < ground-36",null,{timeout:3000});
     assert.equal(await page.locator('#jump').evaluate(e=>e.classList.contains('anim-pulse')),false,'ready cue stops when playing');
     await page.waitForFunction('obstacles.length>0',{timeout:4000});
     const passedOnce=await page.evaluate(`(() => {

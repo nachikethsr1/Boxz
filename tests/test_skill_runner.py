@@ -55,3 +55,11 @@ def test_runner_audio_source_pin_fails_closed():
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(ValueError, match='review required'):
         skill_runner.reviewed_code(registries=registries)
+
+
+def test_fullscreen_style_pin_fails_closed():
+    registry = TextRegistry.load([ROOT / 'CSS Animations and Mobile UI Skill Library.txt'])
+    skill = registry.skills['css_mobile_fullscreen_lock']
+    registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        skill_runner.reviewed_style_code(registry)

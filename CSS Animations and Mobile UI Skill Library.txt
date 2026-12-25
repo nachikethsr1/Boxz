@@ -22,22 +22,19 @@ DEPENDS_ON: NONE
 INPUTS: NONE
 OUTPUTS: CSS ruleset
 IMPLEMENTATION:
-html, body {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100dvh;
-  overflow: hidden;
-  overscroll-behavior: none;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  background: #020617;
-}
-canvas {
-  display: block;
+.boxz-fullscreen:fullscreen {
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
+  max-width: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #020617;
+}
+.boxz-fullscreen:fullscreen canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
   touch-action: none;
 }
 VALIDATION:
@@ -56,7 +53,7 @@ DEPENDS_ON: NONE
 INPUTS: NONE
 OUTPUTS: CSS ruleset
 IMPLEMENTATION:
-.hud-layer {
+.boxz-fullscreen:fullscreen .hud-layer {
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -69,7 +66,7 @@ IMPLEMENTATION:
   justify-content: space-between;
   z-index: 10;
 }
-.hud-interactive {
+.boxz-fullscreen:fullscreen .hud-interactive {
   pointer-events: auto;
 }
 VALIDATION:
