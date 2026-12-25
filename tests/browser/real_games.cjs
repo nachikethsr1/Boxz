@@ -179,6 +179,8 @@ const urls = JSON.parse(process.argv[2]);
     assert.equal(await page.evaluate('machine.current()'),'ready','focused button Space keeps native activation');
     await page.emulateMedia({reducedMotion:'reduce'});await page.reload();
     assert.equal(await page.evaluate('reducedMotion'),true);
+    assert.equal(await page.evaluate(`(() => {let radius=0;const original=drawCircle;
+      drawCircle=(c,x,y,r)=>{radius=r};makeCoin(50,50).draw(ctx);drawCircle=original;return radius;})()`),10,'reduced motion keeps coin at full size');
     await page.evaluate("machine.set('playing');obstacles.push(obstaclePool.get({id:ids.next(),x:player.x,y:player.y,width:28,height:36,alive:true}))");
     await page.waitForFunction("machine.current()==='over'",{timeout:2000});
     assert.equal(await page.locator('#status').evaluate(e=>e.classList.contains('anim-pop-in')),false,'reduced motion disables game-over animation');
@@ -190,6 +192,29 @@ const urls = JSON.parse(process.argv[2]);
     assert((await page.evaluate('document.styleSheets.length'))>0,'runner single-file styles are embedded');
     await page.goto(urls.dungeon_single);await page.waitForSelector('canvas');
     assert(await page.evaluate('findBfsPath(grid,player,level.goal).length>0'),'single-file dungeon remains playable');
+
+    const soundContext=await browser.newContext();
+    try {
+      const soundPage=await soundContext.newPage();soundPage.on('pageerror',e=>errors.push(e.message));
+      await soundPage.addInitScript(() => {
+        window.audioCreated=0;window.oscStarts=0;
+        const param={setValueAtTime(){},exponentialRampToValueAtTime(){}};
+        window.AudioContext=class {constructor(){window.audioCreated++;this.state='running';this.currentTime=0;this.destination={};}
+          createOscillator(){return {frequency:param,connect(){},start(){window.oscStarts++;},stop(){}};}
+          createGain(){return {gain:param,connect(){}};}
+          resume(){this.state='running';return Promise.resolve();}
+        };
+      });
+      await soundPage.goto(urls.runner);await soundPage.waitForSelector('#sound');
+      assert.equal(await soundPage.evaluate('audioCreated'),0,'no audio context before consent');
+      await soundPage.click('#sound');assert.equal(await soundPage.evaluate('audioCreated'),1);
+      assert.equal(await soundPage.locator('#sound').getAttribute('aria-pressed'),'true');
+      assert.equal(await soundPage.evaluate('synth.play({vol:10})'),false,'invalid volume rejected');
+      await soundPage.click('#jump');await soundPage.waitForFunction('oscStarts>0',{timeout:2000});
+      await soundPage.click('#sound');const sounds=await soundPage.evaluate('oscStarts');
+      await soundPage.evaluate('reset();jump()');await soundPage.waitForTimeout(100);
+      assert.equal(await soundPage.evaluate('oscStarts'),sounds,'sound off prevents new tones');
+    } finally {await soundContext.close();}
 
     const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
     try {

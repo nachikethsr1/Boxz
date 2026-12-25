@@ -227,21 +227,29 @@ OUTPUTS: { unlock(), play(opts) }
 IMPLEMENTATION:
 function createSfxSynth() {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
-  const ctx = AudioCtx ? new AudioCtx() : null;
+  let ctx = null;
+  try { if (AudioCtx) ctx = new AudioCtx(); } catch (_) { /* audio may be blocked */ }
   return {
-    unlock() { if (ctx && ctx.state === 'suspended') ctx.resume(); },
+    available: () => !!ctx && ctx.state !== 'closed',
+    unlock() {
+      if (ctx && ctx.state === 'suspended') {
+        try { const promise = ctx.resume(); if (promise && typeof promise.catch === 'function') promise.catch(() => {}); } catch (_) {}
+      }
+    },
     play({ type = 'sine', from = 320, to = 640, dur = 0.12, vol = 0.14 } = {}) {
-      if (!ctx) return;
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(from, now);
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), now + dur);
-      gain.gain.setValueAtTime(vol, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(gain); gain.connect(ctx.destination);
-      osc.start(now); osc.stop(now + dur);
+      if (!ctx || ctx.state !== 'running') return false;
+      if (!['sine','square','sawtooth','triangle'].includes(type) || !Number.isFinite(from) || from <= 0 || !Number.isFinite(to) || to <= 0 || !Number.isFinite(dur) || dur <= 0 || dur > 2 || !Number.isFinite(vol) || vol <= 0 || vol > 0.3) return false;
+      try {
+        const now = ctx.currentTime, osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(from, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now); osc.stop(now + dur);
+        return true;
+      } catch (_) { return false; }
     }
   };
 }

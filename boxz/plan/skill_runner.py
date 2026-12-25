@@ -35,6 +35,8 @@ NEW_REVIEWED = {
         'draw_parallax_band': '84a1ca336ffd3482d50ca66e57e5479c9cf51da2d82f3c7b6c5de158fd318cfe',
     },
     'Game Feel and Polish Skill Library.txt': {
+        'ease_out_back': '5352615256cbcbbc23c59db46ea5a956fe7aad220dbb6163fce254677ccb0dcd',
+        'play_sfx_tone': '2861ed54b8b8bf016b8342578070aa8915d421b7a846bbadef0c86c264bcba1e',
         'create_floating_text': 'c29fd7993d641e0c996a3ee973e3970bada6bcdf6840cc2b53a1ab190a359ce7',
         'create_coyote_time': '7e7173c3b041e3160687f512f0caff196b4359700e2fff1a34b56b001d1589fc',
         'create_input_buffer': 'd82607c2ce3e7f6ea4749ad1965a0b907a882316d2343dbf71bdf89e1ed9d377',
@@ -132,11 +134,13 @@ def reviewed_code(registry=None, registries=None):
     return '\n\n'.join(parts)
 
 
-HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Endless Runner</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Endless Runner</h1><p>Jump over obstacles and collect coins; nearby coins are attracted to you. Press Space, ↑, W or the Jump button. Press R to restart.</p><canvas id="game" width="720" height="360" aria-label="Endless runner game"></canvas><p id="status" aria-live="polite">Ready</p><div id="hud" aria-label="Current score"></div><button id="jump">Jump</button> <button id="restart">Restart</button></main><script src="game.js"></script></body></html>'''
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Endless Runner</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Endless Runner</h1><p>Jump over obstacles and collect coins; nearby coins are attracted to you. Press Space, ↑, W or the Jump button. Press R to restart.</p><canvas id="game" width="720" height="360" aria-label="Endless runner game"></canvas><p id="status" aria-live="polite">Ready</p><div id="hud" aria-label="Current score"></div><button id="jump">Jump</button> <button id="restart">Restart</button> <button id="sound" aria-pressed="false">Sound: off</button></main><script src="game.js"></script></body></html>'''
 CSS = '''*{box-sizing:border-box}body{font:16px system-ui;background:#172033;color:#f8fafc;margin:0}main{max-width:760px;margin:auto;padding:1rem}canvas{width:100%;height:auto;display:block;border-radius:8px;background:#93c5fd}button{font:inherit;padding:.75rem 1.25rem;touch-action:manipulation;cursor:pointer}'''
 JS = r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
-const statusEl=document.getElementById('status'),jumpButton=document.getElementById('jump');
+const statusEl=document.getElementById('status'),jumpButton=document.getElementById('jump'),soundButton=document.getElementById('sound');
+let soundEnabled=false,synth=null;
+function playSfx(settings){if(soundEnabled&&synth)synth.play(settings);}
 const W=canvas.width,H=canvas.height,ground=300;
 const scoreBadge=createHudBadge(document.getElementById('hud'),'Score',0);let shownScore=-1;
 const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
@@ -152,11 +156,11 @@ const runnerAnim=createSpriteAnimator({run:{row:0,frames:4,fps:8,loop:true}});
 const obstaclePool=createPool(()=>({}), (obj,data)=>Object.assign(obj,data),8);
 const obstacles=[],coinEntities=createEntityManager(),coins=coinEntities.list(),passedObstacles=new Set();
 const events=createEventEmitter();let floating=createFloatingText();
-events.on('coin',coin=>{score.addScore(25);if(!reducedMotion)floating.spawn(coin.x,coin.y,'+25','#facc15');});
+events.on('coin',coin=>{score.addScore(25);playSfx({from:600,to:900,dur:.08,vol:.04});if(!reducedMotion)floating.spawn(coin.x,coin.y,'+25','#facc15');});
 events.on('obstaclePassed',()=>score.addScore(10));
-function makeCoin(x,y){return {x,y,radius:10,dead:false,
+function makeCoin(x,y){return {x,y,radius:10,age:0,dead:false,
  update(dt){
-  this.x-=speed*dt;
+  this.age+=dt;this.x-=speed*dt;
   const center={x:player.x+player.width/2,y:player.y+player.height/2};
   if(pointDistance(this,center)<70){
    const dir=vecNormalize(vecSub(center,this)),next=vecAdd(this,{x:dir.x*90*dt,y:dir.y*90*dt});
@@ -165,7 +169,7 @@ function makeCoin(x,y){return {x,y,radius:10,dead:false,
   if(this.x+this.radius<0)this.dead=true;
   else if(circleRectOverlap(this,player)){this.dead=true;events.emit('coin',this);}
  },
- draw(c){drawCircle(c,this.x,this.y,this.radius,'#facc15','#a16207');}
+ draw(c){const scale=reducedMotion?1:easeOutBack(Math.min(1,this.age/.2));drawCircle(c,this.x,this.y,this.radius*scale,'#facc15','#a16207');}
 };}
 let player,distance=0,speed=220,previousGround=true;
 const machine=createFSM({
@@ -184,7 +188,7 @@ function update(dt){
  if(machine.current()!=='playing')return;
  if(!reducedMotion&&player.onGround)runnerAnim.update(dt);
  coyote.update(player.onGround,dt);
- if(buffer.active() && coyote.ready()){player.vy=-560;player.onGround=false;coyote.consume();buffer.consume();if(!reducedMotion)squash.pop(.8,1.2);}
+ if(buffer.active() && coyote.ready()){player.vy=-560;player.onGround=false;coyote.consume();buffer.consume();playSfx({from:320,to:500,dur:.08,vol:.04});if(!reducedMotion)squash.pop(.8,1.2);}
  buffer.update(dt);
  const prevBottom=player.y+player.height;
  player.onGround=false;integrateMotion(player,dt,1500);
@@ -223,6 +227,12 @@ function render(){
  drawTextOutlined(ctx,'Speed',W-150,12,{size:14});drawBar(ctx,W-150,32,130,8,clamp((speed-220)/80,0,1),'#38bdf8');
 }
 const fixed=createFixedTimestep(),loop=createGameLoop(dt=>{fixed.step(dt,update);},render);
+soundButton.addEventListener('click',()=>{
+ if(soundEnabled){soundEnabled=false;soundButton.textContent='Sound: off';soundButton.setAttribute('aria-pressed','false');return;}
+ if(!synth)synth=createSfxSynth();
+ if(!synth.available()){soundButton.textContent='Sound unavailable';return;}
+ synth.unlock();soundEnabled=true;soundButton.textContent='Sound: on';soundButton.setAttribute('aria-pressed','true');
+});
 jumpButton.addEventListener('click',jump);
 document.getElementById('restart').addEventListener('click',restart);
 document.addEventListener('keydown',event=>{if(event.target?.tagName==='BUTTON' && event.code==='Space')return;if(['Space','ArrowUp','KeyW','KeyR'].includes(event.code)){event.preventDefault();if(event.repeat)return;if(event.code==='KeyR')restart();else jump();}});

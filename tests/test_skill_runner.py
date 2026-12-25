@@ -46,3 +46,12 @@ def test_css_pin_rejects_changed_source():
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(ValueError, match='review required'):
         skill_runner.reviewed_style_code(registry)
+
+
+def test_runner_audio_source_pin_fails_closed():
+    registries = {name: TextRegistry.load([ROOT / name]) for name in skill_runner.NEW_REVIEWED}
+    registry = registries['Game Feel and Polish Skill Library.txt']
+    skill = registry.skills['play_sfx_tone']
+    registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        skill_runner.reviewed_code(registries=registries)
