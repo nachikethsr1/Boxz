@@ -21,7 +21,7 @@ REVIEWED={
     'draw_pixel_grid_overlay': 'cdb1cf11583ea536d844a33de357a88b3f3b28eeceb7f666a035bdf1cc5d4339',
     'create_game_state_machine': '90a5b8542dae701b884f263b3a7f86a627c933bf128a2aaf54a731d8d2dc888f',
     'create_screen_fade': '99fc33dae5809830d97b8ec62f0a12ef920383aafac297a5feda174badb8b2c3',
-    'create_fixed_timestep_loop': '2742998d6dfbebcc3fa5fc00f9113f5846ad6e487d15755763ab9963faae2df3',
+    'create_fixed_loop_runner': '594293475ecb9cc900cde16badc6af9af86c52d36d9a6fd4e964d0a3b17c1c9c',
     'draw_pause_dim_panel': 'aa19b39d52b58f183607372efffb21fabdf3a014d9d279f75f5ecb3c9e14b0d1',
     'add_micro_shake': 'e5fcc59116bcef75261647c29b6e299f7c7127381e5f6dbc1a2f7cca6ffb3c4c',
     'spawn_dust_puffs': '7cec396298897fab00b66ba935f0fb78e4b975f84f0d67dcc36412057a7c1573',
@@ -140,7 +140,13 @@ function render(){
 controls.addEventListener('click',e=>{const btn=e.target.closest('button[data-action]');if(btn&&controls.contains(btn))act(btn.dataset.action);});
 window.addEventListener('keydown',e=>{if(['SELECT','INPUT','TEXTAREA'].includes(e.target?.tagName))return;if(e.target?.tagName==='BUTTON' && (e.code==='Space'||e.code==='Enter'))return;const keys={ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'rotate',Space:'drop',KeyP:'pause',KeyR:'restart'};
  const a=keys[e.code];if(a){e.preventDefault();if(!e.repeat||['left','right','down'].includes(a))act(a);}});
-render();const loop=createFixedTimestepLoop(dt=>machine.update(timeScaler.apply(dt)),render);loop.start();
+render();const fixedRunner=createFixedRunner(1/60,.05);let lastFrame=null;
+function frame(now){
+ const elapsed=lastFrame===null?0:Math.max(0,(now-lastFrame)/1000);lastFrame=now;
+ fixedRunner.step(elapsed,dt=>machine.update(timeScaler.apply(dt)));
+ render();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
 '''
 
 

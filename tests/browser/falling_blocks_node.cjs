@@ -5,7 +5,11 @@ const c2d=new Proxy({},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});c
 const nodes={game:canvas,status,controls,speed,'game-shell':shell};let cacheCount=0;const context=vm.createContext({console,window:win,document:{getElementById:id=>nodes[id],createElement:tag=>{const el=new Target();if(tag==='canvas'){cacheCount++;el.getContext=()=>c2d;}return el;}},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
 vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:3000});const read=x=>vm.runInContext(x,context,{timeout:3000});
-assert.equal(read('machine.current()'),'playing');assert.equal(cacheCount,1,'grid is cached once');assert(read('gridCache!==null'));run('render();render()');assert.equal(cacheCount,1,'render reuses static grid');assert.throws(()=>run('bakeToOffscreenCanvas(0,10,()=>{})'),/Invalid/);
+assert.equal(read('machine.current()'),'playing');
+assert.throws(()=>run('createFixedRunner(0)'),/Invalid/);
+run('let runnerProbe=createFixedRunner(.01,1), probeSteps=0');assert.equal(run('runnerProbe.step(1,()=>probeSteps++)'),8,'catch-up steps are bounded');
+assert.equal(run('runnerProbe.step(0,()=>probeSteps++)'),0,'excess backlog is dropped');assert(read('runnerProbe.alpha()')>=0&&read('runnerProbe.alpha()')<1);
+assert.equal(cacheCount,1,'grid is cached once');assert(read('gridCache!==null'));run('render();render()');assert.equal(cacheCount,1,'render reuses static grid');assert.throws(()=>run('bakeToOffscreenCanvas(0,10,()=>{})'),/Invalid/);
 speed.value='0.5';speed.listeners.change();assert.equal(read('timeScaler.apply(1)'),.5,'slow mode scales gameplay time');
 assert.throws(()=>run('timeScaler.setScale(NaN)'),/Invalid/);assert.throws(()=>run('timeScaler.apply(-1)'),/Invalid/);
 run('timeScaler.hitstop(.1)');assert.equal(read('timeScaler.apply(.05)'),0);assert.equal(read('timeScaler.apply(.05)'),0);assert.equal(read('timeScaler.apply(1)'),.5);

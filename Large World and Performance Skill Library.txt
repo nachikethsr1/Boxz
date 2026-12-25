@@ -187,17 +187,20 @@ EXPLANATION:
 Accumulates clamped delta time and steps fixedStepFn in equal fixedDt increments.
 IMPLEMENTATION:
 function createFixedRunner(fixedDt = 1 / 60, maxFrameDt = 0.05) {
+  if (!Number.isFinite(fixedDt) || fixedDt <= 0 || !Number.isFinite(maxFrameDt) || maxFrameDt <= 0) throw new RangeError('Invalid fixed loop timing');
   let acc = 0;
   return {
     step(rawDt, fixedStepFn) {
+      if (typeof fixedStepFn !== 'function') throw new TypeError('Fixed update must be a function');
       const safeDt = Number.isFinite(rawDt) && rawDt > 0 ? Math.min(rawDt, maxFrameDt) : 0;
       acc += safeDt;
       let steps = 0;
       while (acc >= fixedDt && steps < 8) {
-        if (typeof fixedStepFn === 'function') fixedStepFn(fixedDt);
+        fixedStepFn(fixedDt);
         acc -= fixedDt;
         steps += 1;
       }
+      if (steps === 8 && acc >= fixedDt) acc %= fixedDt;
       return steps;
     },
     alpha: () => Math.max(0, Math.min(1, acc / fixedDt))
