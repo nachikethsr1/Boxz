@@ -89,6 +89,12 @@ const urls = JSON.parse(process.argv[2]);
       update(.05);return enemies[0].hp;
     })()`);
     assert.equal(substepHit,36,'shooter projectile hits a target between frame endpoints');
+    const spread=await page.evaluate(`(() => {resetGame();waves={wave:()=>1,update:()=>false};
+      enemies=[{x:100,y:100,vx:0,vy:0,maxSpeed:1,radius:10,hp:20,boss:false},
+      {x:100,y:100,vx:0,vy:0,maxSpeed:1,radius:10,hp:20,boss:false}];update(.01);
+      return Math.hypot(enemies[0].x-enemies[1].x,enemies[0].y-enemies[1].y);})()`);
+    assert(spread>=19.999,'coincident enemies separate in browser');
+
 
     await page.goto(urls.runner);await page.waitForSelector('canvas');
     assert.equal(await page.evaluate('machine.current()'),'ready');

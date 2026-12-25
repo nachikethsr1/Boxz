@@ -105,8 +105,9 @@ function resolveCircleBounce(a, b, restitution = 0.7) {
   const dx = b.x - a.x, dy = b.y - a.y;
   const dist = Math.hypot(dx, dy);
   const minDist = a.radius + b.radius;
-  if (dist === 0 || dist >= minDist) return false;
-  const nx = dx / dist, ny = dy / dist;
+  if (dist >= minDist) return false;
+  // Deterministically separate coincident centers along the x axis.
+  const nx = dist === 0 ? 1 : dx / dist, ny = dist === 0 ? 0 : dy / dist;
   const push = (minDist - dist) * 0.5;
   a.x -= nx * push; a.y -= ny * push;
   b.x += nx * push; b.y += ny * push;

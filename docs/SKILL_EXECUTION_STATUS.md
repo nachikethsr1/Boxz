@@ -186,20 +186,20 @@ visually verified.
 ### Ten-file mobile edition
 
 The ten newer libraries are inventoried separately because 17 IDs overlap
-older libraries and may have incompatible implementations. Sixty-four of their 100
+older libraries and may have incompatible implementations. Sixty-five of their 100
 entries are currently connected through fixed plans, with
 source-specific hash and dependency checks: `create_pause_toggle` controls
 pause/resume; `create_particle_burst` and `create_hit_flash` provide effects;
 `create_score_state`, `create_storage_slot`, and `create_action_registry`
 manage score/lives, browser-local best scores, and control dispatch. Their
 Node DOM/canvas-stub tests cover pause, restart and the effect trigger; a
-separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 36 edition entries are not connected.
+separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 35 edition entries are not connected.
 `python -m boxz.skills.coverage` reports this edition separately from the
 earlier 219 entries.
 
 Shooter enemies also apply local separation to reduce crowd stacking; the
-current separation helper does not separate enemies at exactly the same
-coordinates. Vector operations drive player displacement and targeting.
+the shooter additionally resolves overlapping circles, including coincident
+centers, in one bounded pass; dense groups may still overlap. Vector operations drive player displacement and targeting.
 
 The four grid-game plans also use a source-pinned swipe detector. Its handler
 tracks one pointer, handles cancellation and removes its listeners on cleanup.

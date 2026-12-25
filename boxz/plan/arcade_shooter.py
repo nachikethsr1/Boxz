@@ -56,6 +56,7 @@ REVIEWED = {
 
 
 NEW_REVIEWED = {'2D Physics and Collision Skill Library.txt': {
+    'circle_bounce_resolve': '3fe54dbd00d99967b4fc4040d6d985d27fcf4195659e961101db19ef9ac58655',
     'circle_overlap': 'a56bcbb2ebca82125f8d4b534367e6d723cbe7489161d5c5ee5a922058e5a8ea',
     'substep_movement': '0dae6c6d715f3ef62bae02fcdae04fb39318ae09f3f006e2d7544377cfd05176',
 }, 'AI and Game Logic Skill Library.txt': {
@@ -200,6 +201,11 @@ function update(rawDt){
         for(let i=0;i<burst.length;i++)burst[i].homing=phase>=2 && i%2===0;
         hostile.push(...burst);e.shotTimer=phase===3?1.2:2;}
     }
+  }
+  // Resolve enemy pairs once each, including coincident centers. One pass is
+  // intentionally bounded and does not guarantee complete dense-pack resolution.
+  for(let i=0;i<enemies.length;i++)for(let j=i+1;j<enemies.length;j++){
+    if(circleOverlap(enemies[i],enemies[j]))resolveCircleBounce(enemies[i],enemies[j],0);
   }
   for(const b of bullets){
     b.life-=dt;if(b.life<=0)continue;
