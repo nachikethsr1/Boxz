@@ -20,6 +20,14 @@ dpadRight.emit('pointerdown',{pointerId:11,preventDefault(){}});win.emit('pointe
 assert(read('dpad.state().right'),'short tap is buffered until handled');run('dpad.endFrame()');assert(!read('dpad.state().right'),'cancel releases held direction');
 dpadRight.emit('pointerdown',{pointerId:12,preventDefault(){}});win.emit('blur');assert(!read('dpad.state().right'),'blur clears pending and held directions');
 
+// Main-view clicks use a different camera interface without revealing unexplored tiles.
+canvas.getBoundingClientRect=()=>({left:0,top:0,width:640,height:480});
+run('guard.alive=false;let mainNeighbor=getOpenNeighbors(grid,player.col,player.row)[0]');
+let mainPoint=read('({x:320+(mainNeighbor.c-player.col)*TILE,y:240+(mainNeighbor.r-player.row)*TILE})');
+canvas.emit('pointerdown',{clientX:mainPoint.x,clientY:mainPoint.y});assert(read('route.length')>1,'main view selects explored neighbor');
+run('waypoint=null;route=[];fog[mainNeighbor.r][mainNeighbor.c]=0');
+canvas.emit('pointerdown',{clientX:mainPoint.x,clientY:mainPoint.y});assert.equal(read('waypoint'),null,'main view refuses unexplored tile');
+run('resetGame()');
 // Minimap pointer conversion and route use only explored floor tiles.
 run(`guard.alive=false;let mapNeighbor=getOpenNeighbors(grid,player.col,player.row)[0];
  let mx=MAP_X+((mapNeighbor.c+.5)*TILE-Math.round(mapCamera.x))*MAP_SCALE;

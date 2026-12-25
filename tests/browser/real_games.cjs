@@ -111,6 +111,11 @@ const urls = JSON.parse(process.argv[2]);
     assert(await page.evaluate('findBfsPath(grid,player,level.goal).length>0'),'dungeon exit reachable');
     assert(await page.evaluate('level.gems.every(g=>findBfsPath(grid,level.start,g).length>0)'),'gems reachable');
     assert(await page.evaluate('level.gems.every(g=>bfsPath(grid,{c:level.start.col,r:level.start.row},{c:g.col,r:g.row}).length>0)'),'edition BFS finds each gem');
+    const mainPoint=await page.evaluate(`(() => {guard.alive=false;const n=getOpenNeighbors(grid,player.col,player.row)[0];
+      return {x:320+(n.c-player.col)*TILE,y:240+(n.r-player.row)*TILE};})()`);
+    const mainBox=await page.locator('#game').boundingBox();
+    await page.mouse.click(mainBox.x+mainPoint.x*mainBox.width/640,mainBox.y+mainPoint.y*mainBox.height/480);
+    assert((await page.evaluate('route.length'))>1,'main view pointer selects explored route');
     const mapPoint=await page.evaluate(`(() => {guard.alive=false;const n=getOpenNeighbors(grid,player.col,player.row)[0];
       return {x:MAP_X+((n.c+.5)*TILE-Math.round(mapCamera.x))*MAP_SCALE,
         y:MAP_Y+((n.r+.5)*TILE-Math.round(mapCamera.y))*MAP_SCALE};})()`);

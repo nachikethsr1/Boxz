@@ -35,6 +35,7 @@ REVIEWED = {
     'validate_level_schema': '05ac7895647be5f7b0e77c03ee97ca62a7f0ed6ed1a54e2559e135897794e326',
     'compute_difficulty_scalar': '6c7b0dde2bad1009efde03f504aa28ec1533cb399f97931f346e0ed3613b6715',
     'draw_tilemap_visible': 'db52a3292a92109509489feabb225e6cefcb4081432f667bbe14bf7495aa7df4',
+    'screen_to_world': '1f99e51171e1244dacea4f907b85e1554e66218ed72dcd9fd136a84126dc255a',
     'apply_camera_transform': '3ff27c0ec4f80336004e25b2112251cf27b8584de39be2134ce7e8762fb29949',
     'compute_chunk_coords': 'ce0fb3efe7a1c1dc5f86bb03cfb26ed43847b9ea0774ddeac0ff32b28f400cdf',
     'cull_visible_entities': '84c395d77088d5a73b75b24aa60e103e71c9889aad76f8369741d7f9f5654ac2',
@@ -111,10 +112,12 @@ def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str],str]:
     for sid,expected in REVIEWED.items():
         skill=registry.get_skill(sid);code=skill.fields.get('IMPLEMENTATION','')
         if not skill.fields.get('LANGUAGE','').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest()!=expected:raise ValueError(f'{sid} changed; review required')
+        if sid == 'screen_to_world':
+            code = 'const screenToMainWorld = (() => {\n' + code + '\nreturn screenToWorld;\n})();'
         parts.append('// Original text skill: '+sid+'\n'+code)
     return list(REVIEWED),'\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
-HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Dungeon</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Seeded Dungeon</h1><p>Explore two generated floors, collect optional gems and reach the gold exit on each floor; walk into a red guard to attack. WASD or arrows move. Click the minimap to mark a route through explored tiles. Choose a seed and restart to generate a different dungeon.</p><label>Seed <input id="seed" value="boxz" maxlength="60"></label> <button id="restart">Restart</button> <button id="save">Save floor</button> <button id="load">Load floor</button><p>Saves use browser storage and restart the saved floor from its entrance.</p><p id="status" aria-live="polite"></p><canvas id="game" width="640" height="480" aria-label="Dungeon map"></canvas><p>On touchscreens, use the directional buttons at the bottom.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
+HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Dungeon</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Seeded Dungeon</h1><p>Explore two generated floors, collect optional gems and reach the gold exit on each floor; walk into a red guard to attack. WASD or arrows move. Click the dungeon or minimap to mark a route through explored tiles. Choose a seed and restart to generate a different dungeon.</p><label>Seed <input id="seed" value="boxz" maxlength="60"></label> <button id="restart">Restart</button> <button id="save">Save floor</button> <button id="load">Load floor</button><p>Saves use browser storage and restart the saved floor from its entrance.</p><p id="status" aria-live="polite"></p><canvas id="game" width="640" height="480" aria-label="Dungeon map"></canvas><p>On touchscreens, use the directional buttons at the bottom.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
 CSS='''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:700px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#101827;border:2px solid #64748b}button,input{font:inherit;padding:.5rem}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}'''
 GLUE=r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status'),seedEl=document.getElementById('seed');
@@ -207,13 +210,21 @@ function refreshRoute(){
 function waypointAt(x,y){
  if(outcome!=='playing'||x<MAP_X||x>=MAP_X+MAP_W*MAP_SCALE||y<MAP_Y||y>=MAP_Y+MAP_H*MAP_SCALE)return false;
  const point=screenToWorld((x-MAP_X)/MAP_SCALE,(y-MAP_Y)/MAP_SCALE,{x:Math.round(mapCamera.x),y:Math.round(mapCamera.y)});
+ return selectWorldWaypoint(point);
+}
+function selectWorldWaypoint(point){
+ if(outcome!=='playing')return false;
  const c=Math.floor(point.x/TILE),r=Math.floor(point.y/TILE);
  if(grid[r]?.[c]!==0||!fog[r]?.[c]){notice='Choose an explored floor tile.';return true;}
  waypoint={c,r};refreshRoute();if(waypoint)notice='Waypoint set on explored map.';return true;
 }
 canvas.addEventListener('pointerdown',event=>{
  const bounds=canvas.getBoundingClientRect();if(!bounds.width||!bounds.height)return;
- waypointAt((event.clientX-bounds.left)*canvas.width/bounds.width,(event.clientY-bounds.top)*canvas.height/bounds.height);
+ const x=(event.clientX-bounds.left)*canvas.width/bounds.width,y=(event.clientY-bounds.top)*canvas.height/bounds.height;
+ if(!waypointAt(x,y)){
+  const cam={x:(player.col+.5)*TILE,y:(player.row+.5)*TILE,zoom:1};
+  selectWorldWaypoint(screenToMainWorld(x,y,canvas.width,canvas.height,cam));
+ }
 });
 function guardTurn(){
  if(!guard.alive)return;
