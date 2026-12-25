@@ -1,0 +1,47 @@
+"""Optional real-Chromium gameplay smoke tests; see environment variables below."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import json
+import os
+import shutil
+import subprocess
+import threading
+
+import pytest
+
+from boxz.plan import arcade_shooter, brick_breaker, dungeon, grid_games, racing
+
+
+def test_generated_games_in_real_headless_chromium(tmp_path):
+    browser = os.environ.get('BOXZ_CHROMIUM')
+    playwright = os.environ.get('BOXZ_PLAYWRIGHT_CORE')
+    if not shutil.which('node') or not browser or not playwright:
+        pytest.skip('requires BOXZ_CHROMIUM and BOXZ_PLAYWRIGHT_CORE')
+    if not Path(browser).is_file() or not Path(playwright).is_file():
+        pytest.skip('configured Chromium or Playwright Core is missing')
+    plans = {
+        'minesweeper': grid_games.build('minesweeper', tmp_path),
+        'brick': brick_breaker.build(tmp_path),
+        'racing': racing.build(tmp_path),
+        'dungeon': dungeon.build(tmp_path),
+        'shooter': arcade_shooter.build(tmp_path),
+    }
+    assert all(result.ok for result in plans.values()), {k: v.message for k, v in plans.items()}
+    class QuietHandler(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(tmp_path)))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        urls = {name: f'http://127.0.0.1:{server.server_port}/{result.path.name}/index.html'
+                for name, result in plans.items()}
+        script = Path(__file__).parent / 'browser' / 'real_games.cjs'
+        result = subprocess.run(['node', str(script), json.dumps(urls)], capture_output=True,
+                                text=True, timeout=45)
+        assert result.returncode == 0, result.stdout + result.stderr
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+        server.server_close()

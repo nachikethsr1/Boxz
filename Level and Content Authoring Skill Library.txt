@@ -149,15 +149,17 @@ EXPLANATION:
 Sums positive weights and picks a matching entry using a single random roll.
 IMPLEMENTATION:
 function pickWeightedEntry(entries = [], random = Math.random) {
-  const valid = entries.filter((e) => e && (e.weight || 0) > 0);
+  const valid = entries.filter(e => e && Number.isFinite(e.weight) && e.weight > 0);
   const total = valid.reduce((sum, e) => sum + e.weight, 0);
-  if (total <= 0) return null;
-  let roll = random() * total;
+  if (!Number.isFinite(total) || total <= 0) return null;
+  const sample = random();
+  if (!Number.isFinite(sample) || sample < 0 || sample >= 1) throw new RangeError('random must return a value in [0, 1)');
+  let roll = sample * total;
   for (const e of valid) {
     roll -= e.weight;
-    if (roll <= 0) return e;
+    if (roll < 0) return e;
   }
-  return valid[valid.length - 1] || null;
+  return valid[valid.length - 1];
 }
 USAGE:
 const chosen = pickWeightedEntry([{ id: 'common', weight: 70 }, { id: 'rare', weight: 30 }]);

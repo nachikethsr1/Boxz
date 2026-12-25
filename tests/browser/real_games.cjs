@@ -1,0 +1,85 @@
+// Real headless Chromium smoke tests; not exhaustive device or visual QA.
+const assert = require('node:assert/strict');
+const { chromium } = require(process.env.BOXZ_PLAYWRIGHT_CORE);
+const urls = JSON.parse(process.argv[2]);
+(async () => {
+  const browser = await chromium.launch({executablePath:process.env.BOXZ_CHROMIUM,
+    headless:true, args:['--no-sandbox','--disable-dev-shm-usage']});
+  const errors=[];
+  const context=await browser.newContext({viewport:{width:1024,height:768}});
+  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  try {
+    await page.goto(urls.minesweeper);await page.waitForSelector('#board .cell');
+    assert.equal(await page.locator('#board .cell').count(),64);
+    await page.keyboard.press('Enter');
+    assert.notEqual(await page.evaluate('outcome()'),'lose','first reveal must be safe');
+    assert.equal(await page.evaluate('mines.flat().filter(x=>x===-1).length'),10);
+    await page.keyboard.press('z');assert.equal(await page.evaluate('mines'),null,'undo restores pre-reveal state');
+    await page.keyboard.press('y');assert.notEqual(await page.evaluate('mines'),null,'redo restores minefield');
+    await page.click('[data-action="restart"]');
+    const bounds=await page.locator('#board').boundingBox();
+    await page.mouse.move(bounds.x+30,bounds.y+30);await page.mouse.down();
+    await page.mouse.move(bounds.x+90,bounds.y+30);await page.mouse.up();
+    assert.equal(await page.evaluate('cursor.c'),1,'real pointer drag moves grid cursor');
+
+    await page.goto(urls.brick);await page.waitForSelector('canvas');
+    await page.click('[data-action="launch"]');await page.click('[data-action="pause"]');
+    const stopped=await page.evaluate('JSON.stringify(ball)');await page.waitForTimeout(150);
+    assert.equal(await page.evaluate('JSON.stringify(ball)'),stopped,'paused game stops ball');
+    await page.click('[data-action="pause"]');
+    await page.evaluate(`bricks=[{x:100,y:100,width:68,height:20,alive:true,color:'red'},
+      {x:500,y:100,width:68,height:20,alive:true,color:'red'}];rebuildGrid();
+      ball={x:130,y:155,vx:0,vy:-1200,spin:0};launched=true`);
+    await page.waitForFunction('gameState.get().score === 100',{timeout:3000});
+    assert.equal(await page.evaluate("JSON.parse(localStorage.getItem('boxz-brick-breaker-v1')).best"),100);
+    await page.click('[data-action="restart"]');
+    assert.equal(await page.evaluate('gameState.get().best'),100,'saved best survives restart');
+    assert.notEqual(await page.locator('[data-action="launch"]').evaluate(e=>getComputedStyle(e).backgroundImage),'none');
+
+    await page.goto(urls.racing);await page.waitForSelector('canvas');
+    const initialX=await page.evaluate('player.x');await page.keyboard.down('w');
+    await page.waitForTimeout(350);await page.keyboard.up('w');
+    assert((await page.evaluate('player.x'))>initialX,'keyboard accelerates car');
+    await page.evaluate('player.angle=0;player.vx=0;player.vy=100');
+    await page.waitForFunction('skids.toArray().length>0',{timeout:3000});
+
+    await page.goto(urls.dungeon);await page.waitForSelector('canvas');
+    assert(await page.evaluate('findBfsPath(grid,player,level.goal).length>0'),'dungeon exit reachable');
+    assert(await page.evaluate('level.gems.every(g=>findBfsPath(grid,level.start,g).length>0)'),'gems reachable');
+    await page.click('#save');await page.waitForFunction("notice.includes('saved')");
+    await page.fill('#seed','browser-test-seed');await page.click('#restart');
+    assert.equal(await page.evaluate('activeSeed'),'browser-test-seed');
+    await page.click('#load');assert.equal(await page.evaluate('activeSeed'),'boxz');
+
+    await page.goto(urls.shooter);await page.waitForSelector('canvas');
+    await page.waitForFunction('waves.wave()===1',{timeout:4000});
+    assert(await page.evaluate('enemies.length+spawnPending.length>0'),'wave contains enemies');
+    const playerX=await page.evaluate('player.x');await page.keyboard.down('d');
+    await page.waitForTimeout(200);await page.keyboard.up('d');
+    assert.notEqual(await page.evaluate('player.x'),playerX,'keyboard moves shooter');
+
+    const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+    try {
+      const phone=await mobile.newPage();phone.on('pageerror',e=>errors.push(e.message));
+      await phone.goto(urls.minesweeper);await phone.waitForSelector('#board .cell');
+      const box=await phone.locator('#board').boundingBox();const cdp=await mobile.newCDPSession(phone);
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+40,y:box.y+40,id:1}]});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:box.x+105,y:box.y+40,id:1}]});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await phone.waitForFunction('cursor.c===1',{timeout:2000});
+      assert.equal(await phone.evaluate('cursor.c'),1,'emulated touchscreen swipe moves cursor');
+      await phone.goto(urls.shooter);await phone.waitForSelector('[data-control="virtual-joystick"]',{state:'visible'});
+      const stick=await phone.locator('[data-control="virtual-joystick"]').boundingBox();
+      const sx=stick.x+stick.width/2,sy=stick.y+stick.height/2,startX=await phone.evaluate('player.x');
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:sx,y:sy,id:2}]});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:sx+35,y:sy,id:2}]});
+      await phone.waitForTimeout(200);
+      assert((await phone.evaluate('player.x'))>startX,'emulated touch joystick moves player');
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await phone.waitForFunction('joystick.getVector().x===0 && joystick.getVector().y===0',{timeout:2000});
+
+    } finally {await mobile.close();}
+    assert.deepEqual(errors,[],'no uncaught page errors');
+    console.log('Real headless Chromium: minesweeper, pointer drag, emulated touch, brick breaker, racing, dungeon, shooter passed');
+  } finally {await context.close();await browser.close();}
+})().catch(e=>{console.error(e.stack||e);process.exitCode=1});

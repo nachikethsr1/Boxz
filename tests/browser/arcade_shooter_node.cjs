@@ -6,7 +6,7 @@ class Target{
  removeEventListener(n,fn){this.listeners[n]?.delete(fn)}
  emit(n,e={}){for(const fn of [...(this.listeners[n]||[])])fn(e)}
  appendChild(el){this.children.push(el)}
- setPointerCapture(){} remove(){}
+ setPointerCapture(){} releasePointerCapture(){} remove(){} setAttribute(){} getBoundingClientRect(){return {left:0,top:0,width:116,height:116}}
 }
 const win=new Target(), canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),sound=new Target();
 let radialGradients=0;
@@ -22,12 +22,33 @@ win.AudioContext=class {constructor(){this.state='running';this.currentTime=0;th
 };
 const nodes={game:canvas,status,restart,touch,sound};
 let pad=null;
-const context=vm.createContext({console,window:win,navigator:{getGamepads:()=>[pad]},document:{getElementById:id=>nodes[id],createElement:()=>new Target()},
+const context=vm.createContext({console,window:win,navigator:{maxTouchPoints:1,getGamepads:()=>[pad]},document:{getElementById:id=>nodes[id],createElement:()=>new Target()},
  requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
 vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:5000});
 const read=x=>vm.runInContext(x,context,{timeout:5000});
-assert.equal(touch.children.length,4,'four touch controls');
+assert.equal(touch.children.length,5,'joystick and four touch controls');
+assert.equal(read('pickWeightedEntry([{weight:0},{weight:2,item:"yes"}],()=>0).item'),'yes','zero weights cannot be chosen');
+assert.equal(read('pickWeightedEntry([{weight:Infinity}],()=>0)'),null,'nonfinite weights ignored');
+assert.throws(()=>run('pickWeightedEntry([{weight:1}],()=>1)'),/random/);
+run('resetGame();var savedRandom=Math.random;Math.random=()=>0;spawnWaveEnemy({wave:1,index:0,count:3});Math.random=()=>.999;spawnWaveEnemy({wave:1,index:1,count:3});Math.random=savedRandom');
+assert.equal(read('enemies[0].type'),'grunt');assert.equal(read('enemies[1].type'),'armored');
+run('resetGame()');
+
+assert.deepEqual(JSON.parse(run('JSON.stringify(applyDeadzone({x:0,y:0},0))')),{x:0,y:0});
+assert.throws(()=>run('applyDeadzone({x:1,y:0},1)'),/deadzone/);
+const stick=touch.children[0];let joystickX=read('player.x');
+stick.emit('pointerdown',{pointerId:44,clientX:58,clientY:58,preventDefault(){}});
+stick.emit('pointermove',{pointerId:44,clientX:80,clientY:58});run('update(.05)');
+assert(read('player.x')>joystickX && read('player.x')<joystickX+8,'partial joystick gives partial speed');
+win.emit('blur');joystickX=read('player.x');run('update(.05)');assert.equal(read('player.x'),joystickX,'blur releases joystick');
+run('resetGame()');
+run('resetGame();for(let i=0;i<11;i++)update(.05)');
+assert.equal(read('waves.wave()'),1);assert(read('spawnPending.length')>0,'wave spawns are staggered');
+run('enemies=[];update(.05)');assert.equal(read('waves.wave()'),1,'pending spawns prevent a new wave');
+run('waves={wave:()=>3,update:()=>false};enemies=[];update(.05)');assert.notEqual(read('outcome'),'won','pending spawns prevent premature victory');
+run('resetGame()');
+
 run(`let separationCalls=0;const separateOriginal=applySeparation;
 applySeparation=(...args)=>{separationCalls++;return separateOriginal(...args)};
 resetGame();waves=createWaveSpawner(1,0,()=>{},0);
@@ -35,8 +56,8 @@ enemies=[{x:100,y:100,vx:0,vy:0,maxSpeed:1,radius:10,hp:20,boss:false},
 {x:105,y:100,vx:0,vy:0,maxSpeed:1,radius:10,hp:20,boss:false}];update(.05);`);
 assert(read('separationCalls')>=2,'each enemy applies separation');
 run('resetGame()');
-run(`resetGame();let recycled=bulletPool.acquire({x:10,y:10,vx:0,vy:0,life:0,radius:1,damage:1,stale:true});bullets.push(recycled);update(.01)`);
-assert.equal(read('bulletPool.activeCount()'),0,'expired projectile returned to pool');
+run(`resetGame();let bulletArray=bullets;let recycled=bulletPool.acquire({x:10,y:10,vx:0,vy:0,life:0,radius:1,damage:1,stale:true});bullets.push(recycled);update(.01)`);
+assert.equal(read('bulletPool.activeCount()'),0,'expired projectile returned to pool');assert(read('bullets===bulletArray'),'projectiles compacted in place');
 run(`let reused=bulletPool.acquire({x:1,y:1,vx:0,vy:0,life:1,radius:1,damage:1})`);
 assert(read('recycled===reused'),'projectile record reused');assert.equal(read('reused.stale'),undefined,'pooled record reset removes stale fields');
 run('resetGame()');
@@ -48,7 +69,7 @@ let x=read('player.x');
 win.emit('keydown',{code:'KeyD',repeat:false,preventDefault(){}});run('update(.05)');
 assert(read('player.x')>x,'keyboard movement');
 win.emit('blur');x=read('player.x');run('update(.05)');assert.equal(read('player.x'),x,'blur releases movement');
-const right=touch.children[1];right.emit('pointerdown',{pointerId:42,preventDefault(){}});
+const right=touch.children[2];right.emit('pointerdown',{pointerId:42,preventDefault(){}});
 x=read('player.x');run('update(.05)');assert(read('player.x')>x,'touch movement');
 win.emit('pointerup',{pointerId:42});x=read('player.x');run('update(.05)');assert.equal(read('player.x'),x,'touch release outside control');
 pad={axes:[1,0],buttons:[]};x=read('player.x');run('update(.05)');assert(read('player.x')>x,'gamepad moves player');

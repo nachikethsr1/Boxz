@@ -6,10 +6,13 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from ..coding.engine import validate
-from ..skills.text_registry import TextRegistry
+from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
+    'step_cellular_automata': 'a744e51f301220010b4a9702e2afa187ae1c7484e61fc93476db28a5390ce501',
+    'place_poisson_points': 'adc6382c219fd8ebff75d02341a328450e3451a138996cc5ac3dfcac7f8e240f',
+    'blend_height_moisture_biome': 'f0b558f5eab731370d0b74f1ddbf593ad80fb7a49045eceee70f2fa072b20afe',
     'generate_bsp_rooms': 'fb4b0b63208f95d7937cb06b5206583060faa523887ba6259e3578dc08658cf9',
     'carve_room_on_grid': '08d89ae676803895a35ff792fb1c17ee8d0d5b7ca3457153812e3ca98204904d',
     'carve_corridor_l': 'fecbd75c8f7a8fd3c31592cf7c8c21414864a75297eb8943dcbb72a688660aa9',
@@ -51,6 +54,26 @@ REVIEWED = {
 }
 
 
+NEW_REVIEWED = {'AI and Game Logic Skill Library.txt': {
+    'ai_in_range': 'ddbbafe4e08ec23a433ac05c10d5f93fd269b15a0ea7d368fa57f6ec3716c561',
+    'create_grid_neighbors': '7acdd6247480404368da2a974e94e0c9f9fbcf4d843f844bbddd6ed93bc848c6',
+}}
+
+def reviewed_new_code(registry=None):
+    filename = 'AI and Game Logic Skill Library.txt'
+    registry = registry or TextRegistry.load([ROOT / filename]); pins = NEW_REVIEWED[filename]
+    resolved = registry.resolve_dependencies(pins)
+    if not resolved['ok'] or resolved['order'] != list(pins):
+        raise ValueError('Dungeon AI dependencies changed or are unresolved; review required')
+    parts = []
+    for sid, expected in pins.items():
+        skill = registry.get_skill(sid); code = skill.fields.get('IMPLEMENTATION', '')
+        if not skill.fields.get('LANGUAGE', '').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest() != expected:
+            raise ValueError(f'{sid} changed; review required')
+        parts.append('// Reviewed source: ' + filename + ' / ' + sid + '\n' + code)
+    return '\n\n'.join(parts)
+
+
 def matches(message: str) -> bool:
     text=re.sub(r'\s+(?:build|make|create)\s+(?:it|this|that)[.!?]*\s*$', '', message, flags=re.I)
     return bool(re.fullmatch(r'\s*(?:(?:can you|please)\s+)?(?:make|build|create)\s+'
@@ -70,9 +93,9 @@ def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str],str]:
         skill=registry.get_skill(sid);code=skill.fields.get('IMPLEMENTATION','')
         if not skill.fields.get('LANGUAGE','').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest()!=expected:raise ValueError(f'{sid} changed; review required')
         parts.append('// Original text skill: '+sid+'\n'+code)
-    return list(REVIEWED),'\n\n'.join(parts)
+    return list(REVIEWED),'\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
-HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Dungeon</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Seeded Dungeon</h1><p>Explore two generated floors. Reach the gold exit on each floor; walk into a red guard to attack. WASD or arrows move. Choose a seed and restart to generate a different dungeon.</p><label>Seed <input id="seed" value="boxz" maxlength="60"></label> <button id="restart">Restart</button> <button id="save">Save floor</button> <button id="load">Load floor</button><p>Saves use browser storage and restart the saved floor from its entrance.</p><p id="status" aria-live="polite"></p><canvas id="game" width="640" height="480" aria-label="Dungeon map"></canvas><p>On touchscreens, use the directional buttons at the bottom.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
+HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Dungeon</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Seeded Dungeon</h1><p>Explore two generated floors, collect optional gems and reach the gold exit on each floor; walk into a red guard to attack. WASD or arrows move. Choose a seed and restart to generate a different dungeon.</p><label>Seed <input id="seed" value="boxz" maxlength="60"></label> <button id="restart">Restart</button> <button id="save">Save floor</button> <button id="load">Load floor</button><p>Saves use browser storage and restart the saved floor from its entrance.</p><p id="status" aria-live="polite"></p><canvas id="game" width="640" height="480" aria-label="Dungeon map"></canvas><p>On touchscreens, use the directional buttons at the bottom.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
 CSS='''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:700px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#101827;border:2px solid #64748b}button,input{font:inherit;padding:.5rem}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}'''
 GLUE=r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status'),seedEl=document.getElementById('seed');
@@ -85,13 +108,22 @@ const touch={left:createTouchButton(touchParent,'←',{right:'160px',bottom:'24p
  up:createTouchButton(touchParent,'↑',{right:'92px',bottom:'90px',size:'56px'}),down:createTouchButton(touchParent,'↓',{right:'92px',bottom:'24px',size:'56px'})};
 const COLS=30,ROWS=20,TILE=32;
 let levels,level,grid,fog,player,guard,noise,memory,alert,outcome,moveCooldown,activeSeed,notice='';
-let darkness,fogBands,embers,sceneTime,facingAngle,combatText,hitIndicator;
+let darkness,fogBands,embers,sceneTime,facingAngle,combatText,hitIndicator,gems,gemsCollected;
 const saveSlot=createSaveSlot('boxz-dungeon-v1',{});
 function makeLevel(seed,stage){
  const rng=createSeededRng(seed+':'+stage),spec=generateBspDungeon(COLS,ROWS,6,rng);
  let map=Array.from({length:ROWS},()=>Array(COLS).fill(1));
  for(const room of spec.rooms)carveGridRect(map,room.x,room.y,room.w,room.h,0);
  for(const c of spec.corridors)carveCorridorL(map,c.x1,c.y1,c.x2,c.y2,0,true);
+ if(stage===2){
+  // Cave-shaped pockets grow out from existing floor, never overwriting walls at the edge.
+  const caveRng=createSeededRng(seed+':cave:'+stage);
+  let cave=Array.from({length:ROWS},()=>Array.from({length:COLS},()=>caveRng()<.48?1:0));
+  cave=smoothCaveGrid(smoothCaveGrid(cave,5),5);
+  for(let pass=0;pass<2;pass++)for(let r=1;r<ROWS-1;r++)for(let c=1;c<COLS-1;c++){
+   if(map[r][c]===1&&cave[r][c]===0&&getOpenNeighbors(map,c,r).length)map[r][c]=0;
+  }
+ }
  map=deserializeGridMap(serializeGridMap(map));
  const start={col:spec.rooms[0].cx,row:spec.rooms[0].cy},last=spec.rooms[spec.rooms.length-1];
  const goal={col:last.cx,row:last.cy};
@@ -99,16 +131,28 @@ function makeLevel(seed,stage){
  let spawn=null;
  for(let i=0;i<20;i++){
   const p=findWalkableSpawn(map,TILE,30,rng);
-  if(p && (p.col!==start.col||p.row!==start.row) && (p.col!==goal.col||p.row!==goal.row)){spawn={col:p.col,row:p.row};break;}
+  if(p && (p.col!==start.col||p.row!==start.row) && (p.col!==goal.col||p.row!==goal.row) && findBfsPath(map,start,p).length){spawn={col:p.col,row:p.row};break;}
  }
- if(!spawn){const path=findBfsPath(map,start,goal);spawn=path[Math.max(1,Math.floor(path.length/2))];}
- const data={id:'floor-'+stage,grid:map,start,goal,spawn,stage};
+ if(!spawn){
+  for(let row=0;row<ROWS&&!spawn;row++)for(let col=0;col<COLS;col++){
+   if(map[row][col]===0&&(col!==start.col||row!==start.row)&&(col!==goal.col||row!==goal.row)&&findBfsPath(map,start,{col,row}).length){spawn={col,row};break;}
+  }
+  if(!spawn)throw new Error('No reachable guard spawn');
+ }
+ const gemRng=createSeededRng(seed+':gems:'+stage),gemTiles=[];
+ for(const p of scatterSpacedPoints(COLS,ROWS,3.2,60,gemRng)){
+  const col=Math.floor(p.x),row=Math.floor(p.y);
+  if(map[row]?.[col]!==0 || (col===start.col&&row===start.row) || (col===goal.col&&row===goal.row) || (col===spawn.col&&row===spawn.row))continue;
+  if(!findBfsPath(map,start,{col,row}).length)continue;
+  gemTiles.push({col,row});if(gemTiles.length===5)break;
+ }
+ const data={id:'floor-'+stage,grid:map,start,goal,spawn,stage,gems:gemTiles};
  if(!validateLevelDef(data).valid)throw new Error('Generated floor failed validation');
  return data;
 }
 function loadLevel(){
- level=levels.current();grid=level.grid;player={...level.start,hp:5};
- guard={...level.spawn,hp:Math.ceil(2*computeDifficultyMult(level.stage)),alive:true,engaged:false};
+ level=levels.current();grid=level.grid;player={...level.start,hp:5};gems=level.gems.map(g=>({...g}));
+ guard={...level.spawn,hp:Math.ceil(2*computeDifficultyMult(level.stage)),alive:true,engaged:false,patrolStep:0};
  fog=Array.from({length:ROWS},()=>Array(COLS).fill(0));memory=createTargetMemory(4);alert=createAlertMeter(80,40);
  noise=createValueNoise2D(1337+level.stage,4);moveCooldown=0;sceneTime=0;facingAngle=0;
  combatText=createFloatingTextSystem();hitIndicator=createHitIndicator();
@@ -116,7 +160,7 @@ function loadLevel(){
  embers=createWeatherSystem('ember',18,canvas.width,canvas.height);
  updateFogOfWar(fog,[{col:player.col,row:player.row,vision:5}]);
 }
-function resetGame(){activeSeed=(seedEl.value||'boxz').slice(0,60);levels=createLevelRegistry([makeLevel(activeSeed,1),makeLevel(activeSeed,2)]);outcome='playing';notice='';loadLevel();}
+function resetGame(){activeSeed=(seedEl.value||'boxz').slice(0,60);levels=createLevelRegistry([makeLevel(activeSeed,1),makeLevel(activeSeed,2)]);outcome='playing';notice='';gemsCollected=0;loadLevel();}
 function saveFloor(){
  notice=saveSlot.save({version:1,seed:activeSeed,stage:level.stage})?'Floor saved.':'Could not save in this browser.';
 }
@@ -130,11 +174,16 @@ function loadFloor(){
 }
 function guardTurn(){
  if(!guard.alive)return;
- const sees=hasLineOfSightGrid(grid,guard.col,guard.row,player.col,player.row,64);
+ const inRange=isInRange({x:guard.col,y:guard.row},{x:player.col,y:player.row},6);
+ const sees=inRange&&hasLineOfSightGrid(grid,guard.col,guard.row,player.col,player.row,64);
  alert.update(sees,1);if(sees)memory.see(player.col,player.row);else memory.update(1);
  if(alert.isAlerted())guard.engaged=true;
  if(!memory.hasMemory())guard.engaged=false;
- if(!guard.engaged)return;
+ if(!guard.engaged){
+  const options=getOpenNeighbors(grid,guard.col,guard.row).filter(p=>p.c!==player.col||p.r!==player.row);
+  if(options.length){const dest=options[guard.patrolStep++%options.length];guard.col=dest.c;guard.row=dest.r;}
+  return;
+ }
  let dc=0,dr=0;
  if(sees){const field=buildFlowField(grid,player.col,player.row);({dx:dc,dy:dr}=field[guard.row][guard.col]);}
  else {const p=memory.lastPos();
@@ -151,6 +200,8 @@ function move(dc,dr){
  if(dc||dr)facingAngle=Math.atan2(dr,dc);
  if(guard.alive&&guard.col===col&&guard.row===row){guard.hp--;combatText.spawn((guard.col+.5)*TILE,(guard.row+.5)*TILE,'-1','#facc15');if(guard.hp<=0)guard.alive=false;}
  else {player.col=col;player.row=row;}
+ const gemIndex=gems.findIndex(g=>g.col===player.col&&g.row===player.row);
+ if(gemIndex!==-1){gems.splice(gemIndex,1);gemsCollected++;combatText.spawn((player.col+.5)*TILE,(player.row+.5)*TILE,'+1 gem','#67e8f9');}
  if(player.col===level.goal.col&&player.row===level.goal.row){
   if(levels.next())loadLevel();else outcome='won';return;
  }
@@ -175,7 +226,9 @@ function render(){
   if(!visible){c.fillStyle='#080f1e';c.fillRect(x,y,TILE,TILE);return;}
   const wall=t===1;
   const mask=wall?getCardinalMask4(grid[row-1]?.[col]===1,grid[row]?.[col+1]===1,grid[row+1]?.[col]===1,grid[row]?.[col-1]===1):0;
-  c.fillStyle=wall?(mask===15?'#374151':'#475569'):(noise(col,row)>.5?'#314b42':'#294239');c.fillRect(x,y,TILE,TILE);
+  const biome=wall?null:classifyBiome(noise(col,row),noise(col+77,row+11));
+  c.fillStyle=wall?(mask===15?'#374151':'#475569'):({water:'#264657',sand:'#544d39',mountain:'#4b5156',forest:'#314b42',grass:'#294239'}[biome]);c.fillRect(x,y,TILE,TILE);
+  if(!wall&&gems.some(g=>g.col===col&&g.row===row)){c.fillStyle='#67e8f9';c.fillRect(x+12,y+12,8,8);}
   if(!wall&&col===level.goal.col&&row===level.goal.row){c.fillStyle='#facc15';c.fillRect(x+8,y+8,16,16);}
   if(visible===1){c.fillStyle='rgba(0,0,0,.6)';c.fillRect(x,y,TILE,TILE);}
  });
@@ -197,7 +250,7 @@ function render(){
  drawScreenVignette(ctx,canvas.width,canvas.height,.2);
  hitIndicator.draw(ctx,canvas.width,canvas.height);
  const chunk=worldToChunk(cam.x,cam.y,256);
- status.textContent=`Floor ${level.stage}/2 · HP ${player.hp} · Chunk ${chunk.key}`+(outcome==='won'?' · You escaped!':outcome==='lost'?' · Defeated.':'')+(notice?' · '+notice:'');
+ status.textContent=`Floor ${level.stage}/2 · HP ${player.hp} · Gems ${gemsCollected} · Chunk ${chunk.key}`+(outcome==='won'?' · You escaped!':outcome==='lost'?' · Defeated.':'')+(notice?' · '+notice:'');
 }
 document.getElementById('restart').addEventListener('click',resetGame);
 document.getElementById('save').addEventListener('click',saveFloor);

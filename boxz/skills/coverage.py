@@ -58,9 +58,17 @@ def report(registry: TextRegistry | None = None) -> dict:
         try:
             brick_breaker.reviewed_new_code()
             edition_connected = {f'{name}::{sid}': ['brick_breaker']
-                for name, pins in brick_breaker.NEW_REVIEWED.items() for sid in pins}
+                for pinset in (brick_breaker.NEW_REVIEWED, brick_breaker.NEW_STYLE_REVIEWED) for name, pins in pinset.items() for sid in pins}
         except (ValueError, KeyError) as exc:
             edition_problems.append(str(exc))
+    if 'arcade_shooter' not in problems:
+        for name, pins in arcade_shooter.NEW_REVIEWED.items():
+            for sid in pins:
+                edition_connected.setdefault(f'{name}::{sid}', []).append('arcade_shooter')
+    if 'dungeon' not in problems:
+        for name, pins in dungeon.NEW_REVIEWED.items():
+            for sid in pins:
+                edition_connected.setdefault(f'{name}::{sid}', []).append('dungeon')
     for kind in grid_games.PLANS:
         route = f'grid_{kind}'
         if route in problems:

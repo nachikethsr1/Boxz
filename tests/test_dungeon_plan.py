@@ -31,3 +31,18 @@ def test_dungeon_through_planner_in_node_stub(tmp_path):
     script=Path(__file__).parent/'browser'/'dungeon_node.cjs'
     result=subprocess.run(['node',str(script),str(reply.run.path/'game.js')],capture_output=True,text=True,timeout=30)
     assert result.returncode==0,result.stdout+result.stderr
+
+
+def test_new_guard_ai_pins_fail_closed(monkeypatch):
+    from boxz.skills.coverage import report
+    reg = TextRegistry.load([dungeon.ROOT / 'AI and Game Logic Skill Library.txt'])
+    skill = reg.skills['create_grid_neighbors']
+    reg.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        dungeon.reviewed_new_code(reg)
+    def broken(*args):
+        raise ValueError('new guard code changed; review required')
+    monkeypatch.setattr(dungeon, 'reviewed_new_code', broken)
+    coverage = report()
+    assert 'dungeon' in coverage['unavailable_plans']
+    assert all('dungeon' not in routes for routes in coverage['new_edition_connected'].values())

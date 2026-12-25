@@ -36,3 +36,28 @@ def test_planner_shooter_game_in_node_stub(tmp_path):
     result = subprocess.run(['node', str(script), str(reply.run.path / 'game.js')],
                             capture_output=True, text=True, timeout=20)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_joystick_source_pin_fails_closed(monkeypatch):
+    from boxz.skills.coverage import report
+    registries = {name: TextRegistry.load([arcade_shooter.ROOT / name]) for name in arcade_shooter.NEW_REVIEWED}
+    registry = registries['Mobile Controls and Touch Skill Library.txt']
+    skill = registry.skills['create_virtual_joystick']
+    registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        arcade_shooter.reviewed_new_code(registries)
+    def broken(*args):
+        raise ValueError('joystick changed; review required')
+    monkeypatch.setattr(arcade_shooter, 'reviewed_new_code', broken)
+    coverage = report()
+    assert 'arcade_shooter' in coverage['unavailable_plans']
+    assert all('arcade_shooter' not in routes for routes in coverage['new_edition_connected'].values())
+
+
+def test_compaction_pin_fails_closed():
+    registries = {name: TextRegistry.load([arcade_shooter.ROOT / name]) for name in arcade_shooter.NEW_REVIEWED}
+    reg = registries['Performance Optimization Skill Library.txt']
+    skill = reg.skills['compact_dead_items']
+    reg.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        arcade_shooter.reviewed_new_code(registries)

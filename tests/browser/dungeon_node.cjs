@@ -24,6 +24,13 @@ assert.equal(read('findBfsPath([[0]],{col:-1,row:0},{col:0,row:0}).length'),0,'o
 assert.equal(read('buildFlowField([[0]],-1,0)[0][0].dx'),0,'invalid flow target returns neutral field');
 assert.equal(read('hasLineOfSightGrid([[0]],0,0,3,0,32)'),false,'line of sight cannot leave grid');
 assert.equal(read('hasLineOfSightGrid([[0]],0,0,0,0,0)'),false,'zero samples are rejected');
+// Idle guards patrol only walkable neighboring tiles and have bounded vision.
+run(`grid=Array.from({length:2},()=>Array(8).fill(0));player={col:7,row:1,hp:5};
+guard={col:0,row:0,hp:2,alive:true,engaged:false,patrolStep:0};
+memory=createTargetMemory(4);alert=createAlertMeter(80,40);guardTurn()`);
+assert.equal(read('guard.col'),1,'idle guard patrols a neighboring open tile');
+assert.equal(read('guard.row'),0);assert(!read('guard.engaged'),'distant player does not alert guard');
+run('resetGame()');
 // A guard with a remembered but occluded target actually uses weighted search.
 run(`let weightedCalls=0; const originalWeighted=findWeightedPath;
 findWeightedPath=(...args)=>{weightedCalls++;return originalWeighted(...args)};
@@ -40,8 +47,21 @@ run(`for(let i=0;i<100;i++)for(let stage=1;stage<=2;stage++){
  if(path.length<2||countReachableTiles(f.grid,f.start.col,f.start.row)<2)throw Error('unreachable');
  if(f.spawn.col===f.start.col&&f.spawn.row===f.start.row)throw Error('guard on start');
  if(f.spawn.col===f.goal.col&&f.spawn.row===f.goal.row)throw Error('guard on exit');
+ if(!findBfsPath(f.grid,f.start,f.spawn).length)throw Error('guard unreachable');
+ if(f.gems.length>5)throw Error('too many gems');
+ for(const g of f.gems){
+  if(f.grid[g.row]?.[g.col]!==0||!findBfsPath(f.grid,f.start,g).length)throw Error('unreachable gem');
+  if((g.col===f.start.col&&g.row===f.start.row)||(g.col===f.goal.col&&g.row===f.goal.row)||(g.col===f.spawn.col&&g.row===f.spawn.row))throw Error('gem conflicts with marker');
+ }
 }`);
-assert.equal(read('JSON.stringify(makeLevel("repeat",1).grid)'),read('JSON.stringify(makeLevel("repeat",1).grid)'),'seed is deterministic');
+run('let caveCalls=0;const originalCave=smoothCaveGrid;smoothCaveGrid=(...a)=>{caveCalls++;return originalCave(...a)};makeLevel("cave-test",2)');assert.equal(read('caveCalls'),2,'second floor uses cave smoothing');
+assert.equal(read('JSON.stringify(makeLevel("repeat",1))'),read('JSON.stringify(makeLevel("repeat",1))'),'seed and gems are deterministic');
+// Collect an actual gem by moving onto it; the optional score resets correctly.
+assert(read('gems.length')>0,'test seed has at least one gem');
+run(`let chosen=gems[0];let neighbor=getOpenNeighbors(grid,chosen.col,chosen.row).find(p=>!(p.c===level.goal.col&&p.r===level.goal.row));
+player.col=neighbor.c;player.row=neighbor.r;guard.alive=false;move(chosen.col-player.col,chosen.row-player.row)`);
+assert.equal(read('gemsCollected'),1,'stepping onto a gem collects it');
+run('resetGame()');assert.equal(read('gemsCollected'),0,'restart resets gem score');
 const before=read('JSON.stringify(grid)');seed.value='different seed';restart.emit('click');assert.notEqual(read('JSON.stringify(grid)'),before,'changing seed changes dungeon');
 // Keyboard input does not steal the seed field's R key.
 seed.value='input test';seed.emit('focus');win.emit('keydown',{code:'KeyW',target:seed,repeat:false,preventDefault(){}});const oldPlayer=read('JSON.stringify(player)');run('update(.05)');assert.equal(read('JSON.stringify(player)'),oldPlayer,'typing in the seed field does not move the player');seed.emit('blur');win.emit('keydown',{code:'KeyR',target:seed,repeat:false,preventDefault(){throw Error('seed input intercepted')}});

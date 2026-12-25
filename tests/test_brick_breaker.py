@@ -46,8 +46,8 @@ def test_new_edition_coverage_is_source_qualified():
     from boxz.skills.coverage import report
     coverage = report()
     assert coverage['new_edition_total'] == 100
-    assert len(coverage['new_edition_connected']) == 9
-    assert len(coverage['new_edition_not_connected']) == 91
+    assert len(coverage['new_edition_connected']) == 17
+    assert len(coverage['new_edition_not_connected']) == 83
     assert not coverage['new_edition_issues']
     assert 'Game Architecture Skill Library.txt::create_pause_toggle' in coverage['new_edition_connected']
 
@@ -61,3 +61,26 @@ def test_bad_new_pin_disables_entire_plan_and_coverage(monkeypatch):
     assert 'brick_breaker' in coverage['unavailable_plans']
     assert all('brick_breaker' not in routes for routes in coverage['new_edition_connected'].values())
     assert all('brick_breaker' not in routes for routes in coverage['connected'].values())
+
+
+def test_button_style_is_pinned_and_embedded(tmp_path):
+    registry = TextRegistry.load([brick_breaker.ROOT / 'CSS Animations and Mobile UI Skill Library.txt'])
+    skill = registry.skills['css_button_press_feedback']
+    assert skill.fields['IMPLEMENTATION'] == brick_breaker.reviewed_new_style(registry)
+    result = brick_breaker.build(tmp_path)
+    assert result.ok
+    assert skill.fields['IMPLEMENTATION'] in (result.path / 'style.css').read_text()
+    assert 'class="game-btn"' in (result.path / 'index.html').read_text()
+    registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        brick_breaker.reviewed_new_style(registry)
+
+
+def test_bad_button_style_pin_disables_brick_plan(monkeypatch):
+    from boxz.skills.coverage import report
+    def broken(*args):
+        raise ValueError('style changed; review required')
+    monkeypatch.setattr(brick_breaker, 'reviewed_new_style', broken)
+    coverage = report()
+    assert 'brick_breaker' in coverage['unavailable_plans']
+    assert all('brick_breaker' not in routes for routes in coverage['new_edition_connected'].values())

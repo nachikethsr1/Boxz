@@ -60,6 +60,24 @@ def reviewed_new_code(registries=None):
     return '\n\n'.join(parts)
 
 
+NEW_STYLE_REVIEWED = {'CSS Animations and Mobile UI Skill Library.txt': {
+    'css_button_press_feedback': 'caf256c16c1f7cf66fc485855499eb74fb5dec75301abb17674c8babb220b758',
+}}
+
+def reviewed_new_style(registry=None):
+    filename = 'CSS Animations and Mobile UI Skill Library.txt'
+    registry = registry or TextRegistry.load([ROOT / filename])
+    pins = NEW_STYLE_REVIEWED[filename]
+    resolved = registry.resolve_dependencies(pins)
+    if not resolved['ok'] or resolved['order'] != list(pins):
+        raise ValueError('Button style dependencies changed or are unresolved; review required')
+    skill = registry.get_skill('css_button_press_feedback')
+    code = skill.fields.get('IMPLEMENTATION', '')
+    if skill.fields.get('LANGUAGE', '').lower() != 'css' or hashlib.sha256(code.encode()).hexdigest() != pins[skill.id]:
+        raise ValueError('css_button_press_feedback changed; review required')
+    return code
+
+
 def matches(message:str)->bool:
     text=re.sub(r'\s+(?:build|make|create)\s+(?:it|this|that)[.!?]*\s*$','',message,flags=re.I)
     return bool(re.fullmatch(r'\s*(?:(?:can you|please)\s+)?(?:make|build|create)\s+'
@@ -79,9 +97,10 @@ def reviewed_code(registry:TextRegistry|None=None)->tuple[list[str],str]:
         skill=registry.get_skill(sid);code=skill.fields.get('IMPLEMENTATION','')
         if not skill.fields.get('LANGUAGE','').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest()!=expected:raise ValueError(f'{sid} changed; review required')
         parts.append('// Original text skill: '+sid+'\n'+code)
+    reviewed_new_style()  # A bad style pin invalidates the complete plan.
     return list(REVIEWED),'\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
-HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Brick Breaker</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Brick Breaker</h1><p>Move with arrows or A/D, or drag across the board. Launch with Space or Launch. P pauses, R restarts. Clear every brick.</p><p id="status" aria-live="polite"></p><canvas id="game" width="640" height="480" aria-label="Brick breaker board"></canvas><div id="controls"><button data-action="left">←</button><button data-action="launch">Launch</button><button data-action="right">→</button><button data-action="pause">Pause / resume</button><button data-action="restart">Restart</button></div></main><script src="game.js"></script></body></html>'''
+HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Brick Breaker</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Brick Breaker</h1><p>Move with arrows or A/D, or drag across the board. Launch with Space or Launch. P pauses, R restarts. Clear every brick.</p><p id="status" aria-live="polite"></p><canvas id="game" width="640" height="480" aria-label="Brick breaker board"></canvas><div id="controls"><button class="game-btn" data-action="left">←</button><button class="game-btn" data-action="launch">Launch</button><button class="game-btn" data-action="right">→</button><button class="game-btn" data-action="pause">Pause / resume</button><button class="game-btn" data-action="restart">Restart</button></div></main><script src="game.js"></script></body></html>'''
 CSS='''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:680px;margin:auto;padding:1rem}canvas{display:block;max-width:100%;height:auto;border:2px solid #64748b;touch-action:none}button{font:inherit;padding:.65rem;margin:.35rem .3rem 0 0}#status{min-height:1.5em}'''
 GLUE=r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status'),controls=document.getElementById('controls');
@@ -174,7 +193,7 @@ def build(workspace:Path)->RunResult:
         order,code=reviewed_code();js=code+'\n'+GLUE;syntax=validate(js,'javascript')
         if syntax.status!='passed':raise ValueError('JavaScript syntax could not be verified: '+str(syntax))
         workspace.mkdir(parents=True,exist_ok=True);path=Path(tempfile.mkdtemp(prefix='brick-breaker-',dir=str(workspace)))
-        for name,body in {'index.html':HTML,'style.css':CSS,'game.js':js}.items():(path/name).write_text(body,encoding='utf-8')
+        for name,body in {'index.html':HTML,'style.css':CSS+'\n'+reviewed_new_style()+'\n@media (prefers-reduced-motion:reduce){.game-btn{transition:none}}','game.js':js}.items():(path/name).write_text(body,encoding='utf-8')
         result.project=SimpleNamespace(order=order);result.path,result.ok,result.stage=path,True,'assembled'
         result.trace.extend(['resolved reviewed dependencies','javascript syntax passed','behaviour not verified for this build','real browser not tested'])
         result.message=('Built a basic brick-breaker game from reviewed text skills and adapter code. '

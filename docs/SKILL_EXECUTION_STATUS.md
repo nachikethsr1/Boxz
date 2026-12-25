@@ -161,9 +161,10 @@ run `python -m boxz.skills.coverage` for the current count and per-skill routes.
 A fixed, hash-pinned brick-breaker plan provides paddle controls, ball spin,
 brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
-brick-breaker additions have Node DOM/canvas-stub tests, not real-browser or
-visual verification. Coverage currently reports 170 of 219 new skills
-connected; 49 remain unconnected. This is not general skill composition.
+brick-breaker additions have Node DOM/canvas-stub tests; a separate
+headless-Chromium smoke test now covers selected brick-breaker behavior, but
+not full visual verification. Coverage currently reports 179 of 219 new skills
+connected; 40 remain unconnected. This is not general skill composition.
 
 The dungeon also uses pinned floating combat text and a directional damage
 indicator. These provide feedback during combat, not a full effects system.
@@ -184,14 +185,14 @@ only been exercised with canvas stubs, not visually verified in a browser.
 ### Ten-file mobile edition
 
 The ten newer libraries are inventoried separately because 17 IDs overlap
-older libraries and may have incompatible implementations. Nine of their 100
+older libraries and may have incompatible implementations. Seventeen of their 100
 entries are currently connected through fixed plans, with
 source-specific hash and dependency checks: `create_pause_toggle` controls
 pause/resume; `create_particle_burst` and `create_hit_flash` provide effects;
 `create_score_state`, `create_storage_slot`, and `create_action_registry`
 manage score/lives, browser-local best scores, and control dispatch. Their
 Node DOM/canvas-stub tests cover pause, restart and the effect trigger, not a
-real browser or device. The remaining 91 edition entries are not connected.
+real browser or device. The remaining 83 edition entries are not connected.
 `python -m boxz.skills.coverage` reports this edition separately from the
 earlier 219 entries.
 
@@ -210,3 +211,48 @@ The Minesweeper plan offers an 8-by-8 board, ten mines, a safe first reveal,
 flags, undo/redo and keyboard, button and swipe navigation. Its mine counter
 and win/loss checks use pinned snippets; Node-stub tests cover gameplay, not
 real-browser visuals or mobile-device input.
+
+Racing projects velocity onto the rotated sideways axis and uses attached
+wheel positions to leave a bounded trail of skid marks during lateral slip.
+The effect is logic-tested in Node, not visually verified in a real browser.
+
+The shooter schedules staggered enemies within each wave. Pending spawns are
+counted when advancing waves and checking victory, so a cleared on-screen wave
+cannot end before its remaining enemies spawn.
+
+Brick-breaker buttons use source-pinned press-feedback CSS with a reduced-motion
+transition override. Visual appearance still needs real-browser checking.
+
+Dungeon guards now patrol walkable neighbors while idle and detect the player
+only within six grid tiles and line of sight. Node-stub tests cover these rules.
+
+Dungeon floors have biome-colored tiles and up to five deterministically
+scattered optional gems, filtered to reachable floor cells. The gem counter
+lasts until restart; loading a saved floor starts that counter over.
+
+Second dungeon floors also use cellular automata to add cave-shaped pockets
+adjacent to existing walkable space. Guard spawns are checked for reachability.
+
+### Optional real-Chromium smoke tests
+
+`tests/test_real_browser_games.py` builds Minesweeper, brick breaker, racing,
+dungeon and shooter projects and exercises them in headless Chromium over a
+local HTTP server. It covers keyboard controls, a mouse swipe, pause, scoring
+and storage, dungeon saves, racing and shooter movement, plus touchscreen
+swipes and joystick input using Chromium emulation. It does not verify visual
+quality, physical hardware, accessibility, all browsers, security, or complete
+gameplay. The test skips unless `BOXZ_CHROMIUM` points to a Chromium executable
+and `BOXZ_PLAYWRIGHT_CORE` points to Playwright Core's `index.js`; their shared
+library dependencies must also be available. It is a separate test, not a
+behavior check automatically run for every generated project.
+
+The shooter offers its existing direction buttons and, where touch is detected,
+a virtual joystick with a dead zone and proportional movement. Focus loss,
+pointer cancellation and lost pointer capture release the joystick. Touch
+inputs have been smoke-tested in emulation, not on physical devices.
+
+Shooter wave scheduling chooses grunt, swift or armored enemies by validated
+weights, while preserving the guaranteed boss in wave three.
+
+Shooter projectile and enemy arrays compact dead entries in place; pooled
+player projectiles are returned before removal. No speedup has been benchmarked.

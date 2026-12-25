@@ -8,6 +8,10 @@ const context=vm.createContext({console,window:win,document:{getElementById:id=>
 vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:5000});const read=x=>vm.runInContext(x,context,{timeout:5000});
 assert.equal(touch.children.length,4);
+run('player.angle=0;player.vx=0;player.vy=100');assert.equal(read('sidewaysSpeed(player)'),100,'lateral speed measures drift');
+run('update(.05)');assert.equal(read('skids.toArray().length'),2,'drifting leaves two wheel marks');
+assert(read('skids.toArray()[0].y')!==read('skids.toArray()[1].y'),'wheel marks have distinct positions');
+run('resetGame()');assert.equal(read('skids.toArray().length'),0,'restart clears skid marks');
 assert.throws(()=>run('createRingBuffer(0)'),/positive integer/);
 run('let ring=createRingBuffer(2);ring.push(1);ring.push(2);ring.push(3)');
 assert.equal(read('JSON.stringify(ring.toArray())'),'[2,3]','ring preserves latest values in order');

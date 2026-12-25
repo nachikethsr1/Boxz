@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from ..coding.engine import validate
-from ..skills.text_registry import TextRegistry
+from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
@@ -15,6 +15,8 @@ REVIEWED = {
     'update_homing_missile': 'cf91339b576ceec740aa5c5028ffcead53d23a2bc51ec9b90244c1b481344b91',
     'create_weapon_fire_control': '463998f21b240df2a0955f84677cec076909088e594c6dc23f762f9f4db67458',
     'check_hit_invulnerability': 'b5a8fecdcfb18a0ffbf25fb5ad892960ef377007d2f3da2f541de7b95d5e2ea4',
+    'pick_weighted_entry': '9dc43c7ca1fe48421a34afbbc3af5bc542c45644091af7465557df311d2b3f23',
+    'build_wave_schedule': '7739aa5f4543171f92717f8a83f00a40283685464fc4ea36b218f4ce09468e5c',
     'create_wave_spawner': 'f1c7d42fa7c087800be34c9c2486e4dfef33786ec9a7a42120e6121288ededb7',
     'create_combo_multiplier': 'b9b728c7cc700e635c1ef3b4df58be90c100cd0ab545e341d36da617937e755a',
     'create_boss_phase_controller': '3dc2ed9822b70f150f92429e862c7ebedeb182e98f37293d63911d25d158f1ef',
@@ -37,10 +39,8 @@ REVIEWED = {
     'vec2_add': 'ff14113908675236c06fac7afc9991241e8cc848adb2f5c414c4ad30beabbcac',
     'vec2_sub': '213b606f6b430bef885c744f074d7fd90b72d2d97a44fc0cd6cad6e34eaeef1d',
     'vec2_scale': 'bd42607ab505ed4cefa5f13109f6f4f8663e476094b58a1f0ade9bf5351a42b9',
-    'vec2_length': '65ef689daa9d5e83691aa172a3b89dc0287d51a084d75ff7af012968a8db089c',
     'vec2_distance_sq': '986776035fa2e98ff1d7059d0d6f79437681372c6a1763d78d19e61c348ccbe8',
     'create_object_pool': 'b19a75a441cd5d01b43233f366fee2a1b270eef766f81fd5a5c8b02613de5c5d',
-    'vec2_normalize': 'd4b649c9bca0457d4cb0507637ecc25d7d238636898b7eef967cec289b4e2088',
     'clamp_delta_time': '6b781f603c496c2fb647616a3721a038447650d05c79bc75ca90c3fc528d9d72',
     'create_screen_shake': '0af7fe05c7ff5d8a3298280ff6ba9bc43a377ed3008534bdc2780a57d653bdab',
     'create_hitstop_freeze': '34451005014f233ffa2c2118469c51e335508e1973423a08c7131b72a85f3e86',
@@ -53,6 +53,30 @@ REVIEWED = {
     'play_noise_burst': 'ab8016362181057eb399b31cdb63ff13a6fea55e7b0cf61cc6d8e5fe30e50611',
     'read_gamepad_state': 'a603a877d548ced53feb90c1b32e9a5d5ef7478cc030754350056cc286a666be',
 }
+
+
+NEW_REVIEWED = {'Mobile Controls and Touch Skill Library.txt': {
+    'create_virtual_joystick': 'a99881757598d6dc75bf9b01590f5178bdb12f3b7652964b1d6597f975e69b50',
+    'apply_joystick_deadzone': '0be1eb4d46d04d98cc521457d73d1c10bd0e389e29b2958f0c4e4cdd02ac1e55',
+    'detect_is_touch_device': '299929b4e021fc974805a17737c4f3d046072ef99e279431034219b6668a5ae1',
+    'unify_move_input': 'b77b8cf4bd92aae4eb5c4e2ef0f3fef02e44f2e59e7f1b7d408efb0fa6372348',
+}, 'Performance Optimization Skill Library.txt': {
+    'compact_dead_items': '2ca5e182e3042dcf9c33e03fe29306597e5b84d0920d0cec7731d88cd1655459',
+}}
+
+def reviewed_new_code(registries=None):
+    parts=[]
+    for filename,pins in NEW_REVIEWED.items():
+        source = registries[filename] if registries is not None else TextRegistry.load([ROOT/filename])
+        resolved=source.resolve_dependencies(pins)
+        if not resolved['ok'] or resolved['order']!=list(pins):
+            raise ValueError('Shooter dependencies changed or are unresolved; review required')
+        for sid,expected in pins.items():
+            skill=source.get_skill(sid);code=skill.fields.get('IMPLEMENTATION','')
+            if not skill.fields.get('LANGUAGE','').lower().startswith('javascript') or hashlib.sha256(code.encode()).hexdigest()!=expected:
+                raise ValueError(f'{sid} changed; review required')
+            parts.append('// Reviewed source: '+filename+' / '+sid+'\n'+code)
+    return '\n\n'.join(parts)
 
 
 def matches(message: str) -> bool:
@@ -80,21 +104,22 @@ def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str], str]
                 hashlib.sha256(code.encode()).hexdigest() != expected):
             raise ValueError(f'{sid} changed; review required')
         parts.append('// Original text skill: ' + sid + '\n' + code)
-    return list(REVIEWED), '\n\n'.join(parts)
+    return list(REVIEWED), '\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
 
-HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Survive three waves and defeat the boss. R restarts.</p><p id="status" aria-live="polite"></p><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="sound">Sound: off</button><p>On touchscreens, use the directional buttons at the bottom. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
-CSS = '''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#101b34;border:2px solid #64748b}button{font:inherit;padding:.65rem;margin:.6rem 0}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}'''
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Survive three waves and defeat the boss. R restarts.</p><p id="status" aria-live="polite"></p><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="sound">Sound: off</button><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
+CSS = '''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#101b34;border:2px solid #64748b}button{font:inherit;padding:.65rem;margin:.6rem 0}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}@media (any-pointer:coarse){#touch{display:block}}'''
 GLUE = r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status');
 const input=createInputMapper({left:['KeyA','ArrowLeft'],right:['KeyD','ArrowRight'],up:['KeyW','ArrowUp'],down:['KeyS','ArrowDown']});
 const touchParent=document.getElementById('touch');
+const joystick=isTouchDevice()?createVirtualJoystick(touchParent):null;
 const touch={left:createTouchButton(touchParent,'←',{right:'160px',bottom:'24px',size:'56px'}),
   right:createTouchButton(touchParent,'→',{right:'24px',bottom:'24px',size:'56px'}),
   up:createTouchButton(touchParent,'↑',{right:'92px',bottom:'90px',size:'56px'}),
   down:createTouchButton(touchParent,'↓',{right:'92px',bottom:'24px',size:'56px'})};
 let player,enemies,bullets,hostile,waves,weapon,invuln,combo,powerups,particles,outcome;
-let shake,hitstop,squash,banner,elapsed,bulletPool,telemetry,audio=null,soundEnabled=false;
+let shake,hitstop,squash,banner,elapsed,bulletPool,telemetry,spawnPending,spawnDelay,audio=null,soundEnabled=false;
 const soundButton=document.getElementById('sound');
 function resetGame(){
   player={x:360,y:210,radius:12,lives:5};enemies=[];bullets=[];hostile=[];
@@ -103,11 +128,30 @@ function resetGame(){
   weapon=createWeaponController({fireRate:6,magSize:18,reloadSec:.7});invuln=createInvulnTimer(1);
   combo=createComboSystem();powerups=createPowerupManager();particles=createParticleEmitter(160);outcome='playing';
   shake=createScreenShake();hitstop=createHitstop();squash=createSquashStretch();banner=createToastBanner();elapsed=0;
+  spawnPending=[];spawnDelay=0;
   waves=createWaveSpawner(3,1,(wave,i,count)=>{
-    const a=Math.PI*2*i/count,boss=wave===3 && i===0,hp=boss?180:28+wave*7;
-    enemies.push({x:360+Math.cos(a)*340,y:210+Math.sin(a)*240,vx:0,vy:0,maxSpeed:boss?38:55,
-      radius:boss?26:14,hp,maxHp:hp,boss,phases:boss?createBossPhaseController():null,shotTimer:1});
+    if(i!==0)return;
+    spawnPending=buildWaveSchedule({count,intervalSec:.2,startDelaySec:0,enemyType:'grunt'}).map(item=>({...item,wave,count}));
+    spawnDelay=spawnPending[0]?.delaySec||0;
   },2);
+}
+function spawnWaveEnemy({wave,index,count}){
+ const a=Math.PI*2*index/count,boss=wave===3 && index===0;
+ const archetype=boss?{type:'boss',hp:180,speed:38,radius:26,color:'#c084fc'}:pickWeightedEntry([
+  {type:'grunt',weight:5,hp:28+wave*7,speed:55,radius:14,color:'#fb7185'},
+  {type:'swift',weight:2,hp:20+wave*5,speed:78,radius:11,color:'#fbbf24'},
+  {type:'armored',weight:1,hp:52+wave*10,speed:38,radius:17,color:'#a78bfa'}]);
+ enemies.push({x:360+Math.cos(a)*340,y:210+Math.sin(a)*240,vx:0,vy:0,maxSpeed:archetype.speed,
+   radius:archetype.radius,hp:archetype.hp,maxHp:archetype.hp,type:archetype.type,color:archetype.color,
+   boss,phases:boss?createBossPhaseController():null,shotTimer:1});
+}
+function updateSpawns(dt){
+ if(!spawnPending.length)return;
+ spawnDelay-=dt;
+ while(spawnPending.length&&spawnDelay<=0){
+  spawnWaveEnemy(spawnPending.shift());
+  if(spawnPending.length)spawnDelay+=spawnPending[0].delaySec;
+ }
 }
 function hitPlayer(){if(!invuln.isInvulnerable()){player.lives--;invuln.trigger();shake.add(5);hitstop.trigger(.04);squash.setImpulse(1.3,.7);if(player.lives<=0){player.lives=0;outcome='lost';}}}
 function update(rawDt){
@@ -116,12 +160,14 @@ function update(rawDt){
   if(hitstop.update(dt))return;
   weapon.update(dt);invuln.update(dt);combo.update(dt);powerups.update(dt);particles.update(dt);
   let pad=null;try { if(typeof navigator!=='undefined')pad=readGamepadState(); } catch (_) { /* gamepad access may be blocked */ }
-  const dx=Number(input.isHeld('right')||touch.right.isDown())-Number(input.isHeld('left')||touch.left.isDown())+(pad?.lx || 0);
-  const dy=Number(input.isHeld('down')||touch.down.isDown())-Number(input.isHeld('up')||touch.up.isDown())+(pad?.ly || 0);
-  const direction=vec2Normalize({x:dx,y:dy});Object.assign(player,vec2Add(player,vec2Scale(direction,180*dt)));
+  const joy=joystick?applyDeadzone(joystick.getVector()):{x:0,y:0};
+  const direction=getUnifiedMove({left:input.isHeld('left')||touch.left.isDown(),right:input.isHeld('right')||touch.right.isDown(),
+    up:input.isHeld('up')||touch.up.isDown(),down:input.isHeld('down')||touch.down.isDown()},
+    {x:joy.x+(pad?.lx||0),y:joy.y+(pad?.ly||0)});
+  Object.assign(player,vec2Add(player,vec2Scale(direction,180*dt)));
   wrapScreenBounds(player,canvas.width,canvas.height,0);
-  if(waves.wave()>=3 && enemies.length===0){outcome='won';return;}
-  const started=waves.update(enemies.length,dt);if(started){banner.show('Wave '+waves.wave());if(waves.wave()===2)powerups.activate('spread',10);}
+  if(waves.wave()>=3 && enemies.length===0 && spawnPending.length===0){outcome='won';return;}
+  const started=waves.update(enemies.length+spawnPending.length,dt);updateSpawns(dt);if(started){banner.show('Wave '+waves.wave());if(waves.wave()===2)powerups.activate('spread',10);}
   let target=null,nearest=Infinity;
   for(const e of enemies){const d=vec2DistSq(e,player);if(d<nearest){nearest=d;target=e;}}
   if(target && weapon.tryFire()){
@@ -151,15 +197,15 @@ function update(rawDt){
     b.life-=dt;
     if(pointInCircle(b.x,b.y,player.x,player.y,player.radius+b.radius)){hitPlayer();b.life=0;}
   }
-  bullets=bullets.filter(b=>{const live=b.life>0 && b.x>=0 && b.y>=0 && b.x<=canvas.width && b.y<=canvas.height;if(!live)bulletPool.release(b);return live;});
-  hostile=hostile.filter(b=>b.life>0 && b.x>=0 && b.y>=0 && b.x<=canvas.width && b.y<=canvas.height);
+  compactAlive(bullets,b=>{const live=b.life>0 && b.x>=0 && b.y>=0 && b.x<=canvas.width && b.y<=canvas.height;if(!live)bulletPool.release(b);return live;});
+  compactAlive(hostile,b=>b.life>0 && b.x>=0 && b.y>=0 && b.x<=canvas.width && b.y<=canvas.height);
   for(const e of enemies)if(e.hp<=0){combo.registerHit(e.boss?500:100);particles.emit(e.x,e.y,12,{color:'#38bdf8'});if(soundEnabled && audio?.ctx)playNoiseBurst(audio.ctx,.08,.025);}
-  enemies=enemies.filter(e=>e.hp>0);input.endFrame();
+  compactAlive(enemies,e=>e.hp>0);input.endFrame();
 }
 function render(){
   ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#101b34';ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.save();ctx.translate(shake.x(),shake.y());
-  for(const e of enemies){ctx.fillStyle=e.boss?'#c084fc':'#fb7185';ctx.beginPath();ctx.arc(e.x,e.y,e.radius,0,Math.PI*2);ctx.fill();
+  for(const e of enemies){ctx.fillStyle=e.color||(e.boss?'#c084fc':'#fb7185');ctx.beginPath();ctx.arc(e.x,e.y,e.radius,0,Math.PI*2);ctx.fill();
     if(e.boss)drawRing(ctx,e.x,e.y,e.radius+5,'#fbbf24',2);}
   for(const b of bullets){ctx.fillStyle='#fde047';ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);ctx.fill();}
   for(const b of hostile){ctx.fillStyle='#f472b6';ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);ctx.fill();}
