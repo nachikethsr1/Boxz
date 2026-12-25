@@ -180,7 +180,8 @@ no allocation or performance improvement has been benchmarked.
 
 The arena shooter also uses a radial glow for its spread-fire power-up, a
 vignette, and an entity counter shown in its HUD. These visual effects have
-only been exercised with canvas stubs, not visually verified in a browser.
+been exercised in Node stubs and a Chromium gameplay smoke test, but not
+visually verified.
 
 ### Ten-file mobile edition
 
@@ -191,8 +192,8 @@ source-specific hash and dependency checks: `create_pause_toggle` controls
 pause/resume; `create_particle_burst` and `create_hit_flash` provide effects;
 `create_score_state`, `create_storage_slot`, and `create_action_registry`
 manage score/lives, browser-local best scores, and control dispatch. Their
-Node DOM/canvas-stub tests cover pause, restart and the effect trigger, not a
-real browser or device. The remaining 48 edition entries are not connected.
+Node DOM/canvas-stub tests cover pause, restart and the effect trigger; a
+separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 48 edition entries are not connected.
 `python -m boxz.skills.coverage` reports this edition separately from the
 earlier 219 entries.
 
@@ -209,12 +210,13 @@ extracts player, crate and goal markers, validating their counts at startup.
 
 The Minesweeper plan offers an 8-by-8 board, ten mines, a safe first reveal,
 flags, undo/redo and keyboard, button and swipe navigation. Its mine counter
-and win/loss checks use pinned snippets; Node-stub tests cover gameplay, not
-real-browser visuals or mobile-device input.
+and win/loss checks use pinned snippets; Node tests and Chromium smoke tests
+cover selected gameplay and emulated touch, not visual or physical-device QA.
 
 Racing projects velocity onto the rotated sideways axis and uses attached
 wheel positions to leave a bounded trail of skid marks during lateral slip.
-The effect is logic-tested in Node, not visually verified in a real browser.
+The effect is logic-tested in Node and smoke-tested in Chromium, but not
+visually verified.
 
 The shooter schedules staggered enemies within each wave. Pending spawns are
 counted when advancing waves and checking victory, so a cleared on-screen wave
