@@ -706,10 +706,12 @@ EXPLANATION:
 Avoids redrawing hundreds of static shapes every frame; blit the cache with one drawImage.
 IMPLEMENTATION:
 function bakeToOffscreenCanvas(width, height, drawFn) {
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 || width > 4096 || height > 4096 || typeof drawFn !== 'function') throw new RangeError('Invalid offscreen canvas');
   const off = document.createElement('canvas');
   off.width = width;
   off.height = height;
   const octx = off.getContext('2d');
+  if (!octx) throw new Error('Canvas 2D unavailable');
   drawFn(octx);
   return off;
 }

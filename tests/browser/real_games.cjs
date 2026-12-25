@@ -31,6 +31,7 @@ const urls = JSON.parse(process.argv[2]);
     await page.keyboard.press('y');assert(await page.evaluate('allGoalsCovered(goals,crates)'),'Sokoban redo restores push');
     await page.keyboard.press('z');await page.keyboard.press('ArrowUp');assert(!(await page.evaluate('history.canRedo()')),'new move clears redo');
     await page.goto(urls.blocks);await page.waitForSelector('canvas');
+    assert(await page.evaluate(`(() => {const cached=gridCache;if(!(cached instanceof HTMLCanvasElement))return false;gridCache=null;render();gridCache=cached;return true;})()`),'grid cache and direct-draw fallback both work');
     await page.selectOption('#speed','0.5');assert.equal(await page.evaluate('timeScaler.apply(1)'),.5,'slower option changes simulation time');
     const pieceX=await page.evaluate('px');await page.focus('#speed');await page.keyboard.press('ArrowLeft');
     assert.equal(await page.evaluate('px'),pieceX,'focused speed selector does not move the piece');

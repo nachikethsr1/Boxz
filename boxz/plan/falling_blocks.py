@@ -17,6 +17,7 @@ REVIEWED={
     'rotate_matrix_cw': '11fef28be5aa9f0a51aca7ca2515a1bc4c3fc2740db6eb7ea09d32052bf545cd',
     'seeded_rng_range': '3b1b4bcdbf16ea1e885f44b355aea92e37800fae4ffa7148790336d20bbda41f',
     'draw_outlined_rect': '06c2985d32bf9596e5f6a154ae5b7d54daed9484bf755d290107bf2669e6b621',
+    'render_offscreen_cache': 'eb7ea9479da5177cdc382d8d105c994dcae062b43fadb1be247336cd3a5b01cd',
     'draw_pixel_grid_overlay': 'cdb1cf11583ea536d844a33de357a88b3f3b28eeceb7f666a035bdf1cc5d4339',
     'create_game_state_machine': '90a5b8542dae701b884f263b3a7f86a627c933bf128a2aaf54a731d8d2dc888f',
     'create_screen_fade': '99fc33dae5809830d97b8ec62f0a12ef920383aafac297a5feda174badb8b2c3',
@@ -83,6 +84,8 @@ speedControl.addEventListener('change',()=>{const value=Number(speedControl.valu
 const shapes=[[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]],[[0,1,1],[1,1,0]],[[1,1,0],[0,1,1]]];
 const colors=['#38bdf8','#facc15','#c084fc','#fb923c','#60a5fa','#4ade80','#fb7185'];
 const COLS=10,ROWS=20,TILE=30;
+let gridCache=null;
+try{gridCache=bakeToOffscreenCanvas(canvas.width,canvas.height,c=>drawDebugGrid(c,canvas.width,canvas.height,TILE,'rgba(255,255,255,.08)'));}catch(_){}
 let board,piece,px,py,pieceId,score,lines,fallTime,fade,machine,shake,puffs,bus,effectsQueue,clearNotice,noticeTimer;
 const gameOverDialog=createModalOverlay(document.getElementById('game-shell'),'Game over','Restart',()=>act('restart'));
 function newPiece(){
@@ -128,7 +131,7 @@ function render(){
  const offset=shake.offset();ctx.save();ctx.translate(offset.x,offset.y);
  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(board[r][c])drawStyledBox(ctx,c*TILE,r*TILE,TILE,TILE,colors[board[r][c]-1]);
  for(let r=0;r<piece.length;r++)for(let c=0;c<piece[r].length;c++)if(piece[r][c]&&py+r>=0)drawStyledBox(ctx,(px+c)*TILE,(py+r)*TILE,TILE,TILE,colors[pieceId]);
- drawDebugGrid(ctx,canvas.width,canvas.height,TILE,'rgba(255,255,255,.08)');
+ if(gridCache)ctx.drawImage(gridCache,0,0);else drawDebugGrid(ctx,canvas.width,canvas.height,TILE,'rgba(255,255,255,.08)');
  for(const p of puffs){ctx.save();ctx.globalAlpha=easeCubicInOut(p.life/p.maxLife);ctx.fillStyle='#fef08a';ctx.beginPath();ctx.arc(p.x,p.y,p.radius,0,Math.PI*2);ctx.fill();ctx.restore();}
  ctx.restore();fade.draw(ctx,canvas.width,canvas.height);
  if(machine.current()==='paused')drawModalCard(ctx,canvas.width,canvas.height,'PAUSED','Press P or Pause to resume');

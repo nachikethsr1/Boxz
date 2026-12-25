@@ -2,10 +2,10 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert');
 class Target{constructor(){this.listeners={};this.textContent='';this.style={};this.children=[];this.open=false;}addEventListener(n,f){this.listeners[n]=f;}removeEventListener(n){delete this.listeners[n]}contains(){return true}setAttribute(n){if(n==='open')this.open=true}removeAttribute(n){if(n==='open')this.open=false}append(...children){this.children.push(...children)}appendChild(child){this.children.push(child)}showModal(){this.open=true}close(){this.open=false}focus(){}remove(){}}
 const win=new Target(),canvas=new Target(),status=new Target(),controls=new Target(),speed=new Target(),shell=new Target();
 const c2d=new Proxy({},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});canvas.width=300;canvas.height=600;canvas.getContext=()=>c2d;
-const nodes={game:canvas,status,controls,speed,'game-shell':shell};const context=vm.createContext({console,window:win,document:{getElementById:id=>nodes[id],createElement:()=>new Target()},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
+const nodes={game:canvas,status,controls,speed,'game-shell':shell};let cacheCount=0;const context=vm.createContext({console,window:win,document:{getElementById:id=>nodes[id],createElement:tag=>{const el=new Target();if(tag==='canvas'){cacheCount++;el.getContext=()=>c2d;}return el;}},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
 vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:3000});const read=x=>vm.runInContext(x,context,{timeout:3000});
-assert.equal(read('machine.current()'),'playing');
+assert.equal(read('machine.current()'),'playing');assert.equal(cacheCount,1,'grid is cached once');assert(read('gridCache!==null'));run('render();render()');assert.equal(cacheCount,1,'render reuses static grid');assert.throws(()=>run('bakeToOffscreenCanvas(0,10,()=>{})'),/Invalid/);
 speed.value='0.5';speed.listeners.change();assert.equal(read('timeScaler.apply(1)'),.5,'slow mode scales gameplay time');
 assert.throws(()=>run('timeScaler.setScale(NaN)'),/Invalid/);assert.throws(()=>run('timeScaler.apply(-1)'),/Invalid/);
 run('timeScaler.hitstop(.1)');assert.equal(read('timeScaler.apply(.05)'),0);assert.equal(read('timeScaler.apply(.05)'),0);assert.equal(read('timeScaler.apply(1)'),.5);
