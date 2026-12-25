@@ -29,7 +29,9 @@ REVIEWED={
 }
 
 
-NEW_REVIEWED = {'Performance Optimization Skill Library.txt': {
+NEW_REVIEWED = {'CSS Animations and Mobile UI Skill Library.txt': {
+    'create_modal_overlay': 'd310f82718360893edefb3d8156397e83348ad4111914247556ac4e0b020e4b8',
+}, 'Performance Optimization Skill Library.txt': {
     'budget_queue_flush': '9b67295679cf6077c1fb32e552e0a8bf3e4aff7dc3bdc70e38a22ea9f2cd0447',
     'clamp_max_entities': '03162aefda474d048cf615e8d1da012a48c550966d39bb2bbc7cc23f0617a6c6',
 }}
@@ -71,8 +73,8 @@ def reviewed_code(registry:TextRegistry|None=None)->tuple[list[str],str]:
         parts.append('// Original text skill: '+sid+'\n'+code)
     return list(REVIEWED),'\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
-HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Falling Blocks</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Falling Blocks</h1><p>Move with arrows, rotate with up, hard drop with space, pause with P and restart with R.</p><label>Game speed <select id="speed"><option value="1">Normal</option><option value="0.75">Slower</option><option value="0.5">Slowest</option></select></label><p id="status" aria-live="polite"></p><canvas id="game" width="300" height="600" aria-label="Falling blocks board"></canvas><div id="controls"><button data-action="left">←</button><button data-action="rotate">Rotate</button><button data-action="right">→</button><button data-action="down">↓</button><button data-action="drop">Drop</button><button data-action="pause">Pause</button><button data-action="restart">Restart</button></div></main><script src="game.js"></script></body></html>'''
-CSS='''*{box-sizing:border-box}body{background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif;margin:0}main{max-width:520px;margin:auto;padding:1rem}canvas{display:block;max-width:100%;height:auto;border:2px solid #64748b}button{font:inherit;padding:.6rem;margin:.2rem}#status{min-height:1.5em}'''
+HTML='''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Falling Blocks</title><link rel="stylesheet" href="style.css"></head><body><main id="game-shell"><h1>Falling Blocks</h1><p>Move with arrows, rotate with up, hard drop with space, pause with P and restart with R.</p><label>Game speed <select id="speed"><option value="1">Normal</option><option value="0.75">Slower</option><option value="0.5">Slowest</option></select></label><p id="status" aria-live="polite"></p><canvas id="game" width="300" height="600" aria-label="Falling blocks board"></canvas><div id="controls"><button data-action="left">←</button><button data-action="rotate">Rotate</button><button data-action="right">→</button><button data-action="down">↓</button><button data-action="drop">Drop</button><button data-action="pause">Pause</button><button data-action="restart">Restart</button></div></main><script src="game.js"></script></body></html>'''
+CSS='''*{box-sizing:border-box}body{background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif;margin:0}main{max-width:520px;margin:auto;padding:1rem}canvas{display:block;max-width:100%;height:auto;border:2px solid #64748b}button{font:inherit;padding:.6rem;margin:.2rem}dialog::backdrop{background:rgba(2,6,23,.75)}#status{min-height:1.5em}'''
 GLUE=r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status'),controls=document.getElementById('controls');
 const speedControl=document.getElementById('speed'),timeScaler=createTimeScaler();
@@ -81,12 +83,13 @@ const shapes=[[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,0,0],[1,1,1]],[[0,
 const colors=['#38bdf8','#facc15','#c084fc','#fb923c','#60a5fa','#4ade80','#fb7185'];
 const COLS=10,ROWS=20,TILE=30;
 let board,piece,px,py,pieceId,score,lines,fallTime,fade,machine,shake,puffs,bus,effectsQueue;
+const gameOverDialog=createModalOverlay(document.getElementById('game-shell'),'Game over','Restart',()=>act('restart'));
 function newPiece(){
  pieceId=Math.floor(randomFloat(0,shapes.length));piece=shapes[pieceId].map(row=>row.slice());px=Math.floor((COLS-piece[0].length)/2);py=0;
  if(!doesPieceFit(board,piece,px,py))machine.setState('gameover');
 }
 function initGame(){
- board=Array.from({length:ROWS},()=>Array(COLS).fill(0));score=0;lines=0;fallTime=0;fade=createScreenFade();
+ gameOverDialog.hide();board=Array.from({length:ROWS},()=>Array(COLS).fill(0));score=0;lines=0;fallTime=0;fade=createScreenFade();
  shake=createMicroShake();puffs=[];bus=createEventBus();effectsQueue=createWorkQueue(2,32);
  bus.on('linesCleared',count=>{lines+=count;score+=count*count*100;shake.add(3);effectsQueue.push(()=>{puffs.push(...spawnDustPuffs(canvas.width/2,canvas.height-20,8,60));capArraySize(puffs,160);});});
  newPiece();
@@ -107,7 +110,7 @@ function updatePlaying(dt){
 }
 machine=createGameStateMachine({
  playing:{enter:initGame,update:updatePlaying},playing_resume:{update:updatePlaying},paused:{},
- gameover:{enter(){fade.fadeOut(.4)},update(dt){fade.update(dt)}}
+ gameover:{enter(){fade.fadeOut(.4);gameOverDialog.show(`Game over — score ${score}`);},update(dt){fade.update(dt)}}
 },'playing');
 function act(action){
  if(action==='restart'){machine.setState('playing');return;}

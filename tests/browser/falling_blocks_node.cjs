@@ -1,8 +1,8 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-class Target{constructor(){this.listeners={};this.textContent='';}addEventListener(n,f){this.listeners[n]=f;}contains(){return true}}
-const win=new Target(),canvas=new Target(),status=new Target(),controls=new Target(),speed=new Target();
+class Target{constructor(){this.listeners={};this.textContent='';this.style={};this.children=[];this.open=false;}addEventListener(n,f){this.listeners[n]=f;}removeEventListener(n){delete this.listeners[n]}contains(){return true}setAttribute(n){if(n==='open')this.open=true}removeAttribute(n){if(n==='open')this.open=false}append(...children){this.children.push(...children)}appendChild(child){this.children.push(child)}showModal(){this.open=true}close(){this.open=false}focus(){}remove(){}}
+const win=new Target(),canvas=new Target(),status=new Target(),controls=new Target(),speed=new Target(),shell=new Target();
 const c2d=new Proxy({},{get:(o,k)=>o[k]||(()=>{}),set:(o,k,v)=>(o[k]=v,true)});canvas.width=300;canvas.height=600;canvas.getContext=()=>c2d;
-const nodes={game:canvas,status,controls,speed};const context=vm.createContext({console,window:win,document:{getElementById:id=>nodes[id]},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
+const nodes={game:canvas,status,controls,speed,'game-shell':shell};const context=vm.createContext({console,window:win,document:{getElementById:id=>nodes[id],createElement:()=>new Target()},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
 vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:3000});const read=x=>vm.runInContext(x,context,{timeout:3000});
 assert.equal(read('machine.current()'),'playing');
@@ -26,8 +26,8 @@ assert.throws(()=>run('createWorkQueue(0)'),/Invalid/);
 assert.throws(()=>run('effectsQueue.push(1)'),/function/);
 
 run('render(); for(let i=0;i<90;i++)machine.update(1/60)');assert.equal(read('puffs.length'),0,'expired particles are compacted');assert.equal(read('board[19].reduce((a,b)=>a+b,0)'),0,'full line clears');
-run('act("restart"); board[0]=Array(10).fill(1);newPiece()');assert.equal(read('machine.current()'),'gameover','blocked spawn ends game');
+run('act("restart"); board[0]=Array(10).fill(1);newPiece()');assert.equal(read('machine.current()'),'gameover','blocked spawn ends game');assert(read('gameOverDialog.el.open'),'game-over dialog opens');
 run('machine.update(.5);render()');assert(status.textContent.includes('Game over'));
-run('act("restart")');assert.equal(read('machine.current()'),'playing');assert.equal(read('score'),0);
+run('act("restart")');assert(!read('gameOverDialog.el.open'),'restart closes dialog');assert.equal(read('machine.current()'),'playing');assert.equal(read('score'),0);
 assert(controls.listeners.click && win.listeners.keydown);
 console.log('Falling blocks movement, rotation, pause, lines, game-over and restart passed');

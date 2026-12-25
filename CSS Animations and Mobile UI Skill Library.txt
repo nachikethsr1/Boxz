@@ -255,31 +255,34 @@ INPUTS: parent, title, buttonText, onAction
 OUTPUTS: { show(newTitle?), hide(), el }
 IMPLEMENTATION:
 function createModalOverlay(parent, title = 'GAME OVER', buttonText = 'PLAY', onAction = () => {}) {
-  const backdrop = document.createElement('div');
-  Object.assign(backdrop.style, {
-    position: 'fixed', inset: '0', display: 'none', placeItems: 'center',
-    background: 'rgba(2, 6, 23, 0.65)', backdropFilter: 'blur(4px)', zIndex: '30'
-  });
-  const card = document.createElement('div');
-  Object.assign(card.style, {
-    minWidth: '240px', padding: '24px', borderRadius: '16px', textAlign: 'center',
-    background: '#0f172a', border: '2px solid #38bdf8', color: '#f8fafc',
-    fontFamily: 'system-ui, sans-serif'
-  });
-  const h = document.createElement('h2');
-  h.style.margin = '0 0 16px';
-  h.textContent = title;
-  const btn = document.createElement('button');
-  btn.textContent = buttonText;
-  btn.className = 'game-btn';
-  btn.addEventListener('click', onAction);
-  card.append(h, btn);
-  backdrop.appendChild(card);
-  parent.appendChild(backdrop);
+  const dialog = document.createElement('dialog');
+  const heading = document.createElement('h2'), button = document.createElement('button');
+  heading.textContent = title; button.textContent = buttonText; button.type = 'button';
+  dialog.setAttribute('aria-label', title);
+  Object.assign(dialog.style, { maxWidth: 'min(90vw, 400px)', padding: '24px', borderRadius: '16px',
+    textAlign: 'center', background: '#0f172a', border: '2px solid #38bdf8', color: '#f8fafc',
+    fontFamily: 'system-ui, sans-serif' });
+  let previousFocus = null;
+  const activate = () => onAction();
+  button.addEventListener('click', activate);
+  dialog.append(heading, button); parent.appendChild(dialog);
   return {
-    el: backdrop,
-    show(newTitle) { if (newTitle) h.textContent = newTitle; backdrop.style.display = 'grid'; },
-    hide() { backdrop.style.display = 'none'; }
+    el: dialog,
+    show(newTitle) {
+      if (newTitle) { heading.textContent = newTitle; dialog.setAttribute('aria-label', newTitle); }
+      if (dialog.open) return;
+      previousFocus = document.activeElement;
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else { dialog.setAttribute('open', ''); dialog.setAttribute('role', 'dialog'); }
+      button.focus();
+    },
+    hide() {
+      if (dialog.open && typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+      if (previousFocus && previousFocus.isConnected && typeof previousFocus.focus === 'function') previousFocus.focus();
+      previousFocus = null;
+    },
+    destroy() { this.hide(); button.removeEventListener('click', activate); dialog.remove(); }
   };
 }
 USAGE:

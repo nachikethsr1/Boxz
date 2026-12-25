@@ -186,14 +186,14 @@ visually verified.
 ### Ten-file mobile edition
 
 The ten newer libraries are inventoried separately because 17 IDs overlap
-older libraries and may have incompatible implementations. Ninety-six of their 100
+older libraries and may have incompatible implementations. Ninety-seven of their 100
 entries are currently connected through fixed plans, with
 source-specific hash and dependency checks: `create_pause_toggle` controls
 pause/resume; `create_particle_burst` and `create_hit_flash` provide effects;
 `create_score_state`, `create_storage_slot`, and `create_action_registry`
 manage score/lives, browser-local best scores, and control dispatch. Their
 Node DOM/canvas-stub tests cover pause, restart and the effect trigger; a
-separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 4 edition entries are not connected.
+separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 3 edition entries are not connected.
 `python -m boxz.skills.coverage` reports this edition separately from the
 earlier 219 entries.
 
@@ -391,3 +391,5 @@ The racing HUD reports slip angle when drifting, including correct handling of r
 Falling-block line-clear effects are processed through a bounded per-frame queue; score updates remain immediate.
 
 Falling blocks offers user-selectable slower gameplay without slowing browser UI or input.
+
+Falling-block game-over uses a native dialog with a focused Restart button.

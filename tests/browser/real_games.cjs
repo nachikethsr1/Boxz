@@ -40,6 +40,13 @@ const urls = JSON.parse(process.argv[2]);
     assert.equal(queuedEffects.before.score,100,'score updates immediately');
     assert.equal(queuedEffects.before.pending,1);assert.equal(queuedEffects.paused,1,'pause retains work');
     assert.equal(queuedEffects.after,0);assert(queuedEffects.puffs>0,'resume renders queued effects');
+    await page.evaluate('board[0]=Array(10).fill(1);newPiece()');
+    const blockDialog=page.locator('dialog');assert(await blockDialog.isVisible(),'game-over dialog opens');
+    assert.equal(await blockDialog.getAttribute('aria-label'),'Game over — score 100');
+    assert.equal(await page.evaluate('document.activeElement.textContent'),'Restart','dialog focuses its restart button');
+    await page.keyboard.press('Enter');assert.equal(await page.evaluate('machine.current()'),'playing','dialog restart works with keyboard');
+    assert.equal(await blockDialog.isVisible(),false,'dialog closes on restart');
+
 
 
     await page.goto(urls.tower);await page.waitForSelector('canvas');
