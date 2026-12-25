@@ -163,8 +163,8 @@ brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
 brick-breaker additions have Node DOM/canvas-stub tests; a separate
 headless-Chromium smoke test now covers selected brick-breaker behavior, but
-not full visual verification. Coverage currently reports 183 of 219 older uploaded skills
-connected; 36 remain unconnected. This is not general skill composition.
+not full visual verification. Coverage currently reports 185 of 219 older uploaded skills
+connected; 34 remain unconnected. This is not general skill composition.
 
 The dungeon also uses pinned floating combat text and a directional damage
 indicator. These provide feedback during combat, not a full effects system.
@@ -185,14 +185,14 @@ only been exercised with canvas stubs, not visually verified in a browser.
 ### Ten-file mobile edition
 
 The ten newer libraries are inventoried separately because 17 IDs overlap
-older libraries and may have incompatible implementations. Forty-nine of their 100
+older libraries and may have incompatible implementations. Fifty-two of their 100
 entries are currently connected through fixed plans, with
 source-specific hash and dependency checks: `create_pause_toggle` controls
 pause/resume; `create_particle_burst` and `create_hit_flash` provide effects;
 `create_score_state`, `create_storage_slot`, and `create_action_registry`
 manage score/lives, browser-local best scores, and control dispatch. Their
 Node DOM/canvas-stub tests cover pause, restart and the effect trigger, not a
-real browser or device. The remaining 51 edition entries are not connected.
+real browser or device. The remaining 48 edition entries are not connected.
 `python -m boxz.skills.coverage` reports this edition separately from the
 earlier 219 entries.
 
@@ -275,3 +275,11 @@ Squash animation is disabled when reduced motion is preferred at game load.
 The plan supports the basic game only; it is not a general runner generator.
 Its generated game has also received a headless Chromium smoke test. This is not
 physical-device, comprehensive gameplay, accessibility or visual verification.
+
+Dungeon guards show a narrow beam toward a currently visible player; this is
+a sight-line cue, not a depiction of the entire detection area. The runner
+also animates its legs with a pinned frame animator, unless reduced motion is
+preferred.
+
+The runner has a text score badge alongside its canvas display. Its game-over
+status animation is disabled when reduced motion is preferred at load.

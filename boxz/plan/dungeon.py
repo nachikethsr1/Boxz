@@ -50,6 +50,7 @@ REVIEWED = {
     'create_weather_system': '3431c5a7c3990bce499871b5256e5fd285f8b2fb602ae89b64ae5cd9b2e5be20',
     'draw_floating_text': '0e23ab4cc2b300ea345b2bc53d3655a35a686edd6cae971ae2cee19e240eb365',
     'draw_damage_directional_arc': '094bfb14f70ca94a0fa62ac85d11963cf86c8e8d181745e3b25e46e05b35c0da',
+    'draw_line_of_sight_cone': '1c5874a1f3bda17f34a492d7b0b0cf6ce0232dc9ba4f474ed714afcc38736fb8',
     'draw_light_shafts': '5756c96897141126af4eb3058befad27435cb601337763c2cd4eeaa714659e72',
 }
 
@@ -232,6 +233,11 @@ function render(){
   if(!wall&&col===level.goal.col&&row===level.goal.row){c.fillStyle='#facc15';c.fillRect(x+8,y+8,16,16);}
   if(visible===1){c.fillStyle='rgba(0,0,0,.6)';c.fillRect(x,y,TILE,TILE);}
  });
+ // The narrow beam indicates an active unobstructed sight line, not the guard's full vision area.
+ if(guard.alive&&fog[guard.row]?.[guard.col]===2&&isInRange({x:guard.col,y:guard.row},{x:player.col,y:player.row},6)&&hasLineOfSightGrid(grid,guard.col,guard.row,player.col,player.row,64)){
+  const dx=player.col-guard.col,dy=player.row-guard.row;
+  drawVisionCone(ctx,(guard.col+.5)*TILE,(guard.row+.5)*TILE,Math.atan2(dy,dx),Math.hypot(dx,dy)*TILE,.12,'rgba(251,113,133,.25)');
+ }
  const entities=[{x:player.col*TILE,y:player.row*TILE,width:TILE,height:TILE,color:'#38bdf8'},
   ...(guard.alive&&fog[guard.row][guard.col]===2?[{x:guard.col*TILE,y:guard.row*TILE,width:TILE,height:TILE,color:'#fb7185'}]:[])];
  const view={x:cam.x-canvas.width/2,y:cam.y-canvas.height/2,width:canvas.width,height:canvas.height};

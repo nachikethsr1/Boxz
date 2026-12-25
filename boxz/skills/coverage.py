@@ -63,9 +63,10 @@ def report(registry: TextRegistry | None = None) -> dict:
         except (ValueError, KeyError) as exc:
             edition_problems.append(str(exc))
     if 'endless_runner' not in problems:
-        for name, pins in skill_runner.NEW_REVIEWED.items():
-            for sid in pins:
-                edition_connected.setdefault(f'{name}::{sid}', []).append('endless_runner')
+        for pinset in (skill_runner.NEW_REVIEWED, skill_runner.NEW_STYLE_REVIEWED):
+            for name, pins in pinset.items():
+                for sid in pins:
+                    edition_connected.setdefault(f'{name}::{sid}', []).append('endless_runner')
     if 'racing' not in problems:
         for name, pins in racing.NEW_REVIEWED.items():
             for sid in pins:

@@ -78,15 +78,28 @@ const urls = JSON.parse(process.argv[2]);
     await page.keyboard.press('Space');
     await page.waitForFunction("machine.current()==='playing' && player.y < ground-36",{timeout:3000});
     await page.waitForFunction('obstacles.length>0',{timeout:4000});
+    assert(await page.evaluate('runnerAnim.frame().col>=0 && runnerAnim.frame().col<4'),'runner animation advances within its clip');
     const beforeCoin=await page.evaluate('score.get().score');
     await page.evaluate('coins.push({x:player.x+14,y:player.y+18,radius:10,alive:true})');
     await page.waitForFunction('score.get().score >= '+(beforeCoin+25),{timeout:3000});
     await page.evaluate("obstacles.push(obstaclePool.get({id:ids.next(),x:player.x,y:player.y,width:28,height:36,alive:true}))");
     await page.waitForFunction("machine.current()==='over'",{timeout:3000});
+    assert((await page.locator('#hud').innerText()).includes('Score'),'DOM score badge is present');
+    assert(await page.locator('#status').evaluate(e=>e.classList.contains('anim-pop-in')),'game-over cue animates');
     const runnerBest=await page.evaluate('best');assert(runnerBest>0);
     await page.reload();assert.equal(await page.evaluate('best'),runnerBest,'runner high score survives reload');
     await page.click('#jump');await page.waitForFunction("machine.current()==='playing'");
     await page.click('#restart');assert.equal(await page.evaluate('machine.current()'),'ready');
+    await page.focus('#jump');await page.keyboard.press('Space');
+    await page.waitForFunction("machine.current()==='playing'",{timeout:2000});
+    await page.focus('#restart');await page.keyboard.press('Space');
+    assert.equal(await page.evaluate('machine.current()'),'ready','focused button Space keeps native activation');
+    await page.emulateMedia({reducedMotion:'reduce'});await page.reload();
+    assert.equal(await page.evaluate('reducedMotion'),true);
+    await page.evaluate("machine.set('playing');obstacles.push(obstaclePool.get({id:ids.next(),x:player.x,y:player.y,width:28,height:36,alive:true}))");
+    await page.waitForFunction("machine.current()==='over'",{timeout:2000});
+    assert.equal(await page.locator('#status').evaluate(e=>e.classList.contains('anim-pop-in')),false,'reduced motion disables game-over animation');
+    await page.emulateMedia({reducedMotion:'no-preference'});
 
     const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
     try {

@@ -38,3 +38,11 @@ def test_new_pin_fails_closed_and_not_counted(monkeypatch):
     coverage = report()
     assert 'endless_runner' in coverage['unavailable_plans']
     assert all('endless_runner' not in routes for routes in coverage['new_edition_connected'].values())
+
+
+def test_css_pin_rejects_changed_source():
+    registry = TextRegistry.load([ROOT / 'CSS Animations and Mobile UI Skill Library.txt'])
+    skill = registry.skills['css_keyframe_pop_in']
+    registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        skill_runner.reviewed_style_code(registry)

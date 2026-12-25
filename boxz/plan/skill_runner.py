@@ -12,12 +12,17 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
+    'create_sprite_animator': '8939d48fb46dd681a94ef7d0c6c68c6d41878addc2151c3dfb9d92f2758df455',
     'set_pixel_art_smoothing': '83c11256b324001a29832898140e3eb66af0473d27b019d024e5ea6cc69647b3',
     'smoothstep': '499180178e3af4f5f00312f3ab0ee6b8eedd8b9d715d4999ea02a10d482fc3b2',
     'draw_parallax_layer': 'ace8bad59512d9b9917b78758280a633f4b461d71241baf0c9c3e29a68f8db5e',
     'wrap_world_coord': '4a845a3f0786cb451dd79c4fb117b95b9f289c03a6120d3b9ca68b48ed866026',
 }
 NEW_REVIEWED = {
+    'CSS Animations and Mobile UI Skill Library.txt': {
+        'create_dom_hud_badge': 'f6970c0b5b2e28d87e4cd72fe66121b64ba4c7ea4df423cba808f15673aee41d',
+        'trigger_css_anim_once': '0bdf09bf0ee7fadc816df66261947d61fbd3aab951e3233313f7b5d2b98e7eee',
+    },
     '2D Physics and Collision Skill Library.txt': {
         'circle_vs_rect': 'b26b21e769b3f0251dc7dbb9e17240778ce6a7b42fd759997e2610b2e990a2be',
         'aabb_overlap': 'e742cc3cd9dcb95b7c1c520d824dbec42d1dd3e1de4a5f49a20931594aabe520',
@@ -66,6 +71,10 @@ NEW_REVIEWED = {
     },
 }
 
+NEW_STYLE_REVIEWED = {'CSS Animations and Mobile UI Skill Library.txt': {
+    'css_keyframe_pop_in': '71b6f51bb3395de4b662cd842b19bff935cc5a5dd567b70a2e35a824d09a973a',
+}}
+
 
 def matches(message: str) -> bool:
     text = re.sub(r'\s+(?:build|make|create)\s+(?:it|this|that)[.!?]*\s*$', '', message, flags=re.I)
@@ -90,7 +99,24 @@ def _resolve(registry, pins, source):
     return '\n\n'.join(parts)
 
 
+def reviewed_style_code(registry=None):
+    filename = 'CSS Animations and Mobile UI Skill Library.txt'
+    source = registry or TextRegistry.load([ROOT / filename])
+    pins = NEW_STYLE_REVIEWED[filename]
+    resolved = source.resolve_dependencies(pins)
+    if not resolved['ok'] or resolved['order'] != list(pins):
+        raise ValueError('Runner style dependencies changed or are unresolved; review required')
+    parts = []
+    for sid, expected in pins.items():
+        skill = source.get_skill(sid); code = skill.fields.get('IMPLEMENTATION', '')
+        if not skill.fields.get('LANGUAGE', '').lower().startswith('css') or hashlib.sha256(code.encode()).hexdigest() != expected:
+            raise ValueError(f'{sid} changed; review required')
+        parts.append(code)
+    return '\n'.join(parts)
+
+
 def reviewed_code(registry=None, registries=None):
+    reviewed_style_code()
     parts = [_resolve(registry or TextRegistry.load(), REVIEWED, 'older library')]
     for filename, pins in NEW_REVIEWED.items():
         source = registries[filename] if registries is not None else TextRegistry.load([ROOT / filename])
@@ -98,12 +124,13 @@ def reviewed_code(registry=None, registries=None):
     return '\n\n'.join(parts)
 
 
-HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Endless Runner</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Endless Runner</h1><p>Jump over obstacles and collect coins. Press Space, ↑, W or the Jump button. Press R to restart.</p><canvas id="game" width="720" height="360" aria-label="Endless runner game"></canvas><p id="status" aria-live="polite">Ready</p><button id="jump">Jump</button> <button id="restart">Restart</button></main><script src="game.js"></script></body></html>'''
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Endless Runner</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Endless Runner</h1><p>Jump over obstacles and collect coins. Press Space, ↑, W or the Jump button. Press R to restart.</p><canvas id="game" width="720" height="360" aria-label="Endless runner game"></canvas><p id="status" aria-live="polite">Ready</p><div id="hud" aria-label="Current score"></div><button id="jump">Jump</button> <button id="restart">Restart</button></main><script src="game.js"></script></body></html>'''
 CSS = '''*{box-sizing:border-box}body{font:16px system-ui;background:#172033;color:#f8fafc;margin:0}main{max-width:760px;margin:auto;padding:1rem}canvas{width:100%;height:auto;display:block;border-radius:8px;background:#93c5fd}button{font:inherit;padding:.75rem 1.25rem;touch-action:manipulation;cursor:pointer}'''
 JS = r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 const statusEl=document.getElementById('status');
 const W=canvas.width,H=canvas.height,ground=300;
+const scoreBadge=createHudBadge(document.getElementById('hud'),'Score',0);let shownScore=-1;
 const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
 setCrispPixelArt(ctx);
 const {canvas:skyline,ctx:skyctx}=createOffscreen(240,100);
@@ -113,6 +140,7 @@ const {canvas:hills,ctx:hillctx}=createOffscreen(240,90);hillctx.fillStyle='#86e
 const bestSlot=createStorageSlot('boxz-endless-runner-best',{best:0});
 let best=Math.max(0,safeNumber(bestSlot.load().best));
 const ids=createIdGen(),score=createGameState(),coyote=createCoyoteTime(.1),buffer=createInputBuffer(.12),squash=createSquashSpring(),spawnTimer=createTimer(1.4);
+const runnerAnim=createSpriteAnimator({run:{row:0,frames:4,fps:8,loop:true}});
 const obstaclePool=createPool(()=>({}), (obj,data)=>Object.assign(obj,data),8);
 const obstacles=[],coins=[];
 const events=createEventEmitter();let floating=createFloatingText();
@@ -121,7 +149,7 @@ let player,distance=0,speed=220,previousGround=true;
 const machine=createFSM({
   ready:{enter(){statusEl.textContent='Ready — jump to start.';}},
   playing:{enter(){statusEl.textContent='Running';}},
-  over:{enter(){statusEl.textContent=`Game over. Score ${score.get().score}. Best ${best}. Restart to play again.`;}}
+  over:{enter(){statusEl.textContent=`Game over. Score ${Math.floor(score.get().score)}. Best ${best}. Restart to play again.`;if(!reducedMotion)replayCssAnim(statusEl,'anim-pop-in');}}
 },'ready');
 function clearObstacles(){for(const item of obstacles)obstaclePool.release(item);obstacles.length=0;}
 function reset(){clearObstacles();coins.length=0;floating=createFloatingText();ids.reset();score.reset();distance=0;speed=220;
@@ -132,6 +160,7 @@ function restart(){reset();}
 function update(dt){
  if(!reducedMotion){squash.update(dt);floating.update(dt);}
  if(machine.current()!=='playing')return;
+ if(!reducedMotion&&player.onGround)runnerAnim.update(dt);
  coyote.update(player.onGround,dt);
  if(buffer.active() && coyote.ready()){player.vy=-560;player.onGround=false;coyote.consume();buffer.consume();if(!reducedMotion)squash.pop(.8,1.2);}
  buffer.update(dt);
@@ -157,6 +186,7 @@ function update(dt){
  compactAlive(coins,item=>item.alive);
 }
 function render(){
+ const points=Math.floor(score.get().score);if(points!==shownScore){scoreBadge.set(points);shownScore=points;}
  clearCanvas(ctx,W,H,'#bfdbfe');
  drawParallaxBand(ctx,skyline,distance,.2,W,ground-100,100);
  drawParallaxLayer(ctx,hills,distance,.4,ground-90,240,W);
@@ -165,7 +195,8 @@ function render(){
  for(const o of cullToView(obstacles,{x:0,y:0,viewW:W,viewH:H})){drawRoundRect(ctx,o.x,o.y,o.width,o.height,4,'#b91c1c');}
  for(const coin of coins)drawCircle(ctx,coin.x,coin.y,coin.radius,'#facc15','#a16207');
  if(!reducedMotion)floating.draw(ctx);
- const scale=reducedMotion?{scaleX:1,scaleY:1}:squash.scale();ctx.save();ctx.translate(player.x+player.width/2,player.y+player.height);ctx.scale(scale.scaleX,scale.scaleY);ctx.fillStyle='#1d4ed8';ctx.fillRect(-player.width/2,-player.height,player.width,player.height);drawCircle(ctx,6,-player.height+10,3,'#fff');ctx.restore();
+ const scale=reducedMotion?{scaleX:1,scaleY:1}:squash.scale();ctx.save();ctx.translate(player.x+player.width/2,player.y+player.height);ctx.scale(scale.scaleX,scale.scaleY);ctx.fillStyle='#1d4ed8';ctx.fillRect(-player.width/2,-player.height,player.width,player.height);drawCircle(ctx,6,-player.height+10,3,'#fff');
+ const leg=(reducedMotion||!player.onGround)?0:(runnerAnim.frame().col%2?3:-3);ctx.fillStyle='#172554';ctx.fillRect(-10,-5,7+leg,5);ctx.fillRect(3,-5,7-leg,5);ctx.restore();
  drawTextOutlined(ctx,`Score ${Math.floor(score.get().score)}  Best ${best}`,12,12);
  drawTextOutlined(ctx,'Speed',W-150,12,{size:14});drawBar(ctx,W-150,32,130,8,clamp((speed-220)/80,0,1),'#38bdf8');
 }
@@ -187,7 +218,7 @@ def build(workspace: Path) -> RunResult:
             raise ValueError('JavaScript syntax could not be verified: ' + str(syntax))
         workspace.mkdir(parents=True, exist_ok=True)
         path = Path(tempfile.mkdtemp(prefix='runner-', dir=str(workspace)))
-        for filename, content in {'index.html': HTML, 'style.css': CSS, 'game.js': js}.items():
+        for filename, content in {'index.html': HTML, 'style.css': CSS + '\n' + reviewed_style_code() + '\n@media (prefers-reduced-motion: reduce){.anim-pop-in{animation:none}}', 'game.js': js}.items():
             (path / filename).write_text(content, encoding='utf-8')
         result.project = SimpleNamespace(order=list(REVIEWED))
         result.path, result.ok, result.stage = path, True, 'assembled'

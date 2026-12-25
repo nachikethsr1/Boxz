@@ -83,6 +83,8 @@ restart.emit('click');
 // A directly adjacent guard damages the hero when alerted; moving into it attacks.
 run(`let p=findBfsPath(grid,player,level.goal);guard.col=p[1].col;guard.row=p[1].row;guard.hp=2;guard.alive=true;guard.engaged=true;memory.see(player.col,player.row);alert.update(true,2);`);
 const hp=read('player.hp');run('guardTurn()');assert.equal(read('player.hp'),hp-1);
+run(`let beamCalls=0;const originalBeam=drawVisionCone;drawVisionCone=(...args)=>{beamCalls++;return originalBeam(...args)};fog[guard.row][guard.col]=2;render()`);
+assert(read('beamCalls')>0,'guard draws beam when player is seen');
 const oldTexts=texts,oldStrokes=strokes;run('render()');assert(texts>oldTexts,'damage floating text rendered');assert(strokes>oldStrokes,'directional damage indicator rendered');
 run('update(1)');const expiredTexts=texts,expiredStrokes=strokes;run('render()');assert.equal(texts,expiredTexts,'floating text expires');assert.equal(strokes,expiredStrokes,'damage indicator expires');
 run('move(guard.col-player.col,guard.row-player.row)');assert.equal(read('guard.hp'),1);
