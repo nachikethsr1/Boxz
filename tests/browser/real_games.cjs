@@ -120,6 +120,11 @@ const urls = JSON.parse(process.argv[2]);
         {x:100,y:200,vx:0,vy:0,maxSpeed:50,radius:10,hp:100,type:'roamer',wanderAngle:0,wanderTimer:1}];
       update(.05);return enemies.map(e=>e.x);})()`);
     assert(ai.every(x=>x>100),'scout patrol and roamer wander in browser');
+    const barrierClear=await page.evaluate(`(() => {const b=barriers[0];
+      const p={x:b.x+b.width/2,y:b.y+b.height/2,radius:10,vx:1,vy:0};
+      actorAgainstBarriers(p);return !projectileHitsBarrier(p);})()`);
+    assert(barrierClear,'actors are pushed out of solid barriers in browser');
+
 
 
 

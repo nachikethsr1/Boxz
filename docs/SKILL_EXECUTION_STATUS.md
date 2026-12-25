@@ -163,8 +163,8 @@ brick collisions, scoring, lives, restart and win/loss. It uses reviewed
 physics and sports snippets with authored adapter code. The platformer and
 brick-breaker additions have Node DOM/canvas-stub tests; a separate
 headless-Chromium smoke test now covers selected brick-breaker behavior, but
-not full visual verification. Coverage currently reports 197 of 219 older uploaded skills
-connected; 22 remain unconnected. This is not general skill composition.
+not full visual verification. Coverage currently reports 198 of 219 older uploaded skills
+connected; 21 remain unconnected. This is not general skill composition.
 
 The dungeon also uses pinned floating combat text and a directional damage
 indicator. These provide feedback during combat, not a full effects system.
@@ -186,14 +186,14 @@ visually verified.
 ### Ten-file mobile edition
 
 The ten newer libraries are inventoried separately because 17 IDs overlap
-older libraries and may have incompatible implementations. Eighty-three of their 100
+older libraries and may have incompatible implementations. Eighty-four of their 100
 entries are currently connected through fixed plans, with
 source-specific hash and dependency checks: `create_pause_toggle` controls
 pause/resume; `create_particle_burst` and `create_hit_flash` provide effects;
 `create_score_state`, `create_storage_slot`, and `create_action_registry`
 manage score/lives, browser-local best scores, and control dispatch. Their
 Node DOM/canvas-stub tests cover pause, restart and the effect trigger; a
-separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 17 edition entries are not connected.
+separate Chromium smoke test covers selected gameplay, not physical devices. The remaining 16 edition entries are not connected.
 `python -m boxz.skills.coverage` reports this edition separately from the
 earlier 219 entries.
 
@@ -361,3 +361,6 @@ bounds touch; this includes large enemies and deduplicates query results. It
 remains a broad phase, followed by exact circle checks; no speedup is claimed.
 
 Some shooter enemies use bounded flock steering while pursuing the player.
+
+Shooter arenas contain solid barriers. Actors are pushed out of their bounds,
+projectiles stop on contact, and enemies steer around nearby barriers.

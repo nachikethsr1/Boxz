@@ -10,6 +10,7 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
+    'steer_avoid_circle_obstacles': 'e9259b470e0bfb195ceef2dc1d7a123586daf59654712991d2d2af46126c75e9',
     'boids_flocking_step': 'd978ad4d3dd44d00c7cdf7d2f02e6a03ee098aedea76d514d556be45140f1506',
     'create_fps_monitor': 'a9cae9bbbb4bfd4eff4ee4b5bd9a866b964177622f7236d76230a96c1d2b4649',
     'throttle_fixed_call': 'f445ced70391be96f18124ef5fa29d136d05e0b20d6565107446ac4c09ed37f3',
@@ -62,6 +63,7 @@ REVIEWED = {
 
 
 NEW_REVIEWED = {'2D Physics and Collision Skill Library.txt': {
+    'aabb_push_out': '5db2b247d5035f4b58a391482d24dfc04c4524bddea010d5ac665548e28e348d',
     'clamp_arena_bounds': '5c390c4b280ab594a92c63e41ebed6f1e7a281738678ca660e4fd84b61458e46',
     'circle_bounce_resolve': '3fe54dbd00d99967b4fc4040d6d985d27fcf4195659e961101db19ef9ac58655',
     'circle_overlap': 'a56bcbb2ebca82125f8d4b534367e6d723cbe7489161d5c5ee5a922058e5a8ea',
@@ -149,7 +151,7 @@ def reviewed_code(registry: TextRegistry | None = None) -> tuple[list[str], str]
     return list(REVIEWED), '\n\n'.join(parts)+'\n\n'+reviewed_new_code()
 
 
-HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Survive three waves and defeat the boss. P pauses and R restarts.</p><p id="status" aria-live="polite"></p><div id="health" class="hp-track" role="progressbar" aria-label="Lives" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5"><div id="health-fill" class="hp-fill"></div></div><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="pause" aria-pressed="false">Pause</button> <button id="sound">Sound: off</button> <button id="perf-toggle" aria-pressed="false">Show performance</button><p id="perf" hidden>Estimating frame rate…</p><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
+HTML = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boxz Arena Shooter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Arena Shooter</h1><p>Move with WASD or arrow keys; firing targets the nearest enemy automatically. Avoid the solid barriers, survive three waves and defeat the boss. P pauses and R restarts.</p><p id="status" aria-live="polite"></p><div id="health" class="hp-track" role="progressbar" aria-label="Lives" aria-valuemin="0" aria-valuemax="5" aria-valuenow="5"><div id="health-fill" class="hp-fill"></div></div><canvas id="game" width="720" height="420" aria-label="Top-down arcade shooter"></canvas><button id="restart">Restart</button> <button id="pause" aria-pressed="false">Pause</button> <button id="sound">Sound: off</button> <button id="perf-toggle" aria-pressed="false">Show performance</button><p id="perf" hidden>Estimating frame rate…</p><p>On touchscreens, use the directional buttons or the left joystick. A compatible gamepad's left stick can also move.</p><div id="touch"></div></main><script src="game.js"></script></body></html>'''
 CSS = '''*{box-sizing:border-box}body{margin:0;background:#0f172a;color:#f1f5f9;font:16px system-ui,sans-serif}main{max-width:760px;margin:auto;padding:1rem 1rem 150px}canvas{display:block;max-width:100%;height:auto;background:#101b34;border:2px solid #64748b}button{font:inherit;padding:.65rem;margin:.6rem 0}#status{min-height:1.5em}@media (hover:hover) and (pointer:fine){#touch{display:none}}@media (any-pointer:coarse){#touch{display:block}}'''
 GLUE = r'''
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=document.getElementById('status');
@@ -162,6 +164,16 @@ const background=createStaticLayerCache(canvas.width,canvas.height,(c,w,h)=>{
  drawBatchedRects(c,stars);
 });
 const enemyIndex=createSpatialHash(64);
+const barriers=[{x:235,y:95,width:48,height:48},{x:438,y:270,width:48,height:48}];
+const avoidanceBarriers=barriers.map(b=>({x:b.x+b.width/2,y:b.y+b.height/2,radius:Math.hypot(b.width,b.height)/2}));
+function actorAgainstBarriers(actor){
+ const body={x:actor.x-actor.radius,y:actor.y-actor.radius,width:actor.radius*2,height:actor.radius*2,vx:actor.vx||0,vy:actor.vy||0};
+ for(const barrier of barriers)resolveAabbStatic(body,barrier);
+ actor.x=body.x+actor.radius;actor.y=body.y+actor.radius;
+ if(Number.isFinite(actor.vx))actor.vx=body.vx;if(Number.isFinite(actor.vy))actor.vy=body.vy;
+}
+function projectileHitsBarrier(b){return barriers.some(r=>b.x+b.radius>r.x && b.x-b.radius<r.x+r.width && b.y+b.radius>r.y && b.y-b.radius<r.y+r.height);}
+
 const input=createInputMapper({left:['KeyA','ArrowLeft'],right:['KeyD','ArrowRight'],up:['KeyW','ArrowUp'],down:['KeyS','ArrowDown']});
 const touchParent=document.getElementById('touch');
 const joystick=isTouchDevice()?createVirtualJoystick(touchParent):null;
@@ -225,7 +237,7 @@ function update(rawDt){
     up:input.isHeld('up')||touch.up.isDown(),down:input.isHeld('down')||touch.down.isDown()},
     {x:joy.x+(pad?.lx||0),y:joy.y+(pad?.ly||0)});
   Object.assign(player,vec2Add(player,vec2Scale(direction,180*dt)));
-  wrapScreenBounds(player,canvas.width,canvas.height,0);
+  wrapScreenBounds(player,canvas.width,canvas.height,0);actorAgainstBarriers(player);
   if(waves.wave()>=3 && enemies.length===0 && spawnPending.length===0){outcome='won';return;}
   const started=waves.update(enemies.length+spawnPending.length,dt);updateSpawns(dt);if(started){banner.show('Wave '+waves.wave());if(waves.wave()===2)powerups.activate('spread',10);}
   let target=null,nearest=Infinity;
@@ -246,7 +258,9 @@ function update(rawDt){
     else if(e.type==='swift'||e.type==='scout'||e.type==='roamer')chaseTarget(e,player,e.maxSpeed,dt);
     else if(e.type==='armored' && fleeTarget(e,player,e.maxSpeed*.7,65,dt)){}
     else steerSeekArrive(e,player,e.boss?110:25,dt);
+    steerAvoidObstacles(e,avoidanceBarriers,75,180,dt);
     applySeparation(e,enemies,32,50,dt);
+    actorAgainstBarriers(e);
     if(e.type==='scout'||e.type==='roamer')keepInsideBounds(e,canvas.width,canvas.height,0);
     if(circleOverlap(player,e)){hitPlayer();resolveCircleCircle(player,e,0);}
     if(e.boss){
@@ -262,10 +276,12 @@ function update(rawDt){
   for(let i=0;i<enemies.length;i++)for(let j=i+1;j<enemies.length;j++){
     if(circleOverlap(enemies[i],enemies[j]))resolveCircleBounce(enemies[i],enemies[j],0);
   }
+  actorAgainstBarriers(player);for(const enemy of enemies)actorAgainstBarriers(enemy);
   enemyIndex.clear();for(const enemy of enemies)if(enemy.hp>0)enemyIndex.insert(enemy);
   for(const b of bullets){
     b.life-=dt;if(b.life<=0)continue;
     substepMotion(b,dt,4,()=>{
+      if(projectileHitsBarrier(b)){b.life=0;return false;}
       for(const e of enemyIndex.query(b)){if(e.hp>0 && circleOverlap(b,e)){
         e.hp-=b.damage;b.life=0;shake.add(.5);particles.emit(b.x,b.y,3,{color:'#fbbf24'});return false;}}
       return true;
@@ -274,7 +290,8 @@ function update(rawDt){
   for(const b of hostile){
     if(b.homing)updateHomingMissile(b,player,1.3,dt);else{b.x+=b.vx*dt;b.y+=b.vy*dt;}
     b.life-=dt;
-    if(pointInCircle(b.x,b.y,player.x,player.y,player.radius+b.radius)){hitPlayer();b.life=0;}
+    if(projectileHitsBarrier(b))b.life=0;
+    else if(pointInCircle(b.x,b.y,player.x,player.y,player.radius+b.radius)){hitPlayer();b.life=0;}
   }
   compactAlive(bullets,b=>{const live=b.life>0 && b.x>=0 && b.y>=0 && b.x<=canvas.width && b.y<=canvas.height;if(!live)bulletPool.release(b);return live;});
   compactAlive(hostile,b=>b.life>0 && b.x>=0 && b.y>=0 && b.x<=canvas.width && b.y<=canvas.height);
@@ -285,6 +302,7 @@ function render(){
   const now=performance.now();if(lastRender!==null){const dt=(now-lastRender)/1000;if(dt>0&&dt<1){fpsMonitor.tick(dt);refreshPerf(dt);}}lastRender=now;
   ctx.clearRect(0,0,canvas.width,canvas.height);background.draw(ctx);
   ctx.save();ctx.translate(shake.x(),shake.y());
+  for(const b of barriers){ctx.fillStyle='#475569';ctx.fillRect(b.x,b.y,b.width,b.height);ctx.strokeStyle='#94a3b8';ctx.strokeRect(b.x,b.y,b.width,b.height);}
   for(const e of enemies){ctx.fillStyle=e.color||(e.boss?'#c084fc':'#fb7185');ctx.beginPath();ctx.arc(e.x,e.y,e.radius,0,Math.PI*2);ctx.fill();
     if(e.boss)drawRing(ctx,e.x,e.y,e.radius+5,'#fbbf24',2);}
   for(const b of bullets){ctx.fillStyle='#fde047';ctx.beginPath();ctx.arc(b.x,b.y,b.radius,0,Math.PI*2);ctx.fill();}

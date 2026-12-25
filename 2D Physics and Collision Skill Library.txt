@@ -46,16 +46,16 @@ INPUTS: a, b ({ x, y, width, height, vx?, vy? })
 OUTPUTS: { x, y } | null
 IMPLEMENTATION:
 function resolveAabbStatic(a, b) {
-  const ox = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
-  const oy = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
-  if (ox <= 0 || oy <= 0) return null;
-  if (ox < oy) {
-    const dx = (a.x + a.width / 2 < b.x + b.width / 2) ? -ox : ox;
+  const left = a.x + a.width - b.x, right = b.x + b.width - a.x;
+  const up = a.y + a.height - b.y, down = b.y + b.height - a.y;
+  if (left <= 0 || right <= 0 || up <= 0 || down <= 0) return null;
+  // Minimum translation to an outside edge also handles complete containment.
+  const dx = left < right ? -left : right, dy = up < down ? -up : down;
+  if (Math.abs(dx) < Math.abs(dy)) {
     a.x += dx;
     if ('vx' in a) a.vx = 0;
     return { x: dx, y: 0 };
   }
-  const dy = (a.y + a.height / 2 < b.y + b.height / 2) ? -oy : oy;
   a.y += dy;
   if ('vy' in a) a.vy = 0;
   return { x: 0, y: dy };
