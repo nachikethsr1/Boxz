@@ -29,6 +29,7 @@ REVIEWED={
 
 
 NEW_REVIEWED = {'Performance Optimization Skill Library.txt': {
+    'budget_queue_flush': '9b67295679cf6077c1fb32e552e0a8bf3e4aff7dc3bdc70e38a22ea9f2cd0447',
     'clamp_max_entities': '03162aefda474d048cf615e8d1da012a48c550966d39bb2bbc7cc23f0617a6c6',
 }}
 
@@ -76,15 +77,15 @@ const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),status=
 const shapes=[[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]],[[0,1,1],[1,1,0]],[[1,1,0],[0,1,1]]];
 const colors=['#38bdf8','#facc15','#c084fc','#fb923c','#60a5fa','#4ade80','#fb7185'];
 const COLS=10,ROWS=20,TILE=30;
-let board,piece,px,py,pieceId,score,lines,fallTime,fade,machine,shake,puffs,bus;
+let board,piece,px,py,pieceId,score,lines,fallTime,fade,machine,shake,puffs,bus,effectsQueue;
 function newPiece(){
  pieceId=Math.floor(randomFloat(0,shapes.length));piece=shapes[pieceId].map(row=>row.slice());px=Math.floor((COLS-piece[0].length)/2);py=0;
  if(!doesPieceFit(board,piece,px,py))machine.setState('gameover');
 }
 function initGame(){
  board=Array.from({length:ROWS},()=>Array(COLS).fill(0));score=0;lines=0;fallTime=0;fade=createScreenFade();
- shake=createMicroShake();puffs=[];bus=createEventBus();
- bus.on('linesCleared',count=>{lines+=count;score+=count*count*100;shake.add(3);puffs.push(...spawnDustPuffs(canvas.width/2,canvas.height-20,8,60));capArraySize(puffs,160);});
+ shake=createMicroShake();puffs=[];bus=createEventBus();effectsQueue=createWorkQueue(2,32);
+ bus.on('linesCleared',count=>{lines+=count;score+=count*count*100;shake.add(3);effectsQueue.push(()=>{puffs.push(...spawnDustPuffs(canvas.width/2,canvas.height-20,8,60));capArraySize(puffs,160);});});
  newPiece();
 }
 function lockPiece(){
@@ -96,7 +97,7 @@ function lockPiece(){
 }
 function stepDown(){if(doesPieceFit(board,piece,px,py+1)){py++;return true;}lockPiece();return false;}
 function updatePlaying(dt){
- shake.update(dt);for(const p of puffs){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.radius+=p.growth*dt;}
+ effectsQueue.flush();shake.update(dt);for(const p of puffs){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.radius+=p.growth*dt;}
  compactArrayInPlace(puffs,p=>p.life>0);
  fallTime+=dt;const speed=Math.max(.12,.65-Math.floor(lines/10)*.05);
  if(fallTime>=speed){fallTime=0;stepDown();}

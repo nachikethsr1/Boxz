@@ -308,15 +308,22 @@ DEPENDS_ON: NONE
 INPUTS: maxPerFrame (default 4)
 OUTPUTS: { push(fn), flush(), pending() }
 IMPLEMENTATION:
-function createWorkQueue(maxPerFrame = 4) {
+function createWorkQueue(maxPerFrame = 4, maxPending = 128) {
+  if (!Number.isSafeInteger(maxPerFrame) || maxPerFrame < 1 ||
+      !Number.isSafeInteger(maxPending) || maxPending < 1) throw new RangeError('Invalid work queue limits');
   const q = [];
   return {
-    push(fn) { q.push(fn); },
+    push(fn) {
+      if (typeof fn !== 'function') throw new TypeError('Work must be a function');
+      if (q.length >= maxPending) return false;
+      q.push(fn); return true;
+    },
     flush() {
       let n = 0;
       while (q.length && n < maxPerFrame) { q.shift()(); n++; }
       return n;
     },
+    clear() { q.length = 0; },
     pending: () => q.length
   };
 }

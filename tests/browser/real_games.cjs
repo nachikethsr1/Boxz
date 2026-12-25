@@ -29,6 +29,13 @@ const urls = JSON.parse(process.argv[2]);
     await page.focus('[data-action="pause"]');await page.keyboard.press('Space');
     assert.equal(await page.evaluate('machine.current()'),'paused','Space activates falling-block pause');
     await page.keyboard.press('Enter');assert.equal(await page.evaluate('machine.current()'),'playing_resume','Enter resumes via button');
+    const queuedEffects=await page.evaluate(`(() => {act('pause');bus.emit('linesCleared',1);const before={score,pending:effectsQueue.pending(),puffs:puffs.length};
+      machine.update(.1);const paused=effectsQueue.pending();act('pause');machine.update(0);
+      return {before,paused,after:effectsQueue.pending(),puffs:puffs.length};})()`);
+    assert.equal(queuedEffects.before.score,100,'score updates immediately');
+    assert.equal(queuedEffects.before.pending,1);assert.equal(queuedEffects.paused,1,'pause retains work');
+    assert.equal(queuedEffects.after,0);assert(queuedEffects.puffs>0,'resume renders queued effects');
+
 
     await page.goto(urls.tower);await page.waitForSelector('canvas');
     await page.focus('#game');await page.keyboard.press('Enter');

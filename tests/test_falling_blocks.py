@@ -32,10 +32,11 @@ def test_falling_blocks_through_planner_in_node_stub(tmp_path):
     assert result.returncode==0,result.stdout+result.stderr
 
 
-def test_particle_cap_source_pin_fails_closed():
+@pytest.mark.parametrize('skill_id', ['clamp_max_entities', 'budget_queue_flush'])
+def test_particle_cap_source_pin_fails_closed(skill_id):
     registries={name:TextRegistry.load([falling_blocks.ROOT/name]) for name in falling_blocks.NEW_REVIEWED}
     registry=registries['Performance Optimization Skill Library.txt']
-    skill=registry.skills['clamp_max_entities']
+    skill=registry.skills[skill_id]
     registry.skills[skill.id]=replace(skill,fields={**skill.fields,'IMPLEMENTATION':'changed'})
     with pytest.raises(ValueError,match='review required'):
         falling_blocks.reviewed_new_code(registries=registries)
