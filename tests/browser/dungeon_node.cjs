@@ -1,6 +1,6 @@
 // Node stubs only: not a browser, canvas, visual or touchscreen test.
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-class Target{constructor(){this.listeners={};this.style={};this.children=[];this.textContent='';}addEventListener(n,fn){(this.listeners[n] ||= new Set()).add(fn)}removeEventListener(n,fn){this.listeners[n]?.delete(fn)}emit(n,e={}){for(const fn of [...(this.listeners[n]||[])])fn(e)}appendChild(el){this.children.push(el)}setPointerCapture(){}remove(){}}
+class Target{constructor(){this.listeners={};this.style={};this.children=[];this.textContent='';}addEventListener(n,fn){(this.listeners[n] ||= new Set()).add(fn)}removeEventListener(n,fn){this.listeners[n]?.delete(fn)}emit(n,e={}){for(const fn of [...(this.listeners[n]||[])])fn(e)}appendChild(el){this.children.push(el)}setPointerCapture(){}setAttribute(){}remove(){}}
 const win=new Target(),canvas=new Target(),restart=new Target(),status=new Target(),touch=new Target(),seed=new Target(),save=new Target(),load=new Target();seed.value='boxz';
 let gradients=0,composites=0,texts=0,strokes=0;
 const c2d=new Proxy({createRadialGradient(){gradients++;return {addColorStop(){}}},createLinearGradient(){gradients++;return {addColorStop(){}}},drawImage(){composites++;},fillText(){texts++;},stroke(){strokes++;}},
@@ -10,10 +10,16 @@ const nodes={game:canvas,status,restart,touch,seed,save,load};
 const context=vm.createContext({console,window:win,document:{getElementById:id=>nodes[id],createElement:tag=>tag==='canvas'?{width:0,height:0,getContext:()=>c2d}:new Target()},requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}});
 vm.runInContext(fs.readFileSync(process.argv[2],'utf8'),context,{timeout:3000});
 const run=x=>vm.runInContext(x,context,{timeout:10000});const read=x=>vm.runInContext(x,context,{timeout:10000});
-assert.equal(touch.children.length,4);assert.equal(read('level.stage'),1);
+assert.equal(touch.children.length,1,'one D-pad container');assert.equal(touch.children[0].children.length,9,'D-pad has a three by three layout');assert.equal(read('level.stage'),1);
 assert(gradients>0&&composites>0,'lighting layers are invoked');
 assert(read('findBfsPath(grid,player,level.goal).length')>1,'exit is reachable');
 assert(read('fog[player.row][player.col]')===2,'player reveals tiles');
+// Pointer cancellation, blur, and short taps are represented safely.
+const dpadRight=touch.children[0].children[5];
+dpadRight.emit('pointerdown',{pointerId:11,preventDefault(){}});win.emit('pointercancel',{pointerId:11});
+assert(read('dpad.state().right'),'short tap is buffered until handled');run('dpad.endFrame()');assert(!read('dpad.state().right'),'cancel releases held direction');
+dpadRight.emit('pointerdown',{pointerId:12,preventDefault(){}});win.emit('blur');assert(!read('dpad.state().right'),'blur clears pending and held directions');
+
 // Minimap pointer conversion and route use only explored floor tiles.
 run(`guard.alive=false;let mapNeighbor=getOpenNeighbors(grid,player.col,player.row)[0];
  let mx=MAP_X+((mapNeighbor.c+.5)*TILE-Math.round(mapCamera.x))*MAP_SCALE;

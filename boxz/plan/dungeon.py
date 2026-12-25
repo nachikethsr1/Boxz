@@ -39,7 +39,6 @@ REVIEWED = {
     'compute_chunk_coords': 'ce0fb3efe7a1c1dc5f86bb03cfb26ed43847b9ea0774ddeac0ff32b28f400cdf',
     'cull_visible_entities': '84c395d77088d5a73b75b24aa60e103e71c9889aad76f8369741d7f9f5654ac2',
     'create_input_mapper': '678d0ffc70263c4ad4fe1fff5eb29b889bdd15c4b0dc9b8455ef37f73564e757',
-    'create_touch_button': '8053d152be117f6c46c09fafb77acdb42206ed279f883a64f885f4de9bdc5f53',
     'create_fixed_timestep_loop': '2742998d6dfbebcc3fa5fc00f9113f5846ad6e487d15755763ab9963faae2df3',
     'save_load_storage': '7abd73e0828cbb7347a859d55b8d7d22fbe9341abc40d7330af15bd7c759b445',
     'migrate_save_data': '7177fb64e5f54a619d488eee361e71efa192dd91749ac383ffe77de65f19d213',
@@ -61,6 +60,8 @@ NEW_REVIEWED = {'AI and Game Logic Skill Library.txt': {
     'ai_bfs_grid_path': '95b633a7664d0d3420b3520922bb841f7fee3c9c73af8eed733eb0b2bc788ff7',
     'ai_in_range': 'ddbbafe4e08ec23a433ac05c10d5f93fd269b15a0ea7d368fa57f6ec3716c561',
     'create_grid_neighbors': '7acdd6247480404368da2a974e94e0c9f9fbcf4d843f844bbddd6ed93bc848c6',
+}, 'Mobile Controls and Touch Skill Library.txt': {
+    'create_dpad_controls': '9574d38462d13bdf45d176818efb660aa67c13e23c205bcb92f279762e262955',
 }, 'JS Fundamentals and Math Skill Library.txt': {
     'remove_from_array': 'c40143bd0d68d5876832c83033aba01d3d3bd6466673320153f93d0cea9775f0',
 }, 'Game Loops and Rendering Skill Library.txt': {
@@ -122,8 +123,7 @@ let input=createInputMapper(bindings), seedFocused=false;
 seedEl.addEventListener('focus',()=>{seedFocused=true;input.destroy();});
 seedEl.addEventListener('blur',()=>{if(seedFocused){seedFocused=false;input=createInputMapper(bindings);}});
 const touchParent=document.getElementById('touch');
-const touch={left:createTouchButton(touchParent,'←',{right:'160px',bottom:'24px',size:'56px'}),right:createTouchButton(touchParent,'→',{right:'24px',bottom:'24px',size:'56px'}),
- up:createTouchButton(touchParent,'↑',{right:'92px',bottom:'90px',size:'56px'}),down:createTouchButton(touchParent,'↓',{right:'92px',bottom:'24px',size:'56px'})};
+const dpad=createTouchDpad(touchParent);
 const COLS=30,ROWS=20,TILE=32;
 let levels,level,grid,fog,player,guard,noise,memory,alert,outcome,moveCooldown,activeSeed,notice='';
 let darkness,fogBands,embers,sceneTime,facingAngle,combatText,hitIndicator,gems,gemsCollected,mapCamera,waypoint,route;
@@ -185,7 +185,7 @@ function loadLevel(){
  embers=createWeatherSystem('ember',18,canvas.width,canvas.height);
  updateFogOfWar(fog,[{col:player.col,row:player.row,vision:5}]);
 }
-function resetGame(){activeSeed=(seedEl.value||'boxz').slice(0,60);levels=createLevelRegistry([makeLevel(activeSeed,1),makeLevel(activeSeed,2)]);outcome='playing';notice='';gemsCollected=0;loadLevel();}
+function resetGame(){dpad.endFrame();activeSeed=(seedEl.value||'boxz').slice(0,60);levels=createLevelRegistry([makeLevel(activeSeed,1),makeLevel(activeSeed,2)]);outcome='playing';notice='';gemsCollected=0;loadLevel();}
 function saveFloor(){
  notice=saveSlot.save({version:1,seed:activeSeed,stage:level.stage})?'Floor saved.':'Could not save in this browser.';
 }
@@ -255,9 +255,11 @@ function update(dt){
  sceneTime+=dt;fogBands.update(dt);embers.update(dt);combatText.update(dt);hitIndicator.update(dt);
  if(outcome!=='playing')return;moveCooldown=Math.max(0,moveCooldown-dt);
  if(moveCooldown===0){
-  const left=input.isHeld('left')||touch.left.isDown(),right=input.isHeld('right')||touch.right.isDown(),up=input.isHeld('up')||touch.up.isDown(),down=input.isHeld('down')||touch.down.isDown();
+  const touch=dpad.state();
+  const left=input.isHeld('left')||touch.left,right=input.isHeld('right')||touch.right,up=input.isHeld('up')||touch.up,down=input.isHeld('down')||touch.down;
   const dx=Number(right)-Number(left),dy=Number(down)-Number(up);
   if(dx||dy){move(dx,dx?0:dy);moveCooldown=.14;}
+  dpad.endFrame();
  }
  input.endFrame();
 }

@@ -243,7 +243,8 @@ OUTPUTS: { state(), destroy() }
 IMPLEMENTATION:
 function createTouchDpad(parent, opts = {}) {
   const state = { up: false, down: false, left: false, right: false };
-  const wrap = document.createElement('div');
+  const pressed = { up: false, down: false, left: false, right: false };
+  const wrap = document.createElement('div'), cleanup = [];
   Object.assign(wrap.style, {
     position: 'fixed', left: opts.left || '18px', bottom: opts.bottom || '22px',
     display: 'grid', gridTemplateColumns: 'repeat(3, 46px)', gap: '4px', zIndex: '20'
@@ -254,24 +255,46 @@ function createTouchDpad(parent, opts = {}) {
     null, { label: '▼', key: 'down' }, null
   ];
   for (const c of cells) {
-    const slot = document.createElement('div');
+    const slot = document.createElement(c ? 'button' : 'div');
     if (c) {
-      slot.textContent = c.label;
+      slot.type = 'button'; slot.textContent = c.label;
+      slot.setAttribute('aria-label', c.key[0].toUpperCase() + c.key.slice(1));
+      slot.setAttribute('data-control', 'dpad-' + c.key);
       Object.assign(slot.style, {
-        width: '46px', height: '46px', borderRadius: '10px', display: 'grid',
+        width: '46px', height: '46px', padding: '0', borderRadius: '10px', display: 'grid',
         placeItems: 'center', background: 'rgba(15,23,42,0.72)', color: '#fff',
         border: '1px solid rgba(255,255,255,0.4)', touchAction: 'none', userSelect: 'none'
       });
-      slot.addEventListener('pointerdown', (e) => { e.preventDefault(); state[c.key] = true; });
-      const off = () => { state[c.key] = false; };
-      slot.addEventListener('pointerup', off);
-      slot.addEventListener('pointercancel', off);
-      slot.addEventListener('pointerleave', off);
+      let active = null;
+      const down = e => {
+        if (active !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        e.preventDefault(); active = e.pointerId; state[c.key] = true; pressed[c.key] = true;
+        try { slot.setPointerCapture(e.pointerId); } catch (_) {}
+      };
+      const up = e => { if (e.pointerId === active) { active = null; state[c.key] = false; } };
+      const blur = () => { active = null; state[c.key] = false; pressed[c.key] = false; };
+      const click = e => { if (e.detail === 0) pressed[c.key] = true; };
+      slot.addEventListener('pointerdown', down);
+      slot.addEventListener('lostpointercapture', up);
+      slot.addEventListener('click', click);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+      window.addEventListener('blur', blur);
+      cleanup.push(() => {
+        blur(); slot.removeEventListener('pointerdown', down); slot.removeEventListener('lostpointercapture', up);
+        slot.removeEventListener('click', click); window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up); window.removeEventListener('blur', blur);
+      });
     }
     wrap.appendChild(slot);
   }
   parent.appendChild(wrap);
-  return { state: () => ({ ...state }), destroy: () => wrap.remove() };
+  return {
+    state: () => ({ up: state.up || pressed.up, down: state.down || pressed.down,
+                    left: state.left || pressed.left, right: state.right || pressed.right }),
+    endFrame() { for (const key of Object.keys(pressed)) pressed[key] = false; },
+    destroy() { for (const fn of cleanup) fn(); wrap.remove(); }
+  };
 }
 USAGE:
 const d = dpad.state();

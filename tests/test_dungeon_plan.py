@@ -55,3 +55,12 @@ def test_minimap_renderer_pin_fails_closed():
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(ValueError, match='review required'):
         dungeon.reviewed_new_code(registries=registries)
+
+
+def test_dpad_source_pin_fails_closed():
+    registries = {name: TextRegistry.load([dungeon.ROOT / name]) for name in dungeon.NEW_REVIEWED}
+    registry = registries['Mobile Controls and Touch Skill Library.txt']
+    skill = registry.skills['create_dpad_controls']
+    registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
+    with pytest.raises(ValueError, match='review required'):
+        dungeon.reviewed_new_code(registries=registries)
