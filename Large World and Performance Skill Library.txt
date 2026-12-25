@@ -281,22 +281,26 @@ OUTPUTS: { push(taskFn), flush(limit), pending() }
 EXPLANATION:
 Spreads queued tasks across frames so large batches never freeze a single frame.
 IMPLEMENTATION:
-function createBudgetQueue(maxPerFrame = 6) {
+function createBudgetQueue(maxPerFrame = 6, maxPending = 128) {
+  if (!Number.isSafeInteger(maxPerFrame) || maxPerFrame < 1 || !Number.isSafeInteger(maxPending) || maxPending < 1) throw new RangeError('Invalid queue size');
   const queue = [];
   return {
     push(fn) {
-      if (typeof fn === 'function') queue.push(fn);
+      if (typeof fn !== 'function') throw new TypeError('Task must be a function');
+      if (queue.length >= maxPending) return false;
+      queue.push(fn); return true;
     },
     flush(limit = maxPerFrame) {
+      if (!Number.isSafeInteger(limit) || limit < 0) throw new RangeError('Invalid task limit');
       let ran = 0;
-      const cap = Math.max(1, limit);
-      while (queue.length > 0 && ran < cap) {
+      while (queue.length > 0 && ran < limit) {
         const fn = queue.shift();
         fn();
         ran += 1;
       }
       return ran;
     },
+    clear() { queue.length = 0; },
     pending: () => queue.length
   };
 }

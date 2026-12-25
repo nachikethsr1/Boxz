@@ -10,6 +10,7 @@ from ..skills.text_registry import ROOT, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
+    'create_budgeted_queue': '776cef7999778c7bbcdce99b58d7083c0e211f9c8832884e9e1ad9a507f81255',
     'steer_avoid_circle_obstacles': 'e9259b470e0bfb195ceef2dc1d7a123586daf59654712991d2d2af46126c75e9',
     'boids_flocking_step': 'd978ad4d3dd44d00c7cdf7d2f02e6a03ee098aedea76d514d556be45140f1506',
     'create_fps_monitor': 'a9cae9bbbb4bfd4eff4ee4b5bd9a866b964177622f7236d76230a96c1d2b4649',
@@ -182,14 +183,14 @@ const touch={left:createTouchButton(touchParent,'←',{right:'160px',bottom:'24p
   up:createTouchButton(touchParent,'↑',{right:'92px',bottom:'90px',size:'56px'}),
   down:createTouchButton(touchParent,'↓',{right:'92px',bottom:'24px',size:'56px'})};
 let player,enemies,bullets,hostile,waves,weapon,invuln,combo,powerups,particles,outcome;
-let shake,hitstop,squash,banner,elapsed,bulletPool,telemetry,spawnPending,spawnDelay,audio=null,soundEnabled=false,paused=false;
+let shake,hitstop,squash,banner,elapsed,bulletPool,telemetry,spawnPending,spawnDelay,effectsQueue,audio=null,soundEnabled=false,paused=false;
 const soundButton=document.getElementById('sound'),pauseButton=document.getElementById('pause');
 const scenes=createSceneStack();
 const pauseScene={render(c){c.save();c.fillStyle='rgba(2,6,23,.7)';c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle='#f8fafc';c.font='bold 28px system-ui';c.textAlign='center';c.fillText('PAUSED',canvas.width/2,canvas.height/2);c.restore();}};
 function resetGame(){
   if(paused){scenes.pop();paused=false;pauseButton.setAttribute('aria-pressed','false');pauseButton.textContent='Pause';}
   player={x:360,y:210,radius:12,lives:5};enemies=[];bullets=[];hostile=[];
-  telemetry=createTelemetryCounter();
+  telemetry=createTelemetryCounter();effectsQueue=createBudgetQueue(4,48);
   bulletPool=createObjectPool(()=>({}),(obj,source)=>{for(const key of Object.keys(obj))delete obj[key];Object.assign(obj,source);},32);
   weapon=createWeaponController({fireRate:6,magSize:18,reloadSec:.7});invuln=createInvulnTimer(1);
   combo=createComboSystem();powerups=createPowerupManager();particles=createParticleEmitter(160);outcome='playing';
@@ -225,12 +226,13 @@ function updateSpawns(dt){
   if(spawnPending.length)spawnDelay+=spawnPending[0].delaySec;
  }
 }
+function queueEffect(x,y,count,color){return effectsQueue.push(()=>particles.emit(x,y,count,{color}));}
 function hitPlayer(){if(!invuln.isInvulnerable()){player.lives--;invuln.trigger();shake.add(5);hitstop.trigger(.04);squash.setImpulse(1.3,.7);if(player.lives<=0){player.lives=0;outcome='lost';}}}
 function update(rawDt){
   const dt=clampDeltaTime(rawDt,.05);if(outcome!=='playing')return;
   elapsed+=dt;shake.update(dt);squash.update(dt);banner.update(dt);
   if(hitstop.update(dt))return;
-  weapon.update(dt);invuln.update(dt);combo.update(dt);powerups.update(dt);particles.update(dt);
+  effectsQueue.flush();weapon.update(dt);invuln.update(dt);combo.update(dt);powerups.update(dt);particles.update(dt);
   let pad=null;try { if(typeof navigator!=='undefined')pad=readGamepadState(); } catch (_) { /* gamepad access may be blocked */ }
   const joy=joystick?applyDeadzone(joystick.getVector()):{x:0,y:0};
   const direction=getUnifiedMove({left:input.isHeld('left')||touch.left.isDown(),right:input.isHeld('right')||touch.right.isDown(),
@@ -283,7 +285,7 @@ function update(rawDt){
     substepMotion(b,dt,4,()=>{
       if(projectileHitsBarrier(b)){b.life=0;return false;}
       for(const e of enemyIndex.query(b)){if(e.hp>0 && circleOverlap(b,e)){
-        e.hp-=b.damage;b.life=0;shake.add(.5);particles.emit(b.x,b.y,3,{color:'#fbbf24'});return false;}}
+        e.hp-=b.damage;b.life=0;shake.add(.5);queueEffect(b.x,b.y,3,'#fbbf24');return false;}}
       return true;
     });
   }
@@ -295,7 +297,7 @@ function update(rawDt){
   }
   compactAlive(bullets,b=>{const live=b.life>0 && b.x>=0 && b.y>=0 && b.x<=canvas.width && b.y<=canvas.height;if(!live)bulletPool.release(b);return live;});
   compactAlive(hostile,b=>b.life>0 && b.x>=0 && b.y>=0 && b.x<=canvas.width && b.y<=canvas.height);
-  for(const e of enemies)if(e.hp<=0){combo.registerHit(e.boss?500:100);particles.emit(e.x,e.y,12,{color:'#38bdf8'});if(soundEnabled && audio?.ctx)playNoiseBurst(audio.ctx,.08,.025);}
+  for(const e of enemies)if(e.hp<=0){combo.registerHit(e.boss?500:100);queueEffect(e.x,e.y,12,'#38bdf8');if(soundEnabled && audio?.ctx)playNoiseBurst(audio.ctx,.08,.025);}
   compactAlive(enemies,e=>e.hp>0);input.endFrame();
 }
 function render(){

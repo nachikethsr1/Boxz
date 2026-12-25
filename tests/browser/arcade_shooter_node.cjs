@@ -66,6 +66,13 @@ run(`resetGame();waves={wave:()=>1,update:()=>false};
 enemies=[{x:110,y:100,vx:0,vy:0,maxSpeed:1,radius:2,hp:50,boss:false}];
 bullets.push(bulletPool.acquire({x:100,y:100,vx:380,vy:0,life:1,radius:1,damage:14}));update(.05)`);
 assert.equal(read('enemies[0].hp'),36,'substepping detects a small target between frame endpoints');
+assert.equal(read('effectsQueue.pending()'),1,'projectile impact schedules particles');
+run('let effectCalls=[];particles.emit=(...args)=>effectCalls.push(args);update(.01)');assert.equal(read('effectCalls.length'),1,'next update emits queued impact particles');
+run('for(let i=0;i<60;i++)queueEffect(i,0,3,"red")');assert.equal(read('effectsQueue.pending()'),48,'visual backlog is bounded');
+run('update(.01)');assert.equal(read('effectsQueue.pending()'),44,'per-update work is bounded');
+assert.throws(()=>run('createBudgetQueue(0)'),/Invalid/);assert.throws(()=>run('effectsQueue.flush(-1)'),/Invalid/);
+run('resetGame()');assert.equal(read('effectsQueue.pending()'),0,'restart drops stale effects');
+
 run(`let blocked={x:barriers[0].x+24,y:barriers[0].y+24,radius:10,vx:10,vy:0};actorAgainstBarriers(blocked)`);
 assert(!read('projectileHitsBarrier({x:blocked.x,y:blocked.y,radius:10})'),'actor is pushed outside solid barrier');
 assert.throws(()=>run('resolveAabbStatic({x:0,y:0,width:NaN,height:2},{x:0,y:0,width:2,height:2})'),/Invalid/);
