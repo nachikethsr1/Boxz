@@ -81,6 +81,23 @@ class PlannerAdapter:
 
     def handle(self, message: str, context: Optional[Mapping[str, Any]] = None
                ) -> PlannerReply:
+        # Until a planner can verify every custom requirement against the
+        # chosen skills, never replace a remembered design with a generic game.
+        design = (context or {}).get("game_design")
+        if isinstance(design, Mapping) and design.get("notes"):
+            preface = ""
+            try:
+                from ..nlp.definitions import interpret_building_defense
+                source = " ".join(str(note.get("text", "")) for note in design["notes"])
+                if interpret_building_defense(source):
+                    preface = "I understand that you want a game about protecting a building from enemy units. "
+            except (OSError, UnicodeError, ValueError):
+                pass
+            return PlannerReply(handled=True, outcome="unsupported", text=(
+                preface + "I have saved your game-design notes, but I can't yet build "
+                "this design reliably or verify that my available skills cover it. "
+                "I won't substitute a generic game or claim the design was built. "
+                "We need to review the requirements and connect the missing parts first."))
         # A single reviewed city prototype, not a general executor for the text
         # library. Keep its unsupported requirements explicit and never fall
         # through to an unrelated game when this route cannot satisfy them.

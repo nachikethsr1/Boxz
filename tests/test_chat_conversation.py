@@ -124,30 +124,30 @@ def test_pronoun_resolves_to_the_current_villain(engine):
         "the dragon was replaced; answering about it would be a memory failure"
 
 
-def test_explicit_build_does_build(engine):
+def test_unverified_design_is_not_reported_as_built(engine):
+    for text in SCRIPT[1:7]:
+        reply = _reply(engine, text)
+    assert reply.finish_reason == "conversation_unsupported"
+    assert engine.dialogue.state.stage == "specifying"
+    assert engine.dialogue.state.design.active
+
+
+def test_interrupt_keeps_discussion_after_unverified_build(engine):
     for text in SCRIPT[1:7]:
         _reply(engine, text)
-    assert engine.dialogue.state.stage == "building"
-
-
-def test_interrupt_pauses_building(engine):
-    """A user who asks to stop and explain is not mid-build any more."""
-    for text in SCRIPT[1:7]:
-        _reply(engine, text)
-    assert engine.dialogue.state.stage == "building"
-
+    assert engine.dialogue.state.stage == "specifying"
     reply = _reply(engine, SCRIPT[7])
     assert "robot" in reply.text.lower()
     assert reply.finish_reason == "conversation_explain"
-    assert engine.dialogue.state.stage != "building", \
-        "an interrupt has to leave the build"
+    assert engine.dialogue.state.stage != "building"
 
 
-def test_build_is_asked_for_again_after_an_interrupt(engine):
+def test_retry_does_not_bypass_unverified_design_guard(engine):
     for text in SCRIPT[1:8]:
         _reply(engine, text)
     reply = _reply(engine, "ok go ahead")
-    assert engine.dialogue.state.stage == "building"
+    assert reply.finish_reason == "conversation_unsupported"
+    assert engine.dialogue.state.stage == "specifying"
 
 
 def test_full_script_produces_eight_replies(engine):

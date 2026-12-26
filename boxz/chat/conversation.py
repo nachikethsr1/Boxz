@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .memory import MemoryItem, MemoryStore
+from .design_notebook import DesignNotebook
 
 __all__ = [
     "MODES",
@@ -341,6 +342,7 @@ class ConversationTurn:
     understanding: Any = None
     #: Definition candidates are lexical evidence, not a verified plan.
     definition_reading: Optional[Dict[str, Any]] = None
+    design_notebook: Optional[Dict[str, Any]] = None
     #: Memory items this turn created or changed.
     remembered: List[MemoryItem] = field(default_factory=list)
     reply: Any = None
@@ -361,6 +363,7 @@ class ConversationTurn:
                 "removed_villains": list(self.removed_villains),
                 "ambiguous": self.ambiguous,
                 "definition_reading": self.definition_reading,
+                "design_notebook": self.design_notebook,
                 "understanding": (self.understanding.to_dict()
                                   if self.understanding is not None else None),
                 "reply": (self.reply.to_dict()
@@ -383,6 +386,7 @@ class ConversationState:
     #: What the conversation should do next, in the state's own words.
     next_action: str = "reply"
     memory: MemoryStore = field(default_factory=MemoryStore)
+    design: DesignNotebook = field(default_factory=DesignNotebook)
     #: Ids of the last few turns, so a caller can trace a claim to a turn.
     turns: List[int] = field(default_factory=list)
     #: The antagonists the user has designed, in the order they were added.
@@ -555,7 +559,7 @@ class ConversationState:
                 "turns": list(self.turns),
                 "villains": [v.to_dict() for v in self.villains],
                 "active_villain": self.active_villain,
-                "memory": self.memory.to_dict()}
+                "memory": self.memory.to_dict(), "design": self.design.to_dict()}
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "ConversationState":
@@ -570,6 +574,7 @@ class ConversationState:
             turns=[int(t) for t in (data.get("turns") or [])],
         )
         state.memory = MemoryStore.from_dict(data.get("memory") or {})
+        state.design = DesignNotebook.from_dict(data.get("design") or {})
         state.villains = [Villain.from_dict(v)
                           for v in (data.get("villains") or [])]
         state.active_villain = str(data.get("active_villain") or "")
@@ -582,3 +587,6 @@ class ConversationState:
         self.next_action = "reply"
         self.turns.clear()
         self.memory.clear()
+        self.design.clear()
+        self.villains.clear()
+        self.active_villain = ""

@@ -230,6 +230,11 @@ class ConversationEngine:
                context: Optional[Mapping[str, Any]] = None) -> ConversationTurn:
         """Process one user turn.  Always answers; never raises on bad input."""
         state = self.state
+        # An explicit new-game request starts a separate design rather than
+        # leaking previous confirmed requirements into the new game.
+        from .design_notebook import _NEW
+        if state.design.active and _NEW.search(message or ""):
+            state.reset()
         turn_no = state.memory.next_turn()
         state.turns.append(turn_no)
 
@@ -245,6 +250,24 @@ class ConversationEngine:
             turn.definition_reading = interpret_request(message)
         except (OSError, UnicodeError, ValueError):
             turn.trace.append("definition reference unavailable or invalid")
+        game_context = bool(state.project or any(role == "user" and re.search(r"\bgame\b", text, re.I)
+                                                 for role, text, _ in state.memory.recent))
+        language_reading = (understanding.to_dict(include_trace=False)
+                            if hasattr(understanding, "to_dict") else None)
+        design_added = state.design.record(message, turn_no, turn.definition_reading,
+                                           game_context=game_context,
+                                           language=language_reading)
+        turn.design_notebook = state.design.to_dict()
+        if design_added:
+            turn.trace.append("design statement saved verbatim; interpretation is not verified")
+            # Description turns may be misclassified as casual by the older
+            # language layer. A direct game build still proceeds to the guard.
+            from .design_notebook import _BUILD_REQUEST
+            if _BUILD_REQUEST.search(message):
+                mode = turn.mode = "build"
+            elif mode == "casual":
+                turn.trace.append("design notebook responds to an otherwise-casual statement")
+                mode = turn.mode = "discuss"
         state.mode = mode
 
         # 1. remember what this turn said, before deciding what to do with it.
@@ -901,6 +924,22 @@ class ConversationEngine:
             # conversation state exists to prevent.
             return self._build(message, turn, context)
 
+        if turn.design_notebook and turn.design_notebook.get("notes"):
+            notes = turn.design_notebook["notes"]
+            if (notes[-1].get("turn") == turn.turn and
+                    "design notebook responds to an otherwise-casual statement" in turn.trace):
+                return "proceed", ("I've saved that in the game-design notes. "
+                                   "I can remember the wording, but the design and "
+                                   "skill support have not been fully verified yet.")
+            if re.search(r"\b(?:what|how|summari[sz]e|describe)\b", message, re.I) and re.search(r"\b(?:game|design|block|brick|bullet|upgrade|damage)\b", message, re.I):
+                current_damage = next((a for a in reversed(turn.design_notebook["attributes"])
+                                       if a.get("key") == "bullet_damage" and a.get("current")), None)
+                latest = (f" Your latest stated bullet damage is {current_damage['value']}."
+                          if current_damage else "")
+                return "proceed", ("Here are the design notes I have, in your words (older notes may be revised): " +
+                                   " ".join(note["text"] for note in notes[-5:]) + latest +
+                                   " I haven't verified a complete interpretation yet.")
+
         clarification = getattr(understanding, "clarification", None)
         # A turn that *states a decision* is not asking for help: "the villain is
         # a dragon" has no action verb, so the LUE offers an open "tell me a bit
@@ -968,7 +1007,7 @@ class ConversationEngine:
                 message = city_request
                 bare_it = None
                 turn.trace.append("city request restored from the format-choice context")
-        if bare_it and not self.state.project and not self.state.decided:
+        if bare_it and not self.state.project and not self.state.decided and not self.state.design.active:
             # "build it" with nothing yet to build.  Ask, and say what is
             # missing rather than inventing a project.
             turn.trace.append("'it' has no antecedent; nothing to build yet")
@@ -983,6 +1022,8 @@ class ConversationEngine:
             message = summary
         ctx = dict(context)
         ctx.update(self.state.planner_context())
+        if self.state.design.active:
+            ctx["game_design"] = self.state.design.to_dict()
         if turn.definition_reading is not None:
             ctx["definition_reading"] = turn.definition_reading
         if self.state.villains:
@@ -1011,6 +1052,8 @@ class ConversationEngine:
                             f"{type(exc).__name__}: {exc}")
         turn.reply = reply
         if getattr(reply, "outcome", "") == "unsupported":
+            if self.state.design.active:
+                self.state.stage = turn.stage = "specifying"
             turn.trace.append("recognized request, but no matching reviewed build is available")
             return "chat", getattr(reply, "text", "")
         for question in self.state.open_questions:

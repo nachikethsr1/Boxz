@@ -122,9 +122,9 @@ def trace(reply: Any) -> TurnTrace:
         record = tools.get("conversation") if isinstance(tools, dict) else None
         if isinstance(record, dict):
             action = str(record.get("action") or "")
-        if action == "build":
+        plan = record.get("reply") if isinstance(record, dict) else None
+        if action == "build" or isinstance(plan, dict):
             tool_name = "conversation+planner"
-            plan = record.get("reply") if isinstance(record, dict) else None
             if isinstance(plan, dict) and plan.get("outcome"):
                 handoff = str(plan["outcome"])
         else:

@@ -405,8 +405,10 @@ class ChatEngine:
             self.last_plan = (turn.reply.to_dict()
                               if hasattr(turn.reply, "to_dict") else None)
         self._record_turn(user_message, turn.text)
+        finish = ("conversation_unsupported" if getattr(getattr(turn, "reply", None), "outcome", "") == "unsupported"
+                  else f"conversation_{turn.mode}")
         return ChatReply(text=turn.text, tokens_generated=0, seconds=0.0,
-                         finish_reason=f"conversation_{turn.mode}",
+                         finish_reason=finish,
                          prompt_tokens=0, prompt="",
                          tools={"conversation": self.last_conversation})
 

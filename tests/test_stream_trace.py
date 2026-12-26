@@ -113,32 +113,22 @@ def test_streaming_discussion_uses_conversation_state(engine, cfg):
 
 
 # -------------------------------------------- 3. streaming build handoff
-def test_streaming_build_handoff_preserves_confirmed_requirements(tiny, cfg):
-    model, tok = tiny
+def test_streaming_build_handoff_preserves_unverified_design(tiny, cfg):
     script = ["I want to make a game.", DISCUSSION, REQUIREMENT]
-
     buffered, chunks, final = _both(tiny, cfg, script, "Cool, let's build it.")
     assert final is not None
-    # A build handoff is the conversation layer deciding *and* a tool composing:
-    # it is not a model turn, and the trace must say both halves.
-    assert final["trace"]["source"] == CONVERSATION, final["trace"]
+    assert final["trace"]["source"] == CONVERSATION
     assert final["trace"]["model_invoked"] is False
-    assert final["trace"]["conversation_action"] == "build"
-    assert final["trace"]["handoff_outcome"] == "verified", \
-        "the trace must report what the planner did with the handoff"
+    assert final["trace"]["conversation_action"] == "chat"
+    assert final["trace"]["handoff_outcome"] == "unsupported"
     assert final["trace"]["tool"] == "conversation+planner"
     assert buffered.trace["source"] == final["trace"]["source"]
-
-    # The confirmed requirement survived the streamed conversation into the
-    # build.  The reply text is a summary and does not name the villain, so read
-    # the plan it produced: the villain skill is in it, configured as a robot.
-    plan = final["tools"]["conversation"]["reply"]
-    assert plan["outcome"] == "verified"
-    skills = plan["decision"]["blueprint"]["skills"]
-    villain = next((s for s in skills if s["id"] == "villain"), None)
-    assert villain is not None, f"no villain skill in {[s['id'] for s in skills]}"
-    assert villain["params"].get("kind") == "robot", \
-        f"the streamed requirement did not reach the build: {villain['params']}"
+    conversation = final["tools"]["conversation"]
+    assert conversation["reply"]["outcome"] == "unsupported"
+    assert conversation["reply"]["run"] is None
+    notes = conversation["design_notebook"]["notes"]
+    assert any("adventure" in note["text"] for note in notes)
+    assert any("robot" in note["text"] for note in notes)
 
 
 def test_streaming_does_not_mutate_conversation_state_twice(tiny, cfg):
