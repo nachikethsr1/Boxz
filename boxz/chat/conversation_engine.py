@@ -46,7 +46,7 @@ from .conversation import (
     _GIVE_ABILITY,
     _GIVE_HEALTH,
     _INSTEAD_OF,
-    _INTENT_ONLY,
+    _INTENT_ONLY, _OPEN_GAME_DISCUSSION,
     _MAKE_BOSS,
     _PRONOUN_PROPERTY,
     _REMOVE_VILLAIN,
@@ -278,6 +278,9 @@ class ConversationEngine:
             from .design_notebook import _BUILD_REQUEST
             if _BUILD_REQUEST.search(message):
                 mode = turn.mode = "build"
+            elif _INTENT_ONLY.search(message) and re.search(r"\b(?:in|for)\s+(?:that|it)\b", message, re.I):
+                mode = turn.mode = "discuss"
+                turn.trace.append("saved the stated game idea without starting a build")
             elif mode == "casual":
                 turn.trace.append("design notebook responds to an otherwise-casual statement")
                 mode = turn.mode = "discuss"
@@ -356,6 +359,8 @@ class ConversationEngine:
             if "explain" in low:
                 return "explain", "the user interrupted to ask for an explanation"
             return "question", "the user paused the build to ask something"
+        if _OPEN_GAME_DISCUSSION.fullmatch(text):
+            return "plan", "the user wants to discuss a game idea"
         if _BUILD_NOW.search(low) and not _REVISION.search(low) \
                 and not _INTENT_ONLY.search(low) \
                 and not _PRONOUN_PROPERTY.search(low):
@@ -911,7 +916,8 @@ class ConversationEngine:
         remembering it as open would leave the state asking a question nobody
         ever saw.
         """
-        if understanding is None or turn.mode == "casual":
+        if (understanding is None or turn.mode == "casual" or
+                "saved the stated game idea without starting a build" in turn.trace):
             return
         clarification = getattr(understanding, "clarification", None)
         question = getattr(clarification, "question", "") if clarification else ""
@@ -1029,6 +1035,17 @@ class ConversationEngine:
             # conversation state exists to prevent.
             return self._build(message, turn, context)
 
+        if _OPEN_GAME_DISCUSSION.fullmatch(message):
+            return "proceed", "Sure! What kind of game do you want to make?"
+        if re.search(r"\b(?:didn'?t|did not|haven'?t|have not)\s+(?:even\s+)?(?:tell|say|describe)\b.*\b(?:what|game|idea)\b", message, re.I):
+            return "proceed", "You're right—tell me what you want the game to be, and I won't start building yet."
+        if ("saved the stated game idea without starting a build" in turn.trace
+                and turn.design_notebook):
+            if re.search(r"\btower[ -]defen[cs]e\b", message, re.I) and re.search(r"\b(?:i|me|player)\b[^.?!]{0,50}\benemy\b", message, re.I):
+                return "proceed", ("I've saved your idea for a tower-defense game where you are the enemy. "
+                                   "What would you control as the enemy, and what would you be trying to do?")
+            return "proceed", ("I've saved that game idea in your words. "
+                               "What would you like the player to do?")
         if turn.design_notebook and turn.design_notebook.get("notes"):
             notes = [n for n in turn.design_notebook["notes"] if not n.get("withdrawn")]
             if (notes and notes[-1].get("turn") == turn.turn and
@@ -1264,12 +1281,10 @@ class ConversationEngine:
             return "Later! Come back when you want to build something."
         if re.search(r"\b(?:thanks|thank you|thx)\b", low):
             return "Any time."
-        if re.search(r"\b(?:hi|hey|hello|yo|sup|what'?s up)\b", low):
-            topic = self.state.topic
-            if topic:
-                return (f"Hey! We were on the {topic} game -- want to keep "
-                        f"going with it?")
-            return "Hey! What are you in the mood to make?"
+        if re.search(r"\bhow(?:'s| is| are) (?:it going|you)(?: doing)?\b", low):
+            return "I'm doing well, thanks for asking! How are you?"
+        if re.search(r"\b(?:hi|hey|hello|yoo*|sup|what'?s up)\b", low):
+            return "Hey! Good to see you. What's on your mind?"
         if re.search(r"\b(?:nice|awesome|cool|ok|okay|sure|alright|haha|lol)\b", low):
             return "Cool."
         return "Got it."

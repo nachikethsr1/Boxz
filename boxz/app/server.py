@@ -40,7 +40,7 @@ from urllib.parse import urlparse
 from ..config import GenerationConfig, load_json
 from ..backends import get_backend
 from ..chat.engine import ChatEngine
-from ..chat.conversation import _BUILD_NOW, _REVISION, _INTENT_ONLY, _PRONOUN_PROPERTY
+from ..chat.conversation import _BUILD_NOW, _REVISION, _INTENT_ONLY, _PRONOUN_PROPERTY, _OPEN_GAME_DISCUSSION
 from ..training.checkpoint import load_checkpoint
 
 __all__ = ["BoxzApp", "serve"]
@@ -152,6 +152,8 @@ class BoxzApp:
         from ..chat.design_notebook import parse_note_edit
         if parse_note_edit(message) is not None:
             return message, None
+        if _INTENT_ONLY.search(message) or _OPEN_GAME_DISCUSSION.fullmatch(message):
+            return message, None
         is_confirm = bool(_BUILD_CONFIRM.search(message))
         # Mirror the conversation layer's explicit-build rule so those requests
         # cannot reach the planner without a format, even if the target is new.
@@ -159,7 +161,9 @@ class BoxzApp:
                               and not _INTENT_ONLY.search(message)
                               and not _PRONOUN_PROPERTY.search(message))
         refers_to_current = bool(re.search(r"\b(?:build|make|create|start)\s+(?:it|this|that|the game|the project)\b", message, re.I))
-        new_request = is_coding_request(message) and not (self.output_format and refers_to_current)
+        new_request = (is_coding_request(message) and not _INTENT_ONLY.search(message)
+                       and not _OPEN_GAME_DISCUSSION.fullmatch(message)
+                       and not (self.output_format and refers_to_current))
         if new_request or ((is_confirm or explicit_build) and self.output_format is None):
             self.output_format = None
             self.format_request = ""

@@ -16,6 +16,8 @@ _GAME_CONTENT = re.compile(r'\b(?:player|guy|character|enemy|enemies|block|brick
 _CONTROL = re.compile(r"^\s*(?:(?:ok|okay|cool|yes|please|so|bro)[,\s]+)*(?:let'?s\s+)?(?:build|make|create|start|generate)\s+(?:it|this|that|now)\b[.!?]*\s*$", re.I)
 _BUILD_REQUEST = re.compile(r"^\s*(?:(?:please|can you|could you|would you)\s+)*(?:make|build|create|develop|generate|code)\b.*\bgame\b", re.I)
 _NEW = re.compile(r"\b(?:start (?:a )?(?:new|different) game|(?:make|build|create|design|start|discuss) (?:me )?(?:a |an )?(?:new|different) game|new game instead)\b", re.I)
+_INTENT_GAME = re.compile(r"\b(?:i|we)\s+(?:would like to|'?d like to|want to|wanna|plan to|hope to|need to)\s+(?:make|build|create|design)\b[^?]*\bgame\b", re.I)
+_GENERIC_INTENT = re.compile(r"^\s*(?:i|we)\s+(?:would like to|'?d like to|want to|wanna|plan to|hope to|need to)\s+(?:make|build|create|design)\s+(?:a\s+)?game[.!]*\s*$", re.I)
 _HEDGE = re.compile(r'\b(?:maybe|perhaps|might|what if|how about|possibly|could|if|unless|suppose|for example)\b', re.I)
 _NUMBER = r'(?:\d+(?:\.\d+)?|zero|one|two|three|four|five|six|seven|eight|nine|ten)'
 _NUMBERS = dict(zip('zero one two three four five six seven eight nine ten'.split(), range(11)))
@@ -63,8 +65,10 @@ class DesignNotebook:
         # as a requirement. Requests for code explanations are not designs.
         if not explicit and not _BUILD_REQUEST.search(text) and ('?' in text or re.match(r'^\s*(?:what|why|how|can|could|should|do|does|is|are|explain|describe|summarize|summarise)\b', text, re.I)):
             return False
-        if not explicit and not self.active and not (_START.search(text) and
-                                    (_GAME_CONTENT.search(text) or game_context or re.search(r'\bgame\b', text, re.I))):
+        intent_detail = bool(_INTENT_GAME.search(text) and not _GENERIC_INTENT.fullmatch(text)
+                             and re.search(r'\bgame\b\s*[,;:]?\s+\w+', text, re.I))
+        if not explicit and not self.active and not (intent_detail or (_START.search(text) and
+                                    (_GAME_CONTENT.search(text) or game_context or re.search(r'\bgame\b', text, re.I)))):
             return False
         if not explicit and re.search(r'\b(?:explain|describe|summarize|summarise)\b', text, re.I):
             return False

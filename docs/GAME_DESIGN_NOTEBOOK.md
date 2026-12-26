@@ -138,3 +138,11 @@ for every generated build. The runtime builder reports syntax validation only.
 A request with extra requirements is refused, and an existing custom notebook
 still remains blocked: this prototype does not verify general requirement
 coverage or imply the neural model designed it.
+
+Intent statements such as “I want to build a tower defense game but in that I
+should be the enemy” are treated as discussion, not a request to immediately
+choose a file format. The original statement is retained as a design note; Boxz
+asks what the enemy controls rather than assuming a conventional tower-defense
+role. “Let's make a game” likewise opens a discussion. An explicit “build it”
+still triggers the format choice and the conservative custom-design guard.
+These patterns are limited and do not resolve pronouns in general.

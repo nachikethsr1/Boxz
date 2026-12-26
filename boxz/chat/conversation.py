@@ -117,6 +117,10 @@ _INTENT_ONLY = re.compile(
     r"were thinking of|plan to|hope to|need to)\s+"
     r"(?:make|build|create|code|design|start)\b", re.I)
 
+# Beginning a conversation is not a request to generate a generic game.
+_OPEN_GAME_DISCUSSION = re.compile(
+    r"^\s*(?:(?:ok|okay|so|bro)[,\s]+)*(?:let'?s|let us)\s+(?:make|build|create|design)\s+(?:a\s+)?game[.!?]*\s*$", re.I)
+
 _REVISION = re.compile(
     r"\b(?:instead|actually|on second thought|change (?:it|that|the)|"
     r"rather than|no wait|scratch that|forget that|make it a|"
