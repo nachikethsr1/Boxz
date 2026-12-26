@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from ..coding.engine import validate
-from ..skills.text_registry import ROOT, TextRegistry
+from ..skills.text_registry import LIBRARIES_DIR, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
@@ -47,7 +47,7 @@ def new_pins_for(kind):
 def reviewed_new_code(kind, registries=None):
     parts = []
     for filename, pins in new_pins_for(kind).items():
-        registry = registries[filename] if registries is not None else TextRegistry.load([ROOT / filename])
+        registry = registries[filename] if registries is not None else TextRegistry.load([LIBRARIES_DIR / filename])
         resolved = registry.resolve_dependencies(pins)
         if not resolved['ok'] or resolved['order'] != list(pins):
             raise ValueError(f'{filename} dependencies changed or are unresolved; review required')

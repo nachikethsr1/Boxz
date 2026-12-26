@@ -34,7 +34,7 @@ def test_falling_blocks_through_planner_in_node_stub(tmp_path):
 
 @pytest.mark.parametrize('skill_id', ['clamp_max_entities', 'budget_queue_flush'])
 def test_particle_cap_source_pin_fails_closed(skill_id):
-    registries={name:TextRegistry.load([falling_blocks.ROOT/name]) for name in falling_blocks.NEW_REVIEWED}
+    registries={name:TextRegistry.load([falling_blocks.LIBRARIES_DIR/name]) for name in falling_blocks.NEW_REVIEWED}
     registry=registries['Performance Optimization Skill Library.txt']
     skill=registry.skills[skill_id]
     registry.skills[skill.id]=replace(skill,fields={**skill.fields,'IMPLEMENTATION':'changed'})
@@ -43,7 +43,7 @@ def test_particle_cap_source_pin_fails_closed(skill_id):
 
 
 def test_gameover_modal_source_pin_fails_closed():
-    registries={name:TextRegistry.load([falling_blocks.ROOT/name]) for name in falling_blocks.NEW_REVIEWED}
+    registries={name:TextRegistry.load([falling_blocks.LIBRARIES_DIR/name]) for name in falling_blocks.NEW_REVIEWED}
     registry=registries['CSS Animations and Mobile UI Skill Library.txt']
     skill=registry.skills['create_modal_overlay']
     registry.skills[skill.id]=replace(skill,fields={**skill.fields,'IMPLEMENTATION':'changed'})

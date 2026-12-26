@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from ..coding.engine import validate
-from ..skills.text_registry import ROOT, TextRegistry
+from ..skills.text_registry import LIBRARIES_DIR, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
@@ -65,7 +65,7 @@ def reviewed_new_code(registry=None, registries=None):
     for filename, pins in NEW_REVIEWED.items():
         source = (registries[filename] if registries is not None else
                   registry if registry is not None and filename == 'Performance Optimization Skill Library.txt' else
-                  TextRegistry.load([ROOT / filename]))
+                  TextRegistry.load([LIBRARIES_DIR / filename]))
         resolved = source.resolve_dependencies(pins)
         if not resolved['ok'] or resolved['order'] != list(pins):
             raise ValueError('Racing dependencies changed or are unresolved; review required')

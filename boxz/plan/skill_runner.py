@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from ..coding.engine import validate
-from ..skills.text_registry import ROOT, TextRegistry
+from ..skills.text_registry import LIBRARIES_DIR, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
@@ -121,7 +121,7 @@ def _resolve(registry, pins, source):
 
 def reviewed_style_code(registry=None):
     filename = 'CSS Animations and Mobile UI Skill Library.txt'
-    source = registry or TextRegistry.load([ROOT / filename])
+    source = registry or TextRegistry.load([LIBRARIES_DIR / filename])
     pins = NEW_STYLE_REVIEWED[filename]
     resolved = source.resolve_dependencies(pins)
     if not resolved['ok'] or resolved['order'] != list(pins):
@@ -139,7 +139,7 @@ def reviewed_code(registry=None, registries=None):
     reviewed_style_code()
     parts = [_resolve(registry or TextRegistry.load(), REVIEWED, 'older library')]
     for filename, pins in NEW_REVIEWED.items():
-        source = registries[filename] if registries is not None else TextRegistry.load([ROOT / filename])
+        source = registries[filename] if registries is not None else TextRegistry.load([LIBRARIES_DIR / filename])
         parts.append(_resolve(source, pins, filename))
     return '\n\n'.join(parts)
 

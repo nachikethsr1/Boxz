@@ -7,7 +7,7 @@ from boxz.app.server import inline_project, is_coding_request
 from boxz.plan import skill_runner
 from boxz.plan.integration import PlannerAdapter
 from boxz.skills.coverage import report
-from boxz.skills.text_registry import ROOT, TextRegistry
+from boxz.skills.text_registry import LIBRARIES_DIR, TextRegistry
 
 
 def test_route_is_specific_and_uses_format_gate(tmp_path):
@@ -26,7 +26,7 @@ def test_route_is_specific_and_uses_format_gate(tmp_path):
 
 def test_new_pin_fails_closed_and_not_counted(monkeypatch):
     filename = 'Game Loops and Rendering Skill Library.txt'
-    registries = {name: TextRegistry.load([ROOT / name]) for name in skill_runner.NEW_REVIEWED}
+    registries = {name: TextRegistry.load([LIBRARIES_DIR / name]) for name in skill_runner.NEW_REVIEWED}
     registry = registries[filename]
     skill = registry.skills['create_fixed_timestep']
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
@@ -41,7 +41,7 @@ def test_new_pin_fails_closed_and_not_counted(monkeypatch):
 
 
 def test_css_pin_rejects_changed_source():
-    registry = TextRegistry.load([ROOT / 'CSS Animations and Mobile UI Skill Library.txt'])
+    registry = TextRegistry.load([LIBRARIES_DIR / 'CSS Animations and Mobile UI Skill Library.txt'])
     skill = registry.skills['css_keyframe_pop_in']
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(ValueError, match='review required'):
@@ -49,7 +49,7 @@ def test_css_pin_rejects_changed_source():
 
 
 def test_runner_audio_source_pin_fails_closed():
-    registries = {name: TextRegistry.load([ROOT / name]) for name in skill_runner.NEW_REVIEWED}
+    registries = {name: TextRegistry.load([LIBRARIES_DIR / name]) for name in skill_runner.NEW_REVIEWED}
     registry = registries['Game Feel and Polish Skill Library.txt']
     skill = registry.skills['play_sfx_tone']
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
@@ -58,7 +58,7 @@ def test_runner_audio_source_pin_fails_closed():
 
 
 def test_fullscreen_style_pin_fails_closed():
-    registry = TextRegistry.load([ROOT / 'CSS Animations and Mobile UI Skill Library.txt'])
+    registry = TextRegistry.load([LIBRARIES_DIR / 'CSS Animations and Mobile UI Skill Library.txt'])
     skill = registry.skills['css_mobile_fullscreen_lock']
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(ValueError, match='review required'):
@@ -66,7 +66,7 @@ def test_fullscreen_style_pin_fails_closed():
 
 
 def test_runner_haptic_source_pin_fails_closed():
-    registries = {name: TextRegistry.load([ROOT / name]) for name in skill_runner.NEW_REVIEWED}
+    registries = {name: TextRegistry.load([LIBRARIES_DIR / name]) for name in skill_runner.NEW_REVIEWED}
     registry = registries['Mobile Controls and Touch Skill Library.txt']
     skill = registry.skills['trigger_haptic_tap']
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})

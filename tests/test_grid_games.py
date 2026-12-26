@@ -73,7 +73,7 @@ def test_coverage_reports_connected_routes_and_fail_closed():
 def test_swipe_source_is_pinned_and_all_grid_plans_fail_closed(monkeypatch):
     from boxz.plan import grid_games
     from boxz.skills.coverage import report
-    reg = TextRegistry.load([grid_games.ROOT / 'Mobile Controls and Touch Skill Library.txt'])
+    reg = TextRegistry.load([grid_games.LIBRARIES_DIR / 'Mobile Controls and Touch Skill Library.txt'])
     skill = reg.skills['create_swipe_detector']
     reg.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(ValueError, match='review required'):

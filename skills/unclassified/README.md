@@ -1,0 +1,180 @@
+# Unclassified skills
+
+Skills with no recognized level in their source; no level has been guessed.
+
+169 source-qualified entries. These are navigation indexes, not executable copies.
+Levels are source labels, not independent assessments of difficulty or safety.
+
+Regenerate with `python tools/index_text_skills.py`.
+
+## skills_basic_medium.txt
+
+- [`create_webpage`](../libraries/skills_basic_medium.txt#L22) — Create a webpage
+- [`link_css`](../libraries/skills_basic_medium.txt#L48) — Link CSS to HTML
+- [`link_js`](../libraries/skills_basic_medium.txt#L64) — Link JavaScript to HTML
+- [`add_heading`](../libraries/skills_basic_medium.txt#L80) — Add a heading
+- [`add_paragraph`](../libraries/skills_basic_medium.txt#L96) — Add a paragraph
+- [`add_button`](../libraries/skills_basic_medium.txt#L112) — Add a button
+- [`add_image`](../libraries/skills_basic_medium.txt#L128) — Add an image
+- [`add_box_div`](../libraries/skills_basic_medium.txt#L144) — Add a box
+- [`add_canvas`](../libraries/skills_basic_medium.txt#L160) — Add a game canvas
+- [`css_reset`](../libraries/skills_basic_medium.txt#L176) — CSS reset
+- [`set_background_color`](../libraries/skills_basic_medium.txt#L196) — Set background color
+- [`set_background_gradient`](../libraries/skills_basic_medium.txt#L214) — Set background gradient
+- [`set_background_image`](../libraries/skills_basic_medium.txt#L233) — Set background image
+- [`style_box`](../libraries/skills_basic_medium.txt#L254) — Style a box
+- [`box_position_absolute`](../libraries/skills_basic_medium.txt#L275) — Make the box freely positionable
+- [`center_with_flexbox`](../libraries/skills_basic_medium.txt#L295) — Center content on the page
+- [`style_text`](../libraries/skills_basic_medium.txt#L317) — Style text
+- [`style_button`](../libraries/skills_basic_medium.txt#L340) — Style a button
+- [`hover_effect`](../libraries/skills_basic_medium.txt#L364) — Hover effect
+- [`select_element`](../libraries/skills_basic_medium.txt#L383) — Select an element
+- [`change_text`](../libraries/skills_basic_medium.txt#L399) — Change text
+- [`change_style`](../libraries/skills_basic_medium.txt#L417) — Change style
+- [`on_click`](../libraries/skills_basic_medium.txt#L435) — Run code on click
+- [`random_number`](../libraries/skills_basic_medium.txt#L453) — Random number
+- [`repeat_timer`](../libraries/skills_basic_medium.txt#L471) — Repeat on a timer
+- [`move_box_element`](../libraries/skills_basic_medium.txt#L489) — Move the box with arrow keys
+- [`draw_box_canvas`](../libraries/skills_basic_medium.txt#L514) — Draw a box on canvas
+- [`declare_variable`](../libraries/skills_basic_medium.txt#L558) — Declare a variable
+- [`create_object`](../libraries/skills_basic_medium.txt#L576) — Create an object
+- [`create_array`](../libraries/skills_basic_medium.txt#L601) — Create an array (list)
+- [`add_remove_items`](../libraries/skills_basic_medium.txt#L618) — Add and remove list items
+- [`loop_over_array`](../libraries/skills_basic_medium.txt#L641) — Loop over a list
+- [`define_function`](../libraries/skills_basic_medium.txt#L665) — Define a function
+- [`if_else`](../libraries/skills_basic_medium.txt#L685) — If / else decision
+- [`combine_conditions`](../libraries/skills_basic_medium.txt#L707) — Combine conditions
+- [`for_loop`](../libraries/skills_basic_medium.txt#L725) — Repeat with a for loop
+- [`clamp_value`](../libraries/skills_basic_medium.txt#L747) — Clamp a value
+- [`random_choice`](../libraries/skills_basic_medium.txt#L765) — Pick a random item
+- [`distance_between`](../libraries/skills_basic_medium.txt#L783) — Distance between two points
+- [`select_all_elements`](../libraries/skills_basic_medium.txt#L807) — Select many elements
+- [`create_remove_element`](../libraries/skills_basic_medium.txt#L823) — Create and remove elements
+- [`toggle_class`](../libraries/skills_basic_medium.txt#L848) — Add, remove, or toggle a CSS class
+- [`show_hide_element`](../libraries/skills_basic_medium.txt#L874) — Show and hide an element
+- [`add_text_input`](../libraries/skills_basic_medium.txt#L896) — Add a text input
+- [`read_input_value`](../libraries/skills_basic_medium.txt#L912) — Read an input value
+- [`button_click_counter`](../libraries/skills_basic_medium.txt#L934) — Click counter button
+- [`toggle_button`](../libraries/skills_basic_medium.txt#L956) — On/off toggle button
+- [`enable_disable_button`](../libraries/skills_basic_medium.txt#L980) — Enable or disable a button
+- [`on_hover`](../libraries/skills_basic_medium.txt#L998) — Run code on hover
+- [`track_mouse`](../libraries/skills_basic_medium.txt#L1017) — Track the mouse on the canvas
+- [`key_pressed_once`](../libraries/skills_basic_medium.txt#L1047) — Run code once per key press
+- [`read_controls`](../libraries/skills_basic_medium.txt#L1067) — Read controls (arrows + WASD)
+- [`prevent_page_scroll`](../libraries/skills_basic_medium.txt#L1091) — Stop the page scrolling on game keys
+- [`hold_button_control`](../libraries/skills_basic_medium.txt#L1112) — On-screen hold button
+- [`move_player_4way`](../libraries/skills_basic_medium.txt#L1138) — Move in four directions
+- [`apply_velocity`](../libraries/skills_basic_medium.txt#L1159) — Apply velocity
+- [`smooth_movement`](../libraries/skills_basic_medium.txt#L1178) — Smooth left/right movement
+- [`keep_inside_canvas`](../libraries/skills_basic_medium.txt#L1202) — Keep inside the canvas
+- [`bounce_off_walls`](../libraries/skills_basic_medium.txt#L1221) — Bounce off walls
+- [`wrap_around_screen`](../libraries/skills_basic_medium.txt#L1248) — Wrap around the screen
+- [`move_toward_target`](../libraries/skills_basic_medium.txt#L1269) — Move toward a target
+- [`delay_once`](../libraries/skills_basic_medium.txt#L1297) — Run code after a delay
+- [`stop_timer`](../libraries/skills_basic_medium.txt#L1315) — Stop a timer
+- [`countdown_timer`](../libraries/skills_basic_medium.txt#L1334) — Countdown timer
+- [`rectangles_collide`](../libraries/skills_basic_medium.txt#L1366) — Detect rectangle collision
+- [`game_state`](../libraries/skills_basic_medium.txt#L1387) — Score, lives, and game state
+- [`draw_text_canvas`](../libraries/skills_basic_medium.txt#L1412) — Draw text on canvas
+- [`remove_offscreen`](../libraries/skills_basic_medium.txt#L1432) — Remove off-screen objects
+- [`save_load_data`](../libraries/skills_basic_medium.txt#L1455) — Save and load data
+- [`play_sound`](../libraries/skills_basic_medium.txt#L1478) — Play a sound
+- [`style_headings`](../libraries/skills_basic_medium.txt#L1530) — Style headings
+- [`style_paragraph`](../libraries/skills_basic_medium.txt#L1548) — Style paragraphs
+- [`use_custom_font`](../libraries/skills_basic_medium.txt#L1569) — Use a Google font
+- [`text_align_classes`](../libraries/skills_basic_medium.txt#L1589) — Text alignment classes
+- [`text_shadow`](../libraries/skills_basic_medium.txt#L1607) — Text shadow
+- [`style_links`](../libraries/skills_basic_medium.txt#L1625) — Style links
+- [`style_list`](../libraries/skills_basic_medium.txt#L1648) — Style lists
+- [`spacing_classes`](../libraries/skills_basic_medium.txt#L1675) — Spacing classes
+- [`size_classes`](../libraries/skills_basic_medium.txt#L1697) — Size classes
+- [`add_border`](../libraries/skills_basic_medium.txt#L1715) — Add a border
+- [`rounded_corners`](../libraries/skills_basic_medium.txt#L1737) — Rounded corners
+- [`box_shadow`](../libraries/skills_basic_medium.txt#L1754) — Box shadow
+- [`style_input`](../libraries/skills_basic_medium.txt#L1771) — Style text input
+- [`style_image`](../libraries/skills_basic_medium.txt#L1797) — Style images
+- [`style_canvas`](../libraries/skills_basic_medium.txt#L1817) — Style the game canvas
+- [`hidden_class`](../libraries/skills_basic_medium.txt#L1838) — Hidden class
+- [`cursor_and_disabled`](../libraries/skills_basic_medium.txt#L1856) — Cursor and disabled styles
+- [`fullscreen_game_page`](../libraries/skills_basic_medium.txt#L1879) — Fullscreen game page
+- [`add_link`](../libraries/skills_basic_medium.txt#L1902) — Add a link
+- [`add_list`](../libraries/skills_basic_medium.txt#L1918) — Add a list
+- [`add_container`](../libraries/skills_basic_medium.txt#L1938) — Add a container
+- [`add_card`](../libraries/skills_basic_medium.txt#L1956) — Add a card
+- [`add_navbar`](../libraries/skills_basic_medium.txt#L1975) — Add a navigation bar
+- [`add_game_screen`](../libraries/skills_basic_medium.txt#L1998) — Add a game screen with HUD and game-over overlay
+- [`flex_row`](../libraries/skills_basic_medium.txt#L2025) — Row layout
+- [`grid_layout`](../libraries/skills_basic_medium.txt#L2051) — Responsive grid
+- [`container_layout`](../libraries/skills_basic_medium.txt#L2071) — Centered content container
+- [`position_inside_parent`](../libraries/skills_basic_medium.txt#L2092) — Position inside a parent
+- [`scroll_box`](../libraries/skills_basic_medium.txt#L2114) — Scrollable box
+- [`smooth_scroll`](../libraries/skills_basic_medium.txt#L2134) — Smooth scrolling
+- [`style_navbar`](../libraries/skills_basic_medium.txt#L2156) — Style navigation bar
+- [`sticky_navbar`](../libraries/skills_basic_medium.txt#L2190) — Sticky navigation bar
+- [`style_card`](../libraries/skills_basic_medium.txt#L2210) — Style a card
+- [`button_variants`](../libraries/skills_basic_medium.txt#L2231) — Button variants
+- [`glass_effect`](../libraries/skills_basic_medium.txt#L2253) — Glass effect
+- [`gradient_text`](../libraries/skills_basic_medium.txt#L2275) — Gradient text
+- [`tooltip`](../libraries/skills_basic_medium.txt#L2296) — Tooltip
+- [`focus_outline`](../libraries/skills_basic_medium.txt#L2328) — Keyboard focus outline
+- [`transitions`](../libraries/skills_basic_medium.txt#L2351) — Smooth transitions
+- [`hover_lift`](../libraries/skills_basic_medium.txt#L2369) — Hover lift
+- [`animation_fade_in`](../libraries/skills_basic_medium.txt#L2388) — Fade-in animation
+- [`animation_pulse`](../libraries/skills_basic_medium.txt#L2411) — Pulse animation
+- [`animation_spin`](../libraries/skills_basic_medium.txt#L2434) — Spin animation
+- [`animation_shake`](../libraries/skills_basic_medium.txt#L2457) — Shake animation
+- [`css_variables`](../libraries/skills_basic_medium.txt#L2485) — CSS variables (theme colors)
+- [`light_dark_mode`](../libraries/skills_basic_medium.txt#L2510) — Light mode switch
+- [`media_query_mobile`](../libraries/skills_basic_medium.txt#L2529) — Mobile layout
+- [`responsive_canvas`](../libraries/skills_basic_medium.txt#L2559) — Responsive canvas
+- [`game_screen_layout`](../libraries/skills_basic_medium.txt#L2578) — Game screen layout
+- [`game_over_overlay`](../libraries/skills_basic_medium.txt#L2608) — Game over overlay
+- [`style_game_objects`](../libraries/skills_basic_medium.txt#L2634) — Style HTML game objects
+- [`game_setup_glue`](../libraries/skills_basic_medium.txt#L2703) — Game setup (glue code)
+- [`frame_counter`](../libraries/skills_basic_medium.txt#L2730) — Frame counter
+- [`reset_game`](../libraries/skills_basic_medium.txt#L2754) — Reset and restart the game
+- [`draw_centered_text`](../libraries/skills_basic_medium.txt#L2786) — Draw centered text
+- [`pause_game`](../libraries/skills_basic_medium.txt#L2807) — Pause with P
+- [`start_screen`](../libraries/skills_basic_medium.txt#L2827) — Start screen
+- [`hud_update`](../libraries/skills_basic_medium.txt#L2848) — Update score and lives display
+- [`show_game_over`](../libraries/skills_basic_medium.txt#L2870) — Show game-over screen
+- [`win_message`](../libraries/skills_basic_medium.txt#L2896) — Win message
+- [`world_size`](../libraries/skills_basic_medium.txt#L2917) — World size
+- [`create_platformer_player`](../libraries/skills_basic_medium.txt#L2934) — Create a platformer player
+- [`respawn_player`](../libraries/skills_basic_medium.txt#L2962) — Respawn the player
+- [`platformer_move_x`](../libraries/skills_basic_medium.txt#L2986) — Platformer left/right movement
+- [`apply_gravity`](../libraries/skills_basic_medium.txt#L3007) — Gravity
+- [`jump`](../libraries/skills_basic_medium.txt#L3030) — Jump
+- [`platforms`](../libraries/skills_basic_medium.txt#L3055) — Platforms
+- [`move_and_collide`](../libraries/skills_basic_medium.txt#L3084) — Move and land on platforms
+- [`keep_inside_world`](../libraries/skills_basic_medium.txt#L3125) — Keep inside the world sideways
+- [`fall_off_world`](../libraries/skills_basic_medium.txt#L3144) — Fall into a pit
+- [`moving_platforms`](../libraries/skills_basic_medium.txt#L3166) — Moving platforms
+- [`camera_scroll`](../libraries/skills_basic_medium.txt#L3199) — Scrolling camera
+- [`level_from_map`](../libraries/skills_basic_medium.txt#L3233) — Build a level from a text map
+- [`goal_flag`](../libraries/skills_basic_medium.txt#L3292) — Goal flag
+- [`draw_list`](../libraries/skills_basic_medium.txt#L3325) — Draw a list of boxes
+- [`coins`](../libraries/skills_basic_medium.txt#L3345) — Collectible coins
+- [`patrol_enemies`](../libraries/skills_basic_medium.txt#L3382) — Patrol enemies
+- [`invincibility`](../libraries/skills_basic_medium.txt#L3413) — Taking damage with invincibility
+- [`enemy_stomp`](../libraries/skills_basic_medium.txt#L3441) — Stomp or get hurt
+- [`hazards`](../libraries/skills_basic_medium.txt#L3473) — Spikes
+- [`bullets`](../libraries/skills_basic_medium.txt#L3528) — Bullets
+- [`shoot_forward`](../libraries/skills_basic_medium.txt#L3571) — Shoot in the facing direction
+- [`shoot_at_mouse`](../libraries/skills_basic_medium.txt#L3589) — Shoot toward the mouse
+- [`spawn_chasers`](../libraries/skills_basic_medium.txt#L3614) — Spawn chasing enemies
+- [`bullet_hits`](../libraries/skills_basic_medium.txt#L3646) — Bullets destroy enemies
+- [`enemies_hurt_on_touch`](../libraries/skills_basic_medium.txt#L3674) — Enemies hurt on touch
+- [`paddle`](../libraries/skills_basic_medium.txt#L3703) — Paddle
+- [`bouncing_ball`](../libraries/skills_basic_medium.txt#L3730) — Bouncing ball with paddle and lives
+- [`bricks`](../libraries/skills_basic_medium.txt#L3783) — Bricks
+- [`falling_objects`](../libraries/skills_basic_medium.txt#L3832) — Falling objects (catcher game)
+- [`draw_sky_background`](../libraries/skills_basic_medium.txt#L3889) — Draw a sky background
+- [`load_and_draw_image`](../libraries/skills_basic_medium.txt#L3912) — Load and draw an image sprite
+- [`sprite_animation`](../libraries/skills_basic_medium.txt#L3948) — Sprite sheet animation
+- [`particles`](../libraries/skills_basic_medium.txt#L3975) — Particles
+- [`screen_shake`](../libraries/skills_basic_medium.txt#L4024) — Screen shake
+- [`sound_effects`](../libraries/skills_basic_medium.txt#L4059) — Sound effects
+- [`add_touch_controls_html`](../libraries/skills_basic_medium.txt#L4087) — Touch buttons (HTML)
+- [`add_touch_controls_css`](../libraries/skills_basic_medium.txt#L4107) — Touch buttons (CSS)
+- [`add_touch_controls_js`](../libraries/skills_basic_medium.txt#L4136) — Touch buttons (JS)

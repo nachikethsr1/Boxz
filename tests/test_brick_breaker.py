@@ -33,7 +33,7 @@ def test_generated_game_in_node_stub(tmp_path):
 
 
 def test_new_edition_pins_fail_closed():
-    registries = {name: TextRegistry.load([brick_breaker.ROOT / name]) for name in brick_breaker.NEW_REVIEWED}
+    registries = {name: TextRegistry.load([brick_breaker.LIBRARIES_DIR / name]) for name in brick_breaker.NEW_REVIEWED}
     code = brick_breaker.reviewed_new_code(registries)
     assert 'function createPauseController' in code
     skill = registries['Game Architecture Skill Library.txt'].skills['create_pause_toggle']
@@ -64,7 +64,7 @@ def test_bad_new_pin_disables_entire_plan_and_coverage(monkeypatch):
 
 
 def test_button_style_is_pinned_and_embedded(tmp_path):
-    registry = TextRegistry.load([brick_breaker.ROOT / 'CSS Animations and Mobile UI Skill Library.txt'])
+    registry = TextRegistry.load([brick_breaker.LIBRARIES_DIR / 'CSS Animations and Mobile UI Skill Library.txt'])
     skill = registry.skills['css_button_press_feedback']
     assert skill.fields['IMPLEMENTATION'] == brick_breaker.reviewed_new_style(registry)
     result = brick_breaker.build(tmp_path)

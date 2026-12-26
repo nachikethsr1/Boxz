@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1] / 'skills' / 'libraries'
 LIBRARIES = ('skills_basic_medium.txt', 'skills_advanced.txt', 'skills_open_world.txt')
 BLOCK = re.compile(r'^=== SKILL: ([a-z][a-z0-9_]*)\n(.*?)^=== END SKILL[ \t]*$', re.M | re.S)
 

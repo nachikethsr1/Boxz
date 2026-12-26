@@ -43,7 +43,7 @@ def test_tower_defense_through_planner_in_node_stub(tmp_path):
 
 def test_new_wave_source_pin_fails_closed(monkeypatch):
     from boxz.skills.coverage import report
-    reg = TextRegistry.load([tower_defense.ROOT / 'AI and Game Logic Skill Library.txt'])
+    reg = TextRegistry.load([tower_defense.LIBRARIES_DIR / 'AI and Game Logic Skill Library.txt'])
     skill = reg.skills['create_wave_spawner']
     reg.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(ValueError, match='review required'):

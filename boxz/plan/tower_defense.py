@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from ..coding.engine import validate
-from ..skills.text_registry import ROOT, TextRegistry
+from ..skills.text_registry import LIBRARIES_DIR, TextRegistry
 from .orchestrator import RunResult
 
 REVIEWED = {
@@ -45,7 +45,7 @@ NEW_REVIEWED = {'AI and Game Logic Skill Library.txt': {
 
 def reviewed_new_code(registry=None):
     filename = 'AI and Game Logic Skill Library.txt'
-    source = registry or TextRegistry.load([ROOT / filename]); pins = NEW_REVIEWED[filename]
+    source = registry or TextRegistry.load([LIBRARIES_DIR / filename]); pins = NEW_REVIEWED[filename]
     resolved = source.resolve_dependencies(pins)
     if not resolved['ok'] or resolved['order'] != list(pins):
         raise ValueError('Tower-defense wave dependencies changed or are unresolved; review required')

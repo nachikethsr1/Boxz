@@ -35,7 +35,7 @@ def test_dungeon_through_planner_in_node_stub(tmp_path):
 
 def test_new_guard_ai_pins_fail_closed(monkeypatch):
     from boxz.skills.coverage import report
-    reg = TextRegistry.load([dungeon.ROOT / 'AI and Game Logic Skill Library.txt'])
+    reg = TextRegistry.load([dungeon.LIBRARIES_DIR / 'AI and Game Logic Skill Library.txt'])
     skill = reg.skills['create_grid_neighbors']
     reg.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(ValueError, match='review required'):
@@ -49,7 +49,7 @@ def test_new_guard_ai_pins_fail_closed(monkeypatch):
 
 
 def test_minimap_renderer_pin_fails_closed():
-    registries = {name: TextRegistry.load([dungeon.ROOT / name]) for name in dungeon.NEW_REVIEWED}
+    registries = {name: TextRegistry.load([dungeon.LIBRARIES_DIR / name]) for name in dungeon.NEW_REVIEWED}
     registry = registries['Game Loops and Rendering Skill Library.txt']
     skill = registry.skills['draw_tilemap_culled']
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
@@ -58,7 +58,7 @@ def test_minimap_renderer_pin_fails_closed():
 
 
 def test_dpad_source_pin_fails_closed():
-    registries = {name: TextRegistry.load([dungeon.ROOT / name]) for name in dungeon.NEW_REVIEWED}
+    registries = {name: TextRegistry.load([dungeon.LIBRARIES_DIR / name]) for name in dungeon.NEW_REVIEWED}
     registry = registries['Mobile Controls and Touch Skill Library.txt']
     skill = registry.skills['create_dpad_controls']
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})

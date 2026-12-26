@@ -40,7 +40,7 @@ def test_planner_shooter_game_in_node_stub(tmp_path):
 
 def test_joystick_source_pin_fails_closed(monkeypatch):
     from boxz.skills.coverage import report
-    registries = {name: TextRegistry.load([arcade_shooter.ROOT / name]) for name in arcade_shooter.NEW_REVIEWED}
+    registries = {name: TextRegistry.load([arcade_shooter.LIBRARIES_DIR / name]) for name in arcade_shooter.NEW_REVIEWED}
     registry = registries['Mobile Controls and Touch Skill Library.txt']
     skill = registry.skills['create_virtual_joystick']
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
@@ -55,7 +55,7 @@ def test_joystick_source_pin_fails_closed(monkeypatch):
 
 
 def test_compaction_pin_fails_closed():
-    registries = {name: TextRegistry.load([arcade_shooter.ROOT / name]) for name in arcade_shooter.NEW_REVIEWED}
+    registries = {name: TextRegistry.load([arcade_shooter.LIBRARIES_DIR / name]) for name in arcade_shooter.NEW_REVIEWED}
     reg = registries['Performance Optimization Skill Library.txt']
     skill = reg.skills['compact_dead_items']
     reg.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
@@ -64,7 +64,7 @@ def test_compaction_pin_fails_closed():
 
 
 def test_shooter_physics_pin_fails_closed():
-    registries = {name: TextRegistry.load([arcade_shooter.ROOT / name]) for name in arcade_shooter.NEW_REVIEWED}
+    registries = {name: TextRegistry.load([arcade_shooter.LIBRARIES_DIR / name]) for name in arcade_shooter.NEW_REVIEWED}
     registry = registries['2D Physics and Collision Skill Library.txt']
     skill = registry.skills['substep_movement']
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
@@ -75,7 +75,7 @@ def test_shooter_physics_pin_fails_closed():
 def test_shooter_style_pin_fails_closed(monkeypatch):
     from boxz.skills.coverage import report
     filename = 'CSS Animations and Mobile UI Skill Library.txt'
-    registry = TextRegistry.load([arcade_shooter.ROOT / filename])
+    registry = TextRegistry.load([arcade_shooter.LIBRARIES_DIR / filename])
     skill = registry.skills['css_progress_bar_smooth']
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(ValueError, match='review required'):

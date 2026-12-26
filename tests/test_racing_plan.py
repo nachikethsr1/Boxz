@@ -35,7 +35,7 @@ def test_racing_through_planner_in_node_stub(tmp_path):
 
 def test_performance_source_pin_fails_closed(monkeypatch):
     from boxz.skills.coverage import report
-    reg = TextRegistry.load([racing.ROOT / 'Performance Optimization Skill Library.txt'])
+    reg = TextRegistry.load([racing.LIBRARIES_DIR / 'Performance Optimization Skill Library.txt'])
     skill = reg.skills['create_static_cache']
     reg.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
     with pytest.raises(ValueError, match='review required'):
@@ -49,7 +49,7 @@ def test_performance_source_pin_fails_closed(monkeypatch):
 
 
 def test_racing_physics_source_pin_fails_closed():
-    registries = {name: TextRegistry.load([racing.ROOT / name]) for name in racing.NEW_REVIEWED}
+    registries = {name: TextRegistry.load([racing.LIBRARIES_DIR / name]) for name in racing.NEW_REVIEWED}
     registry = registries['2D Physics and Collision Skill Library.txt']
     skill = registry.skills['apply_friction_stop']
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})
@@ -59,7 +59,7 @@ def test_racing_physics_source_pin_fails_closed():
 
 @pytest.mark.parametrize('skill_id', ['setup_hidpi_canvas', 'bind_canvas_resize', 'load_image_asset'])
 def test_canvas_source_pin_fails_closed(skill_id):
-    registries = {name: TextRegistry.load([racing.ROOT / name]) for name in racing.NEW_REVIEWED}
+    registries = {name: TextRegistry.load([racing.LIBRARIES_DIR / name]) for name in racing.NEW_REVIEWED}
     registry = registries['HTML and Canvas 2D Skill Library.txt']
     skill = registry.skills[skill_id]
     registry.skills[skill.id] = replace(skill, fields={**skill.fields, 'IMPLEMENTATION': 'changed'})

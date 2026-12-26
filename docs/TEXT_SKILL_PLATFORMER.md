@@ -7,7 +7,7 @@ Space, W or Up jumps; R restarts. It returns the files in the normal coding
 project artifacts; the text-skills route generates no model tokens.
 
 `boxz/coding/text_game.py` contains the explicitly reviewed skill plan. It reads
-15 code snippets by ID from `skills_basic_medium.txt`, checks each against its
+15 code snippets by ID from `skills/libraries/skills_basic_medium.txt`, checks each against its
 reviewed content digest, and places them in a fixed order with a single input
 map and fixed-step loop. It refuses changed or missing reviewed snippets until
 reviewed again. Other snippets in the text file are **not** enabled. This is

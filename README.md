@@ -14,6 +14,14 @@ a working model, a real training pipeline, and the instrumentation to prove both
 
 ---
 
+## Text skill libraries
+
+The uploaded text skill libraries live in [`skills/libraries/`](skills/libraries/).
+Browse their source-declared levels in the [basic](skills/basic/),
+[medium](skills/medium/), [advanced](skills/advanced/) and
+[unclassified](skills/unclassified/) indexes. Most source files contain mixed
+levels, so the indexes link to entries without splitting the originals.
+
 ## What actually works today
 
 | Capability | Status | Evidence |

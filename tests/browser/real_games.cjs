@@ -203,8 +203,8 @@ const urls = JSON.parse(process.argv[2]);
     assert.equal(await page.locator('#pause').getAttribute('aria-pressed'),'true');
     await page.click('#pause');assert.equal(await page.locator('#pause').getAttribute('aria-pressed'),'false');
 
-    await page.evaluate("hostile=[{x:player.x+30,y:player.y,radius:3,life:1}];render()");
-    assert((await page.locator('#status').innerText()).includes('Incoming projectile!'),'shooter warns about nearby projectile');
+    const incomingStatus=await page.evaluate("hostile=[{x:player.x+30,y:player.y,vx:0,vy:0,radius:3,life:1}];render();status.textContent");
+    assert(incomingStatus.includes('Incoming projectile!'),'shooter warns about nearby projectile');
     const substepHit=await page.evaluate(`(() => {
       loop.stop();resetGame();waves={wave:()=>1,update:()=>false};
       enemies=[{x:110,y:100,vx:0,vy:0,maxSpeed:1,radius:2,hp:50,boss:false}];
@@ -282,10 +282,10 @@ const urls = JSON.parse(process.argv[2]);
     assert.equal(await page.evaluate('config.initialSpeed'),220);
 
     if(await page.locator('#fullscreen').isEnabled()){
-      await page.click('#fullscreen');await page.waitForFunction("document.fullscreenElement===document.getElementById('game-shell')",null,{timeout:3000});
+      await page.click('#fullscreen');await page.waitForFunction("document.fullscreenElement===document.getElementById('game-shell') && document.getElementById('fullscreen').getAttribute('aria-pressed')==='true'",null,{timeout:3000});
       assert.equal(await page.locator('#fullscreen').getAttribute('aria-pressed'),'true');
       assert.equal(await page.locator('.hud-layer').evaluate(e=>getComputedStyle(e).position),'fixed','fullscreen HUD uses safe area overlay');
-      await page.click('#fullscreen');await page.waitForFunction('!document.fullscreenElement',null,{timeout:3000});
+      await page.click('#fullscreen');await page.waitForFunction("!document.fullscreenElement && document.getElementById('fullscreen').getAttribute('aria-pressed')==='false'",null,{timeout:3000});
       assert.equal(await page.locator('#fullscreen').getAttribute('aria-pressed'),'false');
     }
     assert(await page.locator('#jump').evaluate(e=>e.classList.contains('anim-pulse')),'ready cue shown');

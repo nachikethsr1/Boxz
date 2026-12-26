@@ -6,7 +6,7 @@ dependency checks. Other registry entries remain unreviewed candidates.
 """
 from __future__ import annotations
 from pathlib import Path
-from .text_registry import ROOT, TextRegistry
+from .text_registry import LIBRARIES_DIR, TextRegistry
 
 NEW_EDITION_LIBRARIES = (
     '2D Physics and Collision Skill Library.txt', 'AI and Game Logic Skill Library.txt',
@@ -52,7 +52,7 @@ def report(registry: TextRegistry | None = None) -> dict:
     connected = {sid: routes[sid] for sid in uploaded if sid in routes}
     pending = [sid for sid in uploaded if sid not in routes]
     # Keep these source-qualified: 17 IDs collide with earlier libraries.
-    edition = TextRegistry.load(ROOT / name for name in NEW_EDITION_LIBRARIES)
+    edition = TextRegistry.load(LIBRARIES_DIR / name for name in NEW_EDITION_LIBRARIES)
     edition_connected = {}
     edition_problems = list(edition.issues)
     if 'brick_breaker' not in problems:

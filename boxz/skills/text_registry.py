@@ -12,7 +12,8 @@ import re
 from typing import Iterable
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_LIBRARIES = tuple(ROOT / name for name in (
+LIBRARIES_DIR = ROOT / 'skills' / 'libraries'
+DEFAULT_LIBRARIES = tuple(LIBRARIES_DIR / name for name in (
     'skills_basic_medium.txt', 'skills_advanced.txt', 'skills_open_world.txt',
     'core_engine_and_math_skill_library.txt', '2d_rendering_and_vfx_skill_library.txt',
     'Physics and Collision 2D Skill Library.txt', 'Input Audio and UI Skill Library.txt',
