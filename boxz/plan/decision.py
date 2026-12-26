@@ -235,6 +235,11 @@ class DecisionEngine:
         # planner received the requirements and planned as if it had not.
         requirements = cast_from_context(ctx)
         trace: List[str] = []
+        definition_reading = ctx.get("definition_reading")
+        if isinstance(definition_reading, Mapping):
+            mentions = definition_reading.get("mentions", [])
+            if isinstance(mentions, list):
+                trace.append(f"definition evidence: {len(mentions)} mention(s); candidates are not verified requirements")
         if requirements:
             trace.append("requirements: " + requirements.summary())
             self._apply_requirements(requirements, u, trace)

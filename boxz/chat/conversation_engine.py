@@ -238,6 +238,13 @@ class ConversationEngine:
         turn = ConversationTurn(
             message=message, turn=turn_no, mode=mode,
             understanding=understanding, trace=[reason])
+        # The original wording is retained; spelling corrections can change
+        # intent. This is evidence for planning, not authorization to build.
+        try:
+            from ..nlp.definitions import interpret_request
+            turn.definition_reading = interpret_request(message)
+        except (OSError, UnicodeError, ValueError):
+            turn.trace.append("definition reference unavailable or invalid")
         state.mode = mode
 
         # 1. remember what this turn said, before deciding what to do with it.
@@ -976,6 +983,8 @@ class ConversationEngine:
             message = summary
         ctx = dict(context)
         ctx.update(self.state.planner_context())
+        if turn.definition_reading is not None:
+            ctx["definition_reading"] = turn.definition_reading
         if self.state.villains:
             # The cast goes to the planner as structured data.  The phrase list
             # below is still built, because a single villain is expressed that

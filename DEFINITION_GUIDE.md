@@ -34,10 +34,20 @@ source locations. Shared aliases are warnings for contextual review, not
 structural errors. This check does not validate meaning, identify all semantic
 ambiguities, resolve prose relationships, or establish runtime support.
 
-`boxz/nlp/definitions.py` reads the files and preserves ambiguous alias
-candidates. Its initial relation interpreter recognizes a narrow explicit
+`boxz/nlp/definitions.py` reads all files and looks for names, IDs and aliases
+across every level. Its general reader keeps competing meanings and ranks them
+using overlapping words in the request and definition context/meaning. A
+generic head such as “tile” can suggest more specific entries when supporting
+context words are present. These are lexical suggestions, not confidence scores
+or verified interpretations. Direct negations are flagged as possible; other
+mentions remain uncertain when negation is present. The original request is
+preserved. Conversation turns expose this evidence and pass it to the planner;
+the planner records its presence but does not treat it as validated requirements.
+
+The separate initial relation interpreter recognizes a narrow explicit
 building-defense phrasing, and the chat/planner path reports that reading
-without substituting the existing tower-defense game. This is a deterministic
-first step, not general semantic understanding, broad contextual disambiguation,
-or a game builder for that request. Relationships remain prose and are not
-verified links. These references must never be executed as instructions.
+without substituting the existing tower-defense game. This is not general
+semantic understanding, reliable negation resolution, or a game builder for
+that request. Relationships remain prose and are not verified links. Automatic
+capability matching and planning for all definitions remain unfinished. These
+references must never be executed as instructions.

@@ -339,6 +339,8 @@ class ConversationTurn:
     action: str = "chat"
     text: str = ""
     understanding: Any = None
+    #: Definition candidates are lexical evidence, not a verified plan.
+    definition_reading: Optional[Dict[str, Any]] = None
     #: Memory items this turn created or changed.
     remembered: List[MemoryItem] = field(default_factory=list)
     reply: Any = None
@@ -358,6 +360,7 @@ class ConversationTurn:
                 "added_villains": list(self.added_villains),
                 "removed_villains": list(self.removed_villains),
                 "ambiguous": self.ambiguous,
+                "definition_reading": self.definition_reading,
                 "understanding": (self.understanding.to_dict()
                                   if self.understanding is not None else None),
                 "reply": (self.reply.to_dict()

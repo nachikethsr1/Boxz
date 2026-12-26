@@ -70,3 +70,64 @@ def test_real_chat_and_format_gate_do_not_substitute_tower_game(tmp_path, monkey
     assert "can't yet build" in result['text']
     assert 'artifact' not in result
     assert not list(tmp_path.glob('projects/**/*'))
+
+
+def test_every_definition_is_discoverable_by_its_id_phrase():
+    # Tests the whole library rather than sampling just the defense example.
+    for definition in load_definitions():
+        matches = candidates(definition.id.replace('_', ' '))
+        assert any(definition.id in match['candidates'] for match in matches), definition.id
+
+
+def test_generic_reading_covers_all_levels_and_keeps_evidence():
+    from boxz.nlp.definitions import interpret_request
+    reading = interpret_request('Make a game with health regeneration, autosave, and a player')
+    options = [option for mention in reading['mentions'] for option in mention['candidates']]
+    ids = {option['id'] for option in options}
+    assert {'player', 'health_regeneration', 'autosave'} <= ids
+    assert {option['source'] for option in options} == {'Basic Definition.txt', 'Medium Definition.txt', 'Advanced Definition.txt'}
+    assert all(option['meaning'] and option['line'] > 0 for option in options)
+
+
+def test_ambiguous_context_is_ranked_but_not_silently_resolved():
+    from boxz.nlp.definitions import interpret_request
+    reading = interpret_request('Make a game with a bike for pedaling')
+    mention = next(m for m in reading['mentions'] if m['phrase'] == 'bike')
+    assert mention['ambiguous']
+    assert {o['id'] for o in mention['candidates']} == {'bicycle', 'motorbike'}
+    assert mention['candidates'][0]['id'] == 'bicycle'
+    assert 'pedal' in mention['candidates'][0]['context_cues']
+    neutral = next(m for m in interpret_request('a bike')['mentions'] if m['phrase'] == 'bike')
+    assert neutral['ambiguous'] and not any(o['context_cues'] for o in neutral['candidates'])
+
+
+def test_negation_is_not_treated_as_a_positive_requirement():
+    from boxz.nlp.definitions import interpret_request
+    items = {m['phrase']: m for m in interpret_request('game without enemies with coins')['mentions']}
+    assert items['enemies']['polarity'] == 'possibly_negated'
+    assert items['coins']['polarity'] == 'uncertain'
+
+
+def test_conversation_passes_reading_to_planner():
+    from boxz.chat.conversation_engine import ConversationEngine
+    from boxz.plan.integration import PlannerReply
+    class CapturePlanner:
+        def handle(self, message, context):
+            self.context = context
+            return PlannerReply(handled=True, outcome='unsupported', text='Not built')
+    planner = CapturePlanner()
+    turn = ConversationEngine(planner=planner).handle('Make me a game where I need to secure my building from opponents men.')
+    assert turn.definition_reading == planner.context['definition_reading']
+    assert any(m['phrase'] == 'opponents men' for m in turn.definition_reading['mentions'])
+    assert turn.to_dict()['definition_reading']['original_text'].endswith('opponents men.')
+    assert turn.action != 'build'
+
+
+def test_generic_tile_uses_context_to_suggest_specialized_entries():
+    from boxz.nlp.definitions import interpret_request
+    mention = next(m for m in interpret_request('make a farming game with a tile for crops')['mentions'] if m['phrase'] == 'tile')
+    entries = {item['id']: item for item in mention['candidates']}
+    assert 'tile_general' in entries
+    assert entries['soil_tile']['match_type'] == 'context_candidate'
+    assert 'farm' in entries['soil_tile']['context_cues']
+    assert mention['ambiguous']
