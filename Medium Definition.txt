@@ -1,0 +1,1439 @@
+=== DEFINITION: connected_rooms
+NAME: Connected Rooms
+ALIASES: linked rooms | room network | dungeon layout | house layout
+GAME_CONTEXT: Dungeon crawlers, metroidvanias, RPGs, escape games, and house builders
+MEANING: Two or more enclosed rooms linked by doors, hallways, stairs, or open arches so players can move back and forth between them.
+VISUAL: Adjacent rooms seen on a continuous map or separated by dark void/fade transitions with matching exit locations.
+BEHAVIOR: Always maps each exit in one room to the matching entrance in another room. May keep all rooms loaded in one world space, or load/swap one active room scene at a time while preserving cleared enemies or unlocked doors.
+RELATIONSHIPS: Combines rooms, doors, walls, floors, and room transitions; supports objectives and unlocking new areas.
+NEEDS_TO_WORK: Room connection graph (exit-to-entrance mapping), consistent spawn placement on entry, and optional persistent room state.
+ASK_IF_UNCLEAR: Should all connected rooms sit on one scrolling map you can walk through seamlessly, or swap one room screen at a time?
+=== END DEFINITION
+
+=== DEFINITION: room_transition
+NAME: Room Transition
+ALIASES: door transition | scene swap | area fade | room load
+GAME_CONTEXT: Top-down RPGs, metroidvanias, adventure, and escape games
+MEANING: The visual and technical handoff when a player leaves one room or scene and enters the connected one.
+VISUAL: Brief fade-to-black, sliding camera pan, iris wipe, or instant snap to the new room's entrance.
+BEHAVIOR: Always detects an exit trigger (door, arch, or screen edge), moves the player to the destination entrance coordinates, updates the active room/camera bounds, and briefly prevents immediate re-triggering back into the old room.
+RELATIONSHIPS: Connects connected rooms, doors, trigger areas, cameras, and game scenes.
+NEEDS_TO_WORK: Exit trigger linking to target room/spawn coordinates, short transition lock/fade, and camera bounds reset.
+ASK_IF_UNCLEAR: Should moving between rooms smoothly slide the camera, briefly fade to black, or snap instantly?
+=== END DEFINITION
+
+=== DEFINITION: multiple_floors
+NAME: Multiple Floors
+ALIASES: multi-story | levels of a building | upstairs downstairs | dungeon floors
+GAME_CONTEXT: RPGs, house builders, dungeon crawlers, survival, and strategy games
+MEANING: Stacking distinct horizontal layouts vertically—such as basement, ground floor, and upper floors—connected by stairs, ladders, or elevators.
+VISUAL: Separate stacked floor plans (swapping view cleanly when climbing up/down) or visible vertical stories in side-view and 3D games.
+BEHAVIOR: Always tracks which floor index an entity occupies and restricts collisions/interactions to that floor unless transitioning. May hide upper roofs/floors when the player is underneath.
+RELATIONSHIPS: Combines floors, rooms, stairs, ladders, and elevators; extends connected rooms vertically.
+NEEDS_TO_WORK: Per-floor indexing/layering, vertical connector links (stairs/lifts/ladders), and view-hiding or floor-swapping rendering.
+ASK_IF_UNCLEAR: Should players see all floors stacked at once (like a side-view building), or only view the floor they're currently standing on?
+=== END DEFINITION
+
+=== DEFINITION: indoor_and_outdoor_areas
+NAME: Indoor and Outdoor Areas
+ALIASES: interior exterior | inside outside | entering buildings
+GAME_CONTEXT: RPGs, life sims, farming games, open-world, and survival games
+MEANING: Separating open exterior environments from enclosed interior spaces—each with its own lighting, weather, sound, or camera zoom.
+VISUAL: Bright sky, ground, trees, and rain outside versus cozy rooms, wooden floor tiles, framed walls, and warm indoor lighting inside.
+BEHAVIOR: Always toggles area properties when crossing a doorway. Entering indoors may hide roofs, mute outdoor weather/rain, lower music volume, change camera zoom, or swap from outdoor ground to interior room scenes.
+RELATIONSHIPS: Combines ground, floor, rooms, doors, windows, weather, and day/night cycle.
+NEEDS_TO_WORK: Zone tagging (indoor vs outdoor), doorway transition trigger, and dynamic switching of visuals, lighting, audio, or weather rules.
+ASK_IF_UNCLEAR: Should building interiors be visible right on the main map (roof fades away when you enter) or load as separate screens?
+=== END DEFINITION
+
+=== DEFINITION: scrolling_world
+NAME: Scrolling World
+ALIASES: side-scroller | scrolling map | larger-than-screen level | endless scroll
+GAME_CONTEXT: Platformers, top-down adventures, shoot-'em-ups, racing, and endless runners
+MEANING: A playable level larger than the display window that shifts smoothly under the camera as the player progresses.
+VISUAL: Continuous terrain, backgrounds with slower parallax layers, and distant areas sliding smoothly into view.
+BEHAVIOR: Always lets world space extend far beyond screen space while the camera reveals a moving slice of it. May allow free back-and-forth scrolling, lock backward movement (classic arcade/runner), or auto-scroll steadily on a timer.
+RELATIONSHIPS: Combines game world, world space, screen space, camera, and background parallax.
+NEEDS_TO_WORK: Camera viewport offset transform, optional culling of far off-screen objects, and parallax background offsets.
+ASK_IF_UNCLEAR: Should the player be able to scroll freely in all directions, or should the screen push forward automatically?
+=== END DEFINITION
+
+=== DEFINITION: camera_following_player
+NAME: Camera Following the Player
+ALIASES: follow cam | player camera | tracking camera | smooth follow
+GAME_CONTEXT: Scrolling 2D and 3D action, platformer, RPG, and driving games
+MEANING: Automatically shifting the camera's position so the player character or active vehicle stays comfortably framed during movement.
+VISUAL: Smoothly tracks the actor near the center (or slightly offset ahead in the facing direction) without jarring snaps.
+BEHAVIOR: Always updates camera position toward the player's world coordinates each frame. Optional polish includes smooth damping/lag, deadzone (small box where player can move before camera shifts), look-ahead offset, and vertical lock in platformers.
+RELATIONSHIPS: Connects camera, player character (or vehicle), world space, and camera boundaries.
+NEEDS_TO_WORK: Target position tracking, smooth interpolation/damping, and optional deadzone or look-ahead offset.
+ASK_IF_UNCLEAR: Should the camera lock tightly onto the player, or follow smoothly with a slight delay and look-ahead?
+=== END DEFINITION
+
+=== DEFINITION: camera_boundaries
+NAME: Camera Boundaries
+ALIASES: camera clamp | view limits | edge stopping | camera bounds
+GAME_CONTEXT: Scrolling 2D platformers, top-down RPGs, and bounded 3D arenas
+MEANING: Invisible limits keeping the camera from showing empty void or unfinished space beyond the edges of a room or level.
+VISUAL: Stops scrolling smoothly right when the level border meets the screen edge, even as the player walks closer to the wall.
+BEHAVIOR: Always clamps the camera's visible rectangle inside the active room/level bounds. If a room is smaller than the screen, the camera typically centers on the room instead of jittering.
+RELATIONSHIPS: Works with camera, camera following the player, boundaries, and rooms.
+NEEDS_TO_WORK: Min/max viewport clamping math accounting for current camera zoom and screen aspect ratio.
+ASK_IF_UNCLEAR: Should the camera stop cleanly at each room's outer walls so nothing outside is ever visible?
+=== END DEFINITION
+
+=== DEFINITION: moving_between_map_areas
+NAME: Moving Between Map Areas
+ALIASES: zone travel | fast travel | biome transition | area loading | overworld travel
+GAME_CONTEXT: RPGs, open-world, adventure, and strategy games
+MEANING: Traveling from one major region or level zone to another—via border gates, portals, roads, or selecting unlocked nodes on a world map.
+VISUAL: World map pins/lines, signpost gates, glowing portals, or biome color/music fades between regions.
+BEHAVIOR: Always updates the active region, spawns the player at the matching entry point, and swaps local enemies, background, music, and tilesets. May track discovered/unlocked areas so players can fast-travel later.
+RELATIONSHIPS: Scales up room transitions across larger regions; uses map tiles, objectives, unlocking new areas, and game scenes.
+NEEDS_TO_WORK: Area/region registry, unlocked-area flags, exit-to-destination mapping, and asset/theme swapping.
+ASK_IF_UNCLEAR: Should players walk directly across borders between areas, or pick destinations from an interactive world map?
+=== END DEFINITION
+
+=== DEFINITION: hidden_passage
+NAME: Hidden Passage
+ALIASES: secret room | secret wall | false wall | hidden tunnel | shortcut
+GAME_CONTEXT: Metroidvanias, dungeon crawlers, RPGs, platformers, and escape games
+MEANING: A concealed tunnel, doorway, or breakable wall disguised as ordinary terrain that reveals a secret area or shortcut when discovered.
+VISUAL: Looks nearly identical to nearby walls/floor, often with subtle clues like tiny cracks, slightly shifted color, suspicious props, or fading away once stepped into.
+BEHAVIOR: Either starts as non-solid (walk-through illusion) and turns transparent when the player overlaps it, or acts as a destructible block revealed by attacks/bombs/switches.
+RELATIONSHIPS: Combines wall, trigger area (or destructible block), room, and optional collectibles/chests.
+NEEDS_TO_WORK: Concealed disguise layer, reveal trigger (overlap, switch, or break), and transparency or collision removal.
+ASK_IF_UNCLEAR: Should the secret passage open by simply walking through a fake wall, breaking a cracked wall, or hitting a hidden switch?
+=== END DEFINITION
+
+=== DEFINITION: one_way_passage
+NAME: One-Way Passage
+ALIASES: one-way door | drop gate | point of no return | shortcut gate
+GAME_CONTEXT: Platformers, metroidvanias, dungeon crawlers, and puzzle games
+MEANING: A doorway, drop, or gate that lets characters travel through in only one direction until optionally unlocked from the other side.
+VISUAL: A ledge too high to jump back up, a door barred on one side, a closing shutter, or a chute/slide with directional arrow markings.
+BEHAVIOR: Always allows travel from side A to side B while blocking return from side B to side A. In metroidvanias, interacting from side B often unbars it permanently as a shortcut.
+RELATIONSHIPS: Combines doors, walls, ledges, collision, and state flags.
+NEEDS_TO_WORK: Directional blocking/opening rule, side-aware interaction check, and optional permanent unlock state.
+ASK_IF_UNCLEAR: Should this stay permanently one-way, or become a two-way shortcut once the player unlocks it from the other side?
+=== END DEFINITION
+
+=== DEFINITION: locked_door
+NAME: Locked Door
+ALIASES: closed gate | barred door | sealed door | padlock door
+GAME_CONTEXT: Adventures, dungeon crawlers, escape rooms, RPGs, and platformers
+MEANING: A door that stays solidly closed and blocks passage until a specific unlock condition is met.
+VISUAL: Door marked with a padlock, colored border, metal bars, red light, or "Locked" prompt when approached.
+BEHAVIOR: Always acts as a solid barrier while locked and gives clear feedback (rattle sound, prompt, flash) if tried without unlocking. Switches permanently (or temporarily) to open/passable once its condition is satisfied.
+RELATIONSHIPS: Combines door, solid object, state, event, and an unlock rule (key, switch, puzzle, or defeating enemies).
+NEEDS_TO_WORK: Locked/unlocked/open states, blocking collision toggle, locked feedback, and unlock condition listener.
+ASK_IF_UNCLEAR: What should unlock this door—a matching key, a switch/lever, a puzzle, or defeating nearby enemies?
+=== END DEFINITION
+
+=== DEFINITION: matching_key_and_lock
+NAME: Matching Key and Lock
+ALIASES: color-coded key | paired key | key lock puzzle | specific key
+GAME_CONTEXT: Platformers, dungeon crawlers, RPGs, and escape games
+MEANING: Pairing a specific key identifier (by color, symbol, or ID) to a specific locked door or chest so only the right key opens it.
+VISUAL: Color-matched shapes/icons—such as a red key opening a red padlock door, or a crescent-moon key matching a moon emblem.
+BEHAVIOR: Always checks the player's inventory/keys for a matching ID when interacting with the lock. Consumes the key if single-use, or keeps it if reusable, then unlocks and opens the door/chest.
+RELATIONSHIPS: Combines key, locked door (or chest), inventory, and interaction prompt.
+NEEDS_TO_WORK: Shared key-lock ID matching, inventory lookup, single-use vs reusable consumption rule, and unlock trigger.
+ASK_IF_UNCLEAR: Should keys disappear after unlocking one door, or stay in the player's pocket to unlock every door of that color?
+=== END DEFINITION
+
+=== DEFINITION: keycard_access
+NAME: Keycard Access
+ALIASES: access card | badge door | security scanner | passcard lock
+GAME_CONTEXT: Sci-fi, stealth, horror, escape room, and modern action games
+MEANING: A security door/scanner unlocked by holding an appropriate electronic card or clearance level rather than a physical metal key.
+VISUAL: Wall keypad/card reader glowing red when denied and green when accepted beside a sliding metal door.
+BEHAVIOR: Always verifies clearance (either exact card match or hierarchical tier like Level 2 card opening Level 1 and Level 2 doors). Cards are usually reused rather than consumed; denied attempts beep red.
+RELATIONSHIPS: Variant of matching key and lock; combines door, key item, inventory, sound effect, and state.
+NEEDS_TO_WORK: Clearance ID or numeric tier check, reader interaction feedback (granted/denied), and sliding door open transition.
+ASK_IF_UNCLEAR: Should each keycard only open one color/group of doors, or should higher-level cards open lower-level doors too?
+=== END DEFINITION
+
+=== DEFINITION: switch_operated_door
+NAME: Switch-Operated Door
+ALIASES: lever door | button door | remote gate | toggle door
+GAME_CONTEXT: Puzzle games, platformers, dungeons, and action-adventure games
+MEANING: A door opened (or toggled open/closed) remotely by flipping a lever, hitting a switch, or shooting a target elsewhere in the room.
+VISUAL: Wall lever, glowing floor button, or crystal switch often linked visually to the door via colored wires, floor stripes, or matching icons.
+BEHAVIOR: Always listens for the linked switch's state change. Flipping the switch toggles or permanently opens the connected door with sound and visual feedback (often briefly panning the camera to show the door opening).
+RELATIONSHIPS: Combines locked door, interactive trigger, state, event, and optional camera hint.
+NEEDS_TO_WORK: Link reference between switch and target door, switch toggle state, and remote door open/close reaction.
+ASK_IF_UNCLEAR: Should flipping the switch open the door permanently, or toggle it between open and closed each time you hit it?
+=== END DEFINITION
+
+=== DEFINITION: pressure_plate_door
+NAME: Pressure-Plate Door
+ALIASES: weight plate door | floor button door | step plate gate
+GAME_CONTEXT: Puzzle games, dungeon crawlers, co-op games, and platformers
+MEANING: A door controlled by a recessed floor plate that depresses when weight (player, ally, or pushable box) sits on top of it.
+VISUAL: Flat square floor pad that sinks and lights up when pressed, connected by glowing floor lines to the matching door.
+BEHAVIOR: Always stays active only while valid weight overlaps the plate. Leaving the plate typically releases it and closes the door—unless configured to latch open permanently once pressed.
+RELATIONSHIPS: Combines locked door, trigger area, pushable box (or player/ally), and event wiring.
+NEEDS_TO_WORK: Continuous overlap weight check, pressed/released state events, and linked door open/close response.
+ASK_IF_UNCLEAR: Should the door close the moment you step off the plate (requiring a box to hold it), or stay open permanently?
+=== END DEFINITION
+
+=== DEFINITION: timed_door
+NAME: Timed Door
+ALIASES: closing gate | countdown door | speedrun gate | race door
+GAME_CONTEXT: Platformers, action-adventure, puzzle, and escape games
+MEANING: A door opened by a switch or trigger that stays open only for a short countdown before slamming shut again.
+VISUAL: Door paired with shrinking light pips, a ticking clock ring, or flashing warning lights right before closing.
+BEHAVIOR: Always opens when triggered and starts a countdown timer. When time expires, it closes solidly again—requiring care not to trap or crush the player (either pushing them safely aside or damaging them).
+RELATIONSHIPS: Combines switch-operated door, timer, sound effect (ticking), and collision toggling.
+NEEDS_TO_WORK: Open countdown timer, warning cue before expiry, reset/close trigger, and safe overlap push-out when closing.
+ASK_IF_UNCLEAR: If the door closes while someone is standing inside it, should it push them safely to one side or hurt them?
+=== END DEFINITION
+
+=== DEFINITION: door_opened_by_defeating_enemies
+NAME: Door Opened by Defeating Enemies
+ALIASES: arena lock | combat gate | clear room door | kill-all door
+GAME_CONTEXT: Action RPGs, roguelikes, dungeon crawlers, arena shooters, and beat-'em-ups
+MEANING: A door that seals shut (or stays locked) until every enemy linked to that room or encounter is defeated.
+VISUAL: Red glowing barrier bars or stone shutters marked with skull/sword symbols that shatter or drop once the last foe falls.
+BEHAVIOR: Always tracks the count of living enemies assigned to the encounter. When the count hits zero, it unlocks, plays a clear/chime sound, and opens exit passage.
+RELATIONSHIPS: Combines locked door, enemy, death/defeat, room, and objective tracking.
+NEEDS_TO_WORK: Linked enemy list/counter, decrement-on-defeat listener, and automatic unlock when remaining count reaches zero.
+ASK_IF_UNCLEAR: Should the door start locked from the moment you enter the room, or only slam shut once you trigger the fight?
+=== END DEFINITION
+
+=== DEFINITION: lever_controlled_bridge
+NAME: Lever-Controlled Bridge
+ALIASES: drawbridge | switch bridge | extendable bridge | raising bridge
+GAME_CONTEXT: Platformers, RPGs, adventure, and puzzle games
+MEANING: A bridge spanning a gap, water, or lava that starts retracted/raised and extends into a safe walkable path when its linked lever is pulled.
+VISUAL: Wooden drawbridge on chains, sliding stone blocks, or glowing energy plank segments flickering into place.
+BEHAVIOR: Always swaps between impassable gap and safe solid crossing based on the lever's state. Pulling the lever animates the bridge extending/retracting and toggles collision safely.
+RELATIONSHIPS: Combines bridge, switch/lever, water or lava hazard, animation, and collision.
+NEEDS_TO_WORK: Linked lever-to-bridge state, transition animation, and solid surface collision toggling.
+ASK_IF_UNCLEAR: Should the lever permanently extend the bridge once pulled, or let players raise and lower it repeatedly?
+=== END DEFINITION
+
+=== DEFINITION: multiple_switches_for_one_mechanism
+NAME: Multiple Switches for One Mechanism
+ALIASES: multi-switch door | all-switches puzzle | dual levers | linked plates
+GAME_CONTEXT: Dungeon crawlers, co-op puzzles, metroidvanias, and escape games
+MEANING: A single door, bridge, or reward locked until ALL (or a required count of) connected switches/plates are activated.
+VISUAL: Door flanked by indicator dots/runes—one lit per activated switch so the player clearly sees progress (e.g., 2 of 3 lit).
+BEHAVIOR: Always tracks an array of linked triggers and checks whether the required count is currently active (simultaneously for weight plates, or permanently once each switch is flipped).
+RELATIONSHIPS: Generalizes switch-operated door and pressure-plate door; connects state indicators, events, and puzzle progress.
+NEEDS_TO_WORK: List of linked trigger states, completion counter/check, per-switch status indicator display, and output activation.
+ASK_IF_UNCLEAR: Must all switches be held down at the exact same moment, or stay lit one by one once flipped?
+=== END DEFINITION
+
+=== DEFINITION: door_that_closes_behind_player
+NAME: Door That Closes Behind the Player
+ALIASES: slam door | trap door | one-way arena seal | closing entrance
+GAME_CONTEXT: Horror, boss arenas, dungeon crawlers, and escape rooms
+MEANING: An entrance door that automatically shuts and optionally locks once the player crosses safely inside a new room or arena.
+VISUAL: Heavy gate or wooden door slamming shut with dust puff, screen shake, and thud sound behind the player.
+BEHAVIOR: Always waits until the player clears the doorway trigger area inside the room, then closes solidly (preventing accidental trapping inside the frame). May stay shut until a boss/encounter ends or reopen via another switch.
+RELATIONSHIPS: Combines door, trigger area, sound effect, room, and optional door opened by defeating enemies.
+NEEDS_TO_WORK: One-shot post-entry trigger clear of doorway bounds, solid close transition, and optional unlock condition link.
+ASK_IF_UNCLEAR: Should the door stay locked permanently behind the player, or reopen after a specific event (like clearing the room)?
+=== END DEFINITION
+
+=== DEFINITION: double_jump
+NAME: Double Jump
+ALIASES: air jump | second jump | multi-jump | mid-air leap
+GAME_CONTEXT: 2D and 3D platformers, metroidvanias, and action games
+MEANING: Allowing a character to perform a second upward jump while already airborne before touching the ground again.
+VISUAL: Mid-air puff ring, wing flap, somersault flip, or glowing boots burst on the second jump.
+BEHAVIOR: Always maintains an available air-jump counter reset whenever landing on ground (or grabbing a wall). Pressing jump mid-air consumes one charge and sets upward velocity cleanly (often resetting downward fall momentum).
+RELATIONSHIPS: Extends jumping, falling, grounded state, and animation; may be unlocked via footwear/accessory items.
+NEEDS_TO_WORK: Air-jump charge counter, reset on ground contact, mid-air jump input impulse, and distinct mid-air effect.
+ASK_IF_UNCLEAR: Should the player have a double jump right from the start, or unlock it later as a pickup/ability?
+=== END DEFINITION
+
+=== DEFINITION: wall_jump
+NAME: Wall Jump
+ALIASES: wall kick | wall bounce | triangle jump | kick-off
+GAME_CONTEXT: Fast 2D/3D platformers, metroidvanias, and ninja/parkour games
+MEANING: Kicking diagonally upward and away from a vertical wall while airborne to scale shafts or reverse direction between walls.
+VISUAL: Character bracing briefly against the wall, kicking off with dust/spark burst and outward leap pose.
+BEHAVIOR: Always checks side contact with a solid wall while not grounded. Pressing jump applies both upward velocity and horizontal push away from that wall (briefly locking steering back into the wall so the jump clears it cleanly).
+RELATIONSHIPS: Combines wall, collision, jumping, direction, and often wall slide.
+NEEDS_TO_WORK: Left/right wall proximity check, diagonal jump impulse away from wall normal, and brief horizontal steering lock.
+ASK_IF_UNCLEAR: Should wall jumping only work on special marked walls, or on any solid vertical wall?
+=== END DEFINITION
+
+=== DEFINITION: wall_slide
+NAME: Wall Slide
+ALIASES: wall cling | slow wall fall | grip slide | friction slide
+GAME_CONTEXT: 2D/3D platformers and parkour games
+MEANING: Slowly sliding down a vertical wall when airborne and pressing toward it, giving control before jumping off or landing.
+VISUAL: Character flattened/braced against the wall edge with tiny sliding dust puffs trailing upward.
+BEHAVIOR: Always triggers when airborne, touching a wall, falling downward, and optionally holding toward the wall. Caps downward falling speed to a gentle steady slide until landing, letting go, or triggering a wall jump.
+RELATIONSHIPS: Works closely with wall, falling, wall jump, and animation.
+NEEDS_TO_WORK: Side wall contact check while airborne, reduced terminal fall speed cap, and slide state/animation switching.
+ASK_IF_UNCLEAR: Should the player automatically cling/slide on touching a wall while falling, or only when holding toward the wall?
+=== END DEFINITION
+
+=== DEFINITION: dash_or_dodge
+NAME: Dash or Dodge
+ALIASES: air dash | roll | dodge roll | evade | quick step | blink
+GAME_CONTEXT: Action, platformer, roguelike, fighting, and shooter games
+MEANING: A sudden, high-speed horizontal/directional burst used to cross gaps rapidly or evade incoming attacks.
+VISUAL: Blurred afterimages, horizontal streak lines, rolling animation, or quick teleport blink.
+BEHAVIOR: Always launches at high speed along input/facing direction for a short fixed duration, limited by cooldown (and/or stamina/air charges). Often grants brief invincibility during a dodge roll ("i-frames") and ignores gravity briefly during an air dash.
+RELATIONSHIPS: Combines speed, direction, cooldown, stamina, optional invincibility, and animation.
+NEEDS_TO_WORK: Short burst velocity override, duration & cooldown timers, optional invincibility frames, and wall-stop safety.
+ASK_IF_UNCLEAR: Should dashing simply move you fast across gaps, or also make you briefly invincible to dodge through attacks?
+=== END DEFINITION
+
+=== DEFINITION: sprint_with_stamina
+NAME: Sprint with Stamina
+ALIASES: stamina run | timed sprint | limited dash run | energy run
+GAME_CONTEXT: Survival, horror, RPG, stealth, and 3D adventure games
+MEANING: Holding a button to run faster while steadily draining a stamina meter—forcing players to pace themselves.
+VISUAL: Faster running stride paired with a shrinking stamina bar on the HUD (often flashing when exhausted).
+BEHAVIOR: Always switches from walking speed to running speed only while the sprint key is held and stamina exceeds zero. Releasing the key pauses drain and starts stamina recovery after a short delay; hitting zero may trigger temporary exhaustion.
+RELATIONSHIPS: Combines running, walking, speed, stamina and recovery, and HUD bar.
+NEEDS_TO_WORK: Sprint input state, continuous stamina drain while moving fast, depletion lockout/exhaustion rule, and HUD sync.
+ASK_IF_UNCLEAR: If stamina hits zero while sprinting, should you simply drop back to walking or briefly become exhausted and move slower?
+=== END DEFINITION
+
+=== DEFINITION: crouching_mechanic
+NAME: Crouching (Mechanic)
+ALIASES: duck and sneak | stealth crouch | low posture | cover crouch
+GAME_CONTEXT: Platformers, shooters, stealth, and action-adventure games
+MEANING: Combining lowered posture, reduced hitbox height, adjusted movement/speed, and stealth or cover benefits into a working gameplay stance.
+VISUAL: Shorter crouched stance, quiet creeping steps, and optional dimmed vignette or "hidden" eye icon in stealth games.
+BEHAVIOR: Always lowers visual posture and hitbox height while held/toggled, verifying ceiling clearance before standing back up so players don't get stuck in low tunnels. May lower detection range for enemies, steady aim, or slow movement.
+RELATIONSHIPS: Combines crouching state, hitbox resizing, speed modifier, stealth/enemy detection range, and ceiling collision check.
+NEEDS_TO_WORK: Hold/toggle crouch input, hitbox resize with ceiling headroom check, speed/stealth multipliers, and animation swap.
+ASK_IF_UNCLEAR: Should crouching be a hold key or a toggle, and should it reduce enemy detection range for stealth?
+=== END DEFINITION
+
+=== DEFINITION: crawling_through_narrow_spaces
+NAME: Crawling Through Narrow Spaces
+ALIASES: crawl | vent crawl | tunnel squeeze | prone crawl
+GAME_CONTEXT: Stealth, metroidvania, horror, escape, and 2D/3D adventure games
+MEANING: Moving slowly while very low to the ground to pass through vents, low tunnels, or under barriers too short for standing or walking.
+VISUAL: Hands-and-knees or belly crawl animation passing tightly beneath low ceilings or grates.
+BEHAVIOR: Always requires a significantly reduced hitbox height and restricts jumping/standing while under a low ceiling. Usually slows speed noticeably and may lock out weapons while crawling.
+RELATIONSHIPS: Extends crouching mechanic; interacts with hitbox, ceiling collision, speed, and hidden passages.
+NEEDS_TO_WORK: Very low hitbox profile, forced-crawl ceiling clearance check preventing standing up inside tunnels, and crawl animation.
+ASK_IF_UNCLEAR: Should the player automatically stay crouched inside low tunnels even if they release the crouch button?
+=== END DEFINITION
+
+=== DEFINITION: swimming_mechanic
+NAME: Swimming (Mechanic)
+ALIASES: underwater play | swim physics | water traversal | dive mechanic
+GAME_CONTEXT: Platformers, adventure, RPG, and survival games with enterable water
+MEANING: Switching a character's movement, gravity, speed, animations, and optional oxygen rules seamlessly when entering and exiting water.
+VISUAL: Surface splash particles on entry/exit, horizontal swimming animation, rising air bubbles, and optional underwater color tint.
+BEHAVIOR: Always detects water overlap to enter/exit swimming state. Replaces normal falling with gentle buoyancy/drag, allows swimming freely in 2D/3D (or paddling on top), and optionally links to an oxygen meter and water jump-out boost.
+RELATIONSHIPS: Combines water (or water tile), swimming state, trigger area, speed, optional oxygen underwater, and animation.
+NEEDS_TO_WORK: Enter/exit liquid detection, swapped movement/buoyancy physics, surface exit jump impulse, and audio/visual splash cues.
+ASK_IF_UNCLEAR: Should characters swim freely underwater (with oxygen) or simply float and paddle across the surface?
+=== END DEFINITION
+
+=== DEFINITION: moving_platform_mechanic
+NAME: Moving Platform (Mechanic)
+ALIASES: waypoint platform | track lift | carrying platform
+GAME_CONTEXT: Platformers, puzzle, and action-adventure games
+MEANING: Coordinating path motion, endpoint pauses, moving collision bounds, and passenger carrying so actors move smoothly on top without sliding off.
+VISUAL: Platform riding visible rails, glowing dashed paths, or floating steadily between markers.
+BEHAVIOR: Always interpolates along waypoints or oscillation math over time. Any character grounded on top inherits the platform's exact position delta each frame, avoiding jitter or clipping when jumping or standing.
+RELATIONSHIPS: Combines moving platform, position/coordinates, collision, standing, and optional trigger switches.
+NEEDS_TO_WORK: Path/waypoint timing loop, per-frame delta tracking, and passenger velocity/position carryover.
+ASK_IF_UNCLEAR: Should the platform move nonstop back and forth, pause briefly at each end, or wait for the player to ride it?
+=== END DEFINITION
+
+=== DEFINITION: elevator_or_lift
+NAME: Elevator or Lift
+ALIASES: elevator | vertical lift | cage lift | floor lift
+GAME_CONTEXT: Action, horror, sci-fi, platformer, and multi-floor building games
+MEANING: A player-controlled vertical moving platform or cabin that carries characters and objects between designated floor stops.
+VISUAL: Platform with call buttons, metal shaft rails, sliding doors, and glowing floor number indicator.
+BEHAVIOR: Always rests at defined floor stops rather than bobbing endlessly. Interacting with a call button or inside panel smoothly travels to the requested floor, keeping doors/gates shut during transit and opening cleanly on arrival.
+RELATIONSHIPS: Combines moving platform, multiple floors, buttons/switches, doors, and trigger areas.
+NEEDS_TO_WORK: Discrete floor stop list, call/destination input, vertical transit with passenger carrying, and arrival door toggle.
+ASK_IF_UNCLEAR: Should this elevator just move continuously up and down, or let players call it and pick which floor to visit?
+=== END DEFINITION
+
+=== DEFINITION: health_regeneration
+NAME: Health Regeneration
+ALIASES: hp regen | auto heal | slow recovery | passive healing
+GAME_CONTEXT: Action shooters, RPGs, survival, and modern platformers
+MEANING: Automatically restoring lost health over time—either steadily always, or after avoiding damage for several seconds.
+VISUAL: Subtle green shimmer, rising plus particles, or smooth upward fill on the health bar.
+BEHAVIOR: Always checks if current health is below max. In "out-of-combat" regen, taking any hit resets a delay timer before healing resumes; stops automatically at max health (and never triggers if already defeated).
+RELATIONSHIPS: Combines health, healing, timer, damage, and health bar.
+NEEDS_TO_WORK: Regen rate per second, optional delay-after-damage timer, and max-health clamp.
+ASK_IF_UNCLEAR: Should health regenerate slowly all the time, or only after you avoid getting hit for a few seconds?
+=== END DEFINITION
+
+=== DEFINITION: armor_reducing_damage
+NAME: Armor Reducing Damage
+ALIASES: damage mitigation | defense calculation | armor protection
+GAME_CONTEXT: RPGs, survival, shooters, and strategy games
+MEANING: Intercepting incoming damage through an equipped armor value to lower the actual HP subtracted from health.
+VISUAL: Metallic clink sound, grey/blue armor sparks, or reduced damage numbers popping up.
+BEHAVIOR: Always runs before subtracting from health—using either flat reduction (e.g., damage minus defense, minimum 1), percentage reduction (e.g., 30% less damage), or splitting damage across armor durability first.
+RELATIONSHIPS: Combines armor, damage, health, and equipped items.
+NEEDS_TO_WORK: Pre-health damage formula, minimum-damage clamp, and optional armor durability drain.
+ASK_IF_UNCLEAR: Should armor cut a percentage of every hit (like 25% less damage), subtract a flat amount, or take wear and eventually break?
+=== END DEFINITION
+
+=== DEFINITION: temporary_shield
+NAME: Temporary Shield
+ALIASES: overshield | barrier buffer | absorbing shield | energy buffer
+GAME_CONTEXT: Shooters, action roguelikes, sci-fi, and platformer games
+MEANING: A short-lived extra protective pool sitting on top of health that absorbs incoming hits completely until depleted or expired.
+VISUAL: Glowing blue/cyan bubble around the character plus a secondary blue bar/segments layered over or next to the health bar.
+BEHAVIOR: Always drains shield value before health takes any damage. May expire automatically after a timer, recharge after avoiding damage, or be refreshed by pickups/abilities. Excess damage above remaining shield may spill into health or be blocked.
+RELATIONSHIPS: Combines shield, armor, health, damage, timer, and HUD bar.
+NEEDS_TO_WORK: Separate shield pool value, absorb-first damage routing, optional expiry/recharge timers, and dual-bar UI display.
+ASK_IF_UNCLEAR: Should a temporary shield expire on a timer, stay until broken by hits, or recharge after staying safe?
+=== END DEFINITION
+
+=== DEFINITION: stamina_and_recovery
+NAME: Stamina and Recovery
+ALIASES: energy bar | endurance | fatigue system | stamina meter
+GAME_CONTEXT: Action RPGs, survival, souls-like combat, and adventure games
+MEANING: A rechargeable action budget spent on demanding actions (sprinting, dodging, jumping, swinging heavy weapons) that regenerates automatically when resting.
+VISUAL: Green or yellow gauge below the health bar that shrinks on actions and refills smoothly.
+BEHAVIOR: Always blocks or weakens stamina-costing actions when depleted. After a brief recovery pause following the last spent action, it refills smoothly to max—sometimes regenerating slower while moving or blocking.
+RELATIONSHIPS: Feeds sprint with stamina, dash or dodge, melee attacks, and HUD bars.
+NEEDS_TO_WORK: Current/max stamina pool, cost deduction per action, recovery pause timer, and refill rate update.
+ASK_IF_UNCLEAR: Which actions should spend stamina—just sprinting, or also dodging, jumping, and attacking?
+=== END DEFINITION
+
+=== DEFINITION: hunger
+NAME: Hunger
+ALIASES: food meter | starvation | fullness | appetite bar
+GAME_CONTEXT: Survival, life-sim, farming, and crafting games
+MEANING: A slowly draining survival meter requiring players to gather, cook, or eat food items to stay healthy and energized.
+VISUAL: Row of drumstick/apple icons or an orange bar on the HUD that shakes or empties visually when low.
+BEHAVIOR: Always decays slowly over time (faster when sprinting or working). Restored by consumable food items. Running very low typically disables health regeneration, slows movement, or drains health gradually until fed.
+RELATIONSHIPS: Combines timer, consumable item, health, stamina, and HUD meter.
+NEEDS_TO_WORK: Time-based decay counter, food refill values, low-hunger penalties (slow/regen off/health drain), and UI meter.
+ASK_IF_UNCLEAR: What happens if hunger reaches zero—does it slow you down, slowly hurt your health, or cause instant defeat?
+=== END DEFINITION
+
+=== DEFINITION: oxygen_underwater
+NAME: Oxygen Underwater
+ALIASES: breath meter | air supply | scuba gauge | drowning timer
+GAME_CONTEXT: Platformers, survival, exploration, and adventure games with diving
+MEANING: A limited air supply that drains while submerged underwater, forcing players to surface or grab air bubbles before taking drowning damage.
+VISUAL: Blue bubble icons or shrinking air bar displayed only while underwater (flashing red when nearly empty).
+BEHAVIOR: Always drains only when the character's head is inside water. Refills rapidly upon surfacing or touching underwater air bubbles/tanks. Reaching zero deals periodic drowning damage or instant defeat.
+RELATIONSHIPS: Combines water, swimming mechanic, timer, damage/health, and HUD meter.
+NEEDS_TO_WORK: Submerged head check, drain/refill rates, bubble-refill trigger, low-air warning, and zero-air damage/defeat rule.
+ASK_IF_UNCLEAR: When oxygen runs out, should you lose health steadily until you drown, or die instantly?
+=== END DEFINITION
+
+=== DEFINITION: poison_over_time
+NAME: Poison Over Time
+ALIASES: poison dot | toxin | venom effect | acid drain
+GAME_CONTEXT: RPGs, dungeon crawlers, survival, and platformer games
+MEANING: A lingering negative status condition that periodically subtracts small chunks of health over a set duration.
+VISUAL: Purple/green tint on the character, rising bubble/skull particles, and a poison icon beside the health bar.
+BEHAVIOR: Always ticks damage every N seconds until its duration expires or it is cured by an antidote/healing item. May optionally leave the player at 1 HP (non-lethal) or be fully lethal depending on game fairness rules.
+RELATIONSHIPS: Specialization of status condition; combines damage, health, timer, and consumable cure items.
+NEEDS_TO_WORK: Active status duration & tick interval timers, periodic damage trigger, lethal vs non-lethal cap, and cure hook.
+ASK_IF_UNCLEAR: Should poison be able to kill the player completely, or leave them at 1 HP so only a direct hit finishes them?
+=== END DEFINITION
+
+=== DEFINITION: burning_over_time
+NAME: Burning Over Time
+ALIASES: fire dot | on fire | ignite | burn status
+GAME_CONTEXT: Action, RPG, survival, strategy, and shooter games
+MEANING: A temporary fire affliction that deals rapid periodic damage to a target until extinguished or burned out.
+VISUAL: Flickering orange/yellow flames and rising smoke embers wrapped around the burning character or object.
+BEHAVIOR: Always deals damage ticks quickly over a short window. Often extinguished early by entering water, rolling/dashing, or using a cure item; may optionally spread to nearby flammable objects or cause panicked movement on enemies.
+RELATIONSHIPS: Specialization of status condition; triggered by lava, fire projectiles, or traps; interacts with water and damage.
+NEEDS_TO_WORK: Short duration + fast tick timer, fire damage trigger, optional early extinguish (water/dash), and flame visual overlay.
+ASK_IF_UNCLEAR: Should players be able to put out burning early by stepping into water or dodge-rolling?
+=== END DEFINITION
+
+=== DEFINITION: slowing_effect
+NAME: Slowing Effect
+ALIASES: slow debuff | chill | snare | sluggish | hampered speed
+GAME_CONTEXT: Action, RPG, tower defense, strategy, and platformer games
+MEANING: Temporarily reducing an entity's movement speed (and sometimes attack speed) via hazards, ice attacks, webs, or terrain.
+VISUAL: Blue frost tint, mud splashes, trailing web strands, or slow-arrow icon above the target.
+BEHAVIOR: Always multiplies base movement speed by a fraction (e.g., 0.5x) while active or while standing inside the slowing zone. Cleanly restores original normal speed once the effect timer expires or the actor exits the zone.
+RELATIONSHIPS: Combines status condition, speed, timer, and terrain (like mud or water).
+NEEDS_TO_WORK: Reversible speed multiplier modifier, active source/duration tracking, and restore-on-end safety so speed never permanently breaks.
+ASK_IF_UNCLEAR: Should the slow effect only reduce walking speed, or also slow down jumps, dashes, and attack speed?
+=== END DEFINITION
+
+=== DEFINITION: temporary_invulnerability_after_damage
+NAME: Temporary Invulnerability After Damage
+ALIASES: hit i-frames | damage cooldown | hurt invincibility | mercy frames
+GAME_CONTEXT: Platformers, action, arcade, beat-'em-ups, and top-down RPGs
+MEANING: A brief protective window triggered immediately after taking a hit so a player isn't drained from full health to zero in a single second of contact.
+VISUAL: Rapidly blinking/flashing sprite (toggling transparency) right after the hurt flash.
+BEHAVIOR: Always starts a short timer (typically 0.5–1.5 seconds) whenever the player takes damage. Any additional damage collisions during that window are ignored until the timer finishes.
+RELATIONSHIPS: Combines invincibility, damage, health, timer, and sprite opacity/blinking.
+NEEDS_TO_WORK: Post-hit immunity timer, damage skip check during active timer, and blinking feedback.
+ASK_IF_UNCLEAR: How long should the brief post-hit blinking immunity last—short (about 0.5 seconds) or generous (about 1.5 seconds)?
+=== END DEFINITION
+
+=== DEFINITION: melee_attack_range
+NAME: Melee Attack Range
+ALIASES: reach | swing reach | strike distance | close hit zone
+GAME_CONTEXT: Action, RPG, platformer, fighting, and strategy games
+MEANING: The exact distance and angular zone in front of (or around) an attacker where a close-range weapon or strike can land hits.
+VISUAL: Weapon arc sweep, slash graphic, or faint telegraph outline shown briefly during an attack (often visible for enemy swings).
+BEHAVIOR: Always projects an active hitbox positioned relative to attacker facing direction and weapon reach. Only opposing targets overlapping inside that reach during the active swing frames take damage.
+RELATIONSHIPS: Connects melee attack, sword, hitbox, direction, distance, and damage.
+NEEDS_TO_WORK: Facing-relative hitbox positioning, active-frame window matching animation, and hit-once-per-swing filtering.
+ASK_IF_UNCLEAR: Should the attack reach cover a narrow box straight ahead, or a wide sweeping arc around the character?
+=== END DEFINITION
+
+=== DEFINITION: ranged_projectile_mechanic
+NAME: Ranged Projectile (Mechanic)
+ALIASES: firing system | projectile shot | ballistic attack | shoot mechanic
+GAME_CONTEXT: Shooters, archery, platformers, tower defense, and action RPGs
+MEANING: The full shooting cycle: checking cooldown/ammo, spawning a projectile aimed along a direction, flying it through the world, colliding, and dealing damage.
+VISUAL: Muzzle flash or bow draw leading into a fast traveling bullet, arrow, fireball, or bolt ending in an impact spark.
+BEHAVIOR: Always gates firing with cooldown and optional ammo, initializes projectile position/velocity/owner-team (so shooters don't hit themselves), updates flight, handles impact effects, and cleans up on hit or range expiry.
+RELATIONSHIPS: Combines gun/bow, ranged attack, projectile, cooldown, ammunition, collision, and damage.
+NEEDS_TO_WORK: Spawner with team tagging, motion update (straight/arc/homing), wall/target collision, and cleanup lifecycle.
+ASK_IF_UNCLEAR: Should shots fly straight forever until hitting something, drop with gravity, or fade out after a max distance?
+=== END DEFINITION
+
+=== DEFINITION: weapon_cooldown
+NAME: Weapon Cooldown
+ALIASES: fire rate | attack speed | swing delay | shot interval
+GAME_CONTEXT: Action, shooter, RPG, and tower defense games
+MEANING: Enforcing a controlled minimum time gap between consecutive swings or shots of a weapon to pace combat and prevent instant spamming.
+VISUAL: Optional small recharge arc/bar, weapon recovery animation, or greyed icon briefly between attacks.
+BEHAVIOR: Always stamps a lockout timer each time the weapon fires/swings. New attack presses during the window are ignored (or optionally buffered slightly to fire cleanly right as cooldown ends).
+RELATIONSHIPS: Combines weapon, cooldown, timer, melee attack, and ranged attack.
+NEEDS_TO_WORK: Per-weapon attack interval timer, input gating, and optional input buffering for snappy feel.
+ASK_IF_UNCLEAR: Should different weapons have noticeably different attack speeds (like fast dagger vs slow heavy hammer)?
+=== END DEFINITION
+
+=== DEFINITION: ammunition_and_reload
+NAME: Ammunition and Reload
+ALIASES: magazine system | clip reload | gun ammo loop
+GAME_CONTEXT: Shooters, survival, tactical, and action games
+MEANING: Coupling a weapon's active magazine count, finite reserve ammo pool, and a timed reload pause into one cohesive shooting rhythm.
+VISUAL: HUD counter showing "Current / Reserve" (e.g., `8 / 32`), empty click sound when dry, and a filling reload ring/bar.
+BEHAVIOR: Always subtracts 1 per shot from the active magazine. Pressing reload (or firing when empty) pauses shooting for the reload duration, then transfers rounds from reserve into the magazine up to capacity.
+RELATIONSHIPS: Combines gun, ammunition, reloading, timer, HUD, and item pickups.
+NEEDS_TO_WORK: Dual magazine/reserve counters, reload state timer, firing lockout during reload, and ammo pickup restock.
+ASK_IF_UNCLEAR: Should reserve ammo be finite (requiring pickups) or infinite (so reloading just gives a timed pause)?
+=== END DEFINITION
+
+=== DEFINITION: blocking_an_attack
+NAME: Blocking an Attack
+ALIASES: block | guard | shield block | parry | defend
+GAME_CONTEXT: Fighting, action RPG, sword combat, and platformer games
+MEANING: Actively raising a weapon or shield to reduce, negate, or deflect incoming damage from hits coming from the protected direction.
+VISUAL: Character bracing behind a shield or crossed sword with spark flash, metallic clang sound, and slight backward slide on impact.
+BEHAVIOR: Always slows or stops movement while holding the guard button. Hits from the front are reduced heavily (or completely negated), optionally costing stamina; timing a block right at impact can trigger a "parry" stun.
+RELATIONSHIPS: Combines shield/sword, direction, damage, stamina, and hit feedback.
+NEEDS_TO_WORK: Active blocking state, incoming attack direction check, damage reduction/negation rule, and optional stamina cost or parry window.
+ASK_IF_UNCLEAR: Should blocking negate all damage from the front (costing stamina), or just cut incoming damage in half?
+=== END DEFINITION
+
+=== DEFINITION: dodging_an_attack
+NAME: Dodging an Attack
+ALIASES: evade | timely dodge | invulnerable roll | sidestep
+GAME_CONTEXT: Action RPGs, bullet-hell, fighting, and roguelike games
+MEANING: Moving rapidly out of an attack's path—or using brief dodge invulnerability—to completely avoid expected damage.
+VISUAL: Quick tumble, dash silhouette, phantom flash, or subtle "EVADE!" text when timing narrowly beats a strike.
+BEHAVIOR: Combines burst movement with a timed invulnerability window ("i-frames") and a short cooldown/stamina cost so players reward timing rather than spamming endlessly.
+RELATIONSHIPS: Combines dash or dodge, invincibility, hitbox, stamina, and cooldown.
+NEEDS_TO_WORK: Quick movement burst + synchronized i-frame window + cooldown/stamina gating.
+ASK_IF_UNCLEAR: Should dodging physically move you away with brief invincibility frames, or only move you out of danger fast?
+=== END DEFINITION
+
+=== DEFINITION: area_of_effect_attack
+NAME: Area-of-Effect Attack
+ALIASES: aoe | splash damage | explosion | shockwave | blast radius
+GAME_CONTEXT: Action, RPG, tower defense, strategy, and shooter games
+MEANING: An attack or explosion affecting every valid target inside a circle, cone, or box simultaneously rather than hitting only one target.
+VISUAL: Expanding fiery ring, shockwave circle, ground slam cracks, or warning telegraph circle before impact.
+BEHAVIOR: Always checks distance/overlap from an epicenter against all valid opposing targets at once. May deal uniform damage inside the radius or fall off smoothly toward the outer edge, often with strong knockback.
+RELATIONSHIPS: Combines damage, distance/radius, collision, knockback, and projectiles/traps.
+NEEDS_TO_WORK: Radius/zone query of valid targets, optional damage falloff by distance, team/friendly-fire filter, and explosion visual.
+ASK_IF_UNCLEAR: Should the explosion deal full damage everywhere inside the blast, or weaker damage near the edges? And can it hurt the player too?
+=== END DEFINITION
+
+=== DEFINITION: attack_knockback
+NAME: Attack Knockback
+ALIASES: hit impulse | combat pushback | launch hit | impact knock
+GAME_CONTEXT: Platformers, beat-'em-ups, fighting, and action RPG games
+MEANING: Applying a directional push proportional to an attack's strength away from the attacker whenever a strike connects.
+VISUAL: Hit target jolting backward (or popping slightly upward), sliding briefly across ground with dust clouds.
+BEHAVIOR: Always calculates a vector from attacker to target, applies a scaled velocity impulse, and briefly pauses normal movement control so the knockback actually travels before recovery. Heavy attacks push farther than light ones.
+RELATIONSHIPS: Combines knockback, melee/ranged attack, damage, direction, and solid wall collision.
+NEEDS_TO_WORK: Direction vector math, per-attack push strength, brief stun/control pause, and solid wall clamping.
+ASK_IF_UNCLEAR: Should attacks give a strong punchy knockback to push enemies away, or just a tiny visual flinch?
+=== END DEFINITION
+
+=== DEFINITION: critical_hit
+NAME: Critical Hit
+ALIASES: crit | bonus damage | headshot | weak point hit | lucky strike
+GAME_CONTEXT: RPGs, shooters, action roguelikes, and strategy games
+MEANING: An extra-powerful attack hit triggered by chance, hitting a weak spot (like a headshot), or striking an unaware/stunned enemy.
+VISUAL: Larger yellow/orange bold damage number, bright hit spark, brief hit-stop pause, and punchier sound effect.
+BEHAVIOR: Always multiplies normal hit damage (commonly 1.5x–2x) when its trigger rule succeeds (RNG crit chance percentage, head hitbox overlap, backstab angle, or charged timing).
+RELATIONSHIPS: Combines damage, hitbox (optional weak-point), sound effect, and combat feedback.
+NEEDS_TO_WORK: Crit condition check (chance, hitbox tag, or state), damage multiplier, and distinct visual/audio feedback.
+ASK_IF_UNCLEAR: Should critical hits happen randomly by chance, or only when rewarding skill (like headshots, backstabs, or timed strikes)?
+=== END DEFINITION
+
+=== DEFINITION: different_damage_types
+NAME: Different Damage Types
+ALIASES: elemental damage | physical vs magic | damage categories | weakness system
+GAME_CONTEXT: RPGs, strategy, roguelikes, and tower defense games
+MEANING: Tagging attacks and damage sources with categories (such as physical, fire, ice, electric, or poison) so targets can resist some and be weak to others.
+VISUAL: Distinct colors/icons matching each element (red flame, blue frost, yellow bolt, grey blade).
+BEHAVIOR: Always passes a type label alongside the numeric damage amount. Target resistance/weakness multipliers scale the final damage (e.g., ice deals 2x to fire enemies, 0.5x to ice enemies) and may trigger matching status conditions.
+RELATIONSHIPS: Combines damage, armor, status conditions (burn, poison, slow), and enemy attributes.
+NEEDS_TO_WORK: Damage type tag on attacks, target multiplier lookup table, and type-colored feedback.
+ASK_IF_UNCLEAR: Which damage types matter in your game (for example, just Physical vs Magic, or elements like Fire, Ice, and Electric)?
+=== END DEFINITION
+
+=== DEFINITION: enemy_patrol
+NAME: Enemy Patrol
+ALIASES: pacing enemy | waypoint patrol | walk loop | guard route
+GAME_CONTEXT: Platformers, stealth, top-down adventures, and action games
+MEANING: Automated enemy movement walking back and forth between two points or looping along a sequence of waypoints while calm.
+VISUAL: Enemy marching steadily along a ledge, corridor, or courtyard, turning around smoothly at each endpoint.
+BEHAVIOR: Always travels toward the next waypoint (or reverses at ledges/walls in platformers). Optionally pauses briefly to look around before moving on, and can transition smoothly into chasing if the player enters detection range.
+RELATIONSHIPS: Combines enemy, movement, path/waypoints, and often enemy detection range.
+NEEDS_TO_WORK: Waypoint/endpoint loop, ledge/wall turn-around check (in side-view), and smooth state swap to alert/chase.
+ASK_IF_UNCLEAR: Should patrolling enemies pace simply from wall to wall/edge to edge, or follow custom placed waypoints?
+=== END DEFINITION
+
+=== DEFINITION: enemy_detection_range
+NAME: Enemy Detection Range
+ALIASES: aggro radius | sight cone | vision range | alert distance
+GAME_CONTEXT: Stealth, action, RPG, shooter, and platformer games
+MEANING: The distance, zone, or vision cone inside which an enemy notices the player and switches from calm/patrol to alert or combat.
+VISUAL: Usually invisible; in stealth games shown as a soft translucent vision cone or circle on the floor that turns yellow/red when spotted.
+BEHAVIOR: Always checks distance/angle between enemy and player. May also check line-of-sight (so walls block detection) or crouch stealth modifiers. Triggering often shows a brief "!" alert cue before chasing or attacking.
+RELATIONSHIPS: Combines enemy, distance, direction, wall sight-blocking, and crouching/stealth.
+NEEDS_TO_WORK: Radius or cone angle check, optional wall line-of-sight raycast, and alert state transition trigger.
+ASK_IF_UNCLEAR: Should enemies detect you from any direction within a circle, or only when you enter a forward vision cone unblocked by walls?
+=== END DEFINITION
+
+=== DEFINITION: enemy_chasing_player
+NAME: Enemy Chasing the Player
+ALIASES: pursue | follow player | aggro chase | hunt
+GAME_CONTEXT: Action, horror, RPG, top-down shooter, and survival games
+MEANING: Steering an alerted enemy directly toward the player's live position to close distance for a melee attack or pressure.
+VISUAL: Enemy turning aggressively toward the player, speeding up, and running/lunging continuously until catching up or losing sight.
+BEHAVIOR: Always updates movement direction toward the player (using simple direct steering in open arenas, or grid pathfinding around walls/mazes). Stops when reaching attack range or losing sight past a leash distance.
+RELATIONSHIPS: Follows enemy detection range; combines enemy, movement, speed, pathfinding, and attack triggers.
+NEEDS_TO_WORK: Target-tracking steering (plus optional obstacle pathfinding), attack-range stop distance, and give-up/leash distance check.
+ASK_IF_UNCLEAR: Should enemies run straight toward you, or navigate smartly around walls and obstacles?
+=== END DEFINITION
+
+=== DEFINITION: enemy_returning_to_patrol
+NAME: Enemy Returning to Patrol
+ALIASES: leash return | lose aggro | reset patrol | give up chase
+GAME_CONTEXT: Stealth, RPG, open-world, and action-adventure games
+MEANING: When a player hides, escapes far enough, or breaks sight long enough, the enemy gives up chasing and calmly walks back to its original post or route.
+VISUAL: A fading "?" icon above the enemy's head as it pauses to look around before heading back toward its starting spot.
+BEHAVIOR: Always counts an out-of-sight timer or max leash distance from home. Once triggered, it navigates back to its home/patrol position and resumes normal patrolling (some RPGs also reset enemy health on full return).
+RELATIONSHIPS: Connects enemy chasing the player, enemy detection range, enemy patrol, and timer.
+NEEDS_TO_WORK: Lost-sight countdown or leash distance check, home/waypoint return movement, and optional health reset.
+ASK_IF_UNCLEAR: If you escape an enemy, should it eventually give up and walk back to its starting spot, or keep hunting forever?
+=== END DEFINITION
+
+=== DEFINITION: enemy_ranged_attack
+NAME: Enemy Ranged Attack
+ALIASES: enemy shooting | archer ai | turret enemy | spit attack
+GAME_CONTEXT: Platformers, shooters, action RPGs, and tower defense games
+MEANING: An enemy stopping or keeping distance to aim and fire projectiles toward the player on a readable rhythm.
+VISUAL: Clear wind-up/aim telegraph (glowing eyes, bow draw, flashing barrel) followed by a distinct enemy-colored projectile.
+BEHAVIOR: Always checks range, optional line of sight, and attack cooldown. Plays a short warning telegraph before launching a projectile (straight, aimed, or spread) so players have a fair window to dodge or block.
+RELATIONSHIPS: Combines enemy, ranged attack, projectile, cooldown, damage, and enemy detection range.
+NEEDS_TO_WORK: Range/sight check, telegraph wind-up timer, aimed projectile spawning, and cooldown between shots.
+ASK_IF_UNCLEAR: Should ranged enemies give a quick visual warning before firing so players can dodge, and keep firing on a steady beat?
+=== END DEFINITION
+
+=== DEFINITION: enemy_melee_attack
+NAME: Enemy Melee Attack
+ALIASES: enemy strike | bite | lunge | claw attack | close attack
+GAME_CONTEXT: Action, RPG, platformer, and survival games
+MEANING: A close-quarters enemy strike that plays a short telegraph when near the player, activates a melee hitbox, and deals damage.
+VISUAL: Enemy pulling back/flashing briefly before lunging, biting, or slashing with its weapon.
+BEHAVIOR: Always triggers when distance to player falls within melee range and cooldown is ready. Uses a readable wind-up delay, brief active hit window, and recovery pause so combat feels fair rather than instant unavoidable damage.
+RELATIONSHIPS: Combines enemy, melee attack, melee attack range, cooldown, hitbox, and damage.
+NEEDS_TO_WORK: Trigger distance check, wind-up/active/recovery phase timers, hit detection, and cooldown.
+ASK_IF_UNCLEAR: Should enemies hurt you just by touching you, or pause briefly to wind up a clear attack swing?
+=== END DEFINITION
+
+=== DEFINITION: enemy_taking_cover
+NAME: Enemy Taking Cover
+ALIASES: tactical cover | hide and peek | duck behind walls
+GAME_CONTEXT: Tactical shooters, action stealth, and modern combat games
+MEANING: An AI enemy seeking nearby walls, crates, or barriers that block the player's line of sight, crouching safely, then peeking out to shoot.
+VISUAL: Enemy darting toward a low crate or wall corner, kneeling safely, popping out briefly to fire, then ducking back.
+BEHAVIOR: Always evaluates nearby cover nodes blocking line of sight to the player. Alternates between hiding (reduced exposure/reloading) and peeking out to fire before relocating if flanked.
+RELATIONSHIPS: Combines enemy, wall/obstacle line-of-sight, crouching, enemy ranged attack, and reloading.
+NEEDS_TO_WORK: Cover-point detection relative to player angle, move-to-cover pathing, and alternate hide/peek combat timers.
+ASK_IF_UNCLEAR: Do you want simple enemies that rush/shoot directly, or smarter enemies that duck behind crates and peek out?
+=== END DEFINITION
+
+=== DEFINITION: enemy_guarding_an_area
+NAME: Enemy Guarding an Area
+ALIASES: stationary guard | sentry | protector | camp guard
+GAME_CONTEXT: RPGs, stealth, action-adventure, and strategy games
+MEANING: An enemy assigned to defend a specific room, chest, doorway, or zone—staying close to it and engaging only intruders who approach.
+VISUAL: Standing vigilantly beside a door, treasure chest, or camp flag, sometimes turning periodically to scan.
+BEHAVIOR: Always anchors to a guard position or radius. Attacks intruders entering the protected zone and refuses to chase far outside its guarded tether before returning to stand post.
+RELATIONSHIPS: Combines enemy, enemy detection range, enemy returning to patrol, room/chest/door, and optional locked area.
+NEEDS_TO_WORK: Anchor position & tether radius, intruder check, chase-within-zone limit, and return-to-post behavior.
+ASK_IF_UNCLEAR: Should this guard stand still at its post until someone gets close, and refuse to chase far from it?
+=== END DEFINITION
+
+=== DEFINITION: enemy_spawning_in_waves
+NAME: Enemy Spawning in Waves
+ALIASES: wave spawner | horde mode | enemy waves | survival rounds
+GAME_CONTEXT: Tower defense, arena shooters, roguelikes, and survival games
+MEANING: Releasing groups of enemies in timed or cleared-out batches ("Wave 1, Wave 2...") that escalate in count or difficulty.
+VISUAL: Brief "WAVE 1" banner, spawn portals/indicators pulsing right before foes emerge, and a remaining-enemies or wave counter on HUD.
+BEHAVIOR: Always tracks current wave number, spawns enemies from defined spawn points on a cadence, and waits either for a countdown or full wave defeat before launching a short rest break and the next stronger wave.
+RELATIONSHIPS: Combines enemy, timer, objective, HUD, and often win/loss conditions or doors opened by defeating enemies.
+NEEDS_TO_WORK: Wave definition list (types/counts/delays), spawn point routing, wave-clear check, rest countdown, and escalating progression.
+ASK_IF_UNCLEAR: Should the next wave start automatically on a timer, or only after you finish every enemy in the current wave?
+=== END DEFINITION
+
+=== DEFINITION: boss_with_multiple_attack_patterns
+NAME: Boss with Multiple Attack Patterns
+ALIASES: multi-phase boss | boss fight | end boss | patterned boss
+GAME_CONTEXT: Platformers, action RPGs, metroidvanias, and shooters
+MEANING: A major climax enemy featuring a large health bar and distinct rotating (or health-gated phase) attack patterns players learn to dodge and punish.
+VISUAL: Much larger silhouette than regular foes, prominent wide boss health bar across screen bottom/top, dramatic entrance, and phase transition glow/roar.
+BEHAVIOR: Always cycles through varied telegraphed moves (e.g., charge lunge, bullet spread, ground slam shockwave, summon minions). Crossing health thresholds (such as 50%) often triggers Phase 2 with faster pace or new attacks.
+RELATIONSHIPS: Extends enemy; combines health bar, melee/ranged/AoE attacks, cooldowns, state machine, win condition, and arena locks.
+NEEDS_TO_WORK: Multi-pattern attack scheduler, clear per-move telegraphs, health-percentage phase shifts, and dedicated boss HUD bar.
+ASK_IF_UNCLEAR: How many distinct attacks or phases should the boss have (for example, 2–3 rotating moves with a faster Phase 2 at half health)?
+=== END DEFINITION
+
+=== DEFINITION: limited_inventory_slots
+NAME: Limited Inventory Slots
+ALIASES: slot cap | full bag rule | inventory limit | carry limit
+GAME_CONTEXT: Survival, RPG, crafting, and adventure games
+MEANING: Restricting how many distinct items or stacks a player can carry at once so players make meaningful choices about what to keep.
+VISUAL: Fixed grid of boxes (e.g., 12 or 20 slots) showing filled vs empty spaces and a "Bag Full!" warning when overflowing.
+BEHAVIOR: Always checks for an empty slot (or matching incomplete stack) before picking up a new item. Rejects pickups or forces dropping/swapping items when full.
+RELATIONSHIPS: Combines inventory, inventory slot, item pickup, dropped item, and UI inventory screen.
+NEEDS_TO_WORK: Fixed slot count enforcement, space-availability check before pickup, and full-inventory feedback message.
+ASK_IF_UNCLEAR: Should the player's bag have a fixed slot limit (like 10 or 20 slots), or hold unlimited items?
+=== END DEFINITION
+
+=== DEFINITION: stackable_items
+NAME: Stackable Items
+ALIASES: stacked inventory | mergeable items | max stack size
+GAME_CONTEXT: Farming, survival, RPG, and crafting games
+MEANING: Automatically combining multiple identical items into a shared slot count up to a maximum cap (like 99) while keeping unique gear separate.
+VISUAL: Single icon inside an inventory slot stamped with a numeric badge (e.g., `24`).
+BEHAVIOR: Always merges incoming pickups onto matching partial stacks first before consuming empty slots. Overflow above the max cap starts a new stack. Consuming or dropping subtracts from the count and clears the slot at zero.
+RELATIONSHIPS: Combines item stack, inventory slot, item pickup, and resources/consumables.
+NEEDS_TO_WORK: Stackable flag & max-per-stack data per item, merge-on-add algorithm, and split/decrement handling.
+ASK_IF_UNCLEAR: Should items stack up to a limit (like 99), stack infinitely, or keep every item in its own slot?
+=== END DEFINITION
+
+=== DEFINITION: equipping_and_unequipping_items
+NAME: Equipping and Unequipping Items
+ALIASES: equip gear | swap weapon | wear item | loadout switch
+GAME_CONTEXT: RPGs, survival, action-adventure, and dress-up games
+MEANING: Moving weapons, armor, outfits, or accessories between inventory storage and active gear slots so their visuals and stats take effect.
+VISUAL: Equipped highlight badge, active gear silhouette panel (weapon, helmet, armor, boots), and updated appearance on the character body.
+BEHAVIOR: Always verifies category match for the target slot. Swapping moves any old gear cleanly back to inventory while instantly applying/removing stat modifiers (damage, armor, speed) and visual attachments.
+RELATIONSHIPS: Combines inventory, inventory slot, character body, weapon, armor, outfit, and stats.
+NEEDS_TO_WORK: Gear-slot binding, swap-back safety check, live visual attachment update, and reversible stat modifier hooks.
+ASK_IF_UNCLEAR: Should equipping gear change the character's visual look on screen as well as their stats, or just stats?
+=== END DEFINITION
+
+=== DEFINITION: consumable_item_mechanic
+NAME: Consumable Item (Mechanic)
+ALIASES: use potion | eat food | apply boost | single-use mechanic
+GAME_CONTEXT: RPGs, survival, action, and platformer games
+MEANING: Activating a stored or picked-up consumable item to apply an immediate or timed gameplay effect while removing one charge from inventory.
+VISUAL: Item disappearing with sparkle/drink/crunch animation, sound effect, and floating effect feedback (e.g., `+25 HP`).
+BEHAVIOR: Always validates whether the item can meaningfully apply (e.g., optionally refusing to waste a health potion while already at full HP), triggers its linked effect (heal, buff, cure, ammo/fuel refill), and decrements quantity.
+RELATIONSHIPS: Combines consumable item, inventory/item stack, health, hunger, status condition, and sound effect.
+NEEDS_TO_WORK: Usable trigger (hotbar key or UI click), optional waste-prevention check, effect execution, and quantity decrement.
+ASK_IF_UNCLEAR: Should consumables trigger automatically when walked over, or stay in your bag until you press a key to use them?
+=== END DEFINITION
+
+=== DEFINITION: dropping_an_item
+NAME: Dropping an Item
+ALIASES: discard | toss item | drop from bag | leave on ground
+GAME_CONTEXT: Survival, RPG, sandbox, and inventory-limited games
+MEANING: Removing an item (single piece or whole stack) from a player's inventory and spawning it back into the world as a pickup.
+VISUAL: Item pops slightly out in front of the player character and settles onto the ground ready to be grabbed again.
+BEHAVIOR: Always removes the selected item/quantity from inventory and creates a matching dropped item nearby (with a tiny pickup delay so the player doesn't instantly re-collect it on the exact same frame).
+RELATIONSHIPS: Combines inventory, item stack, dropped item, and item pickup.
+NEEDS_TO_WORK: Inventory removal, world drop spawning ahead of player, and brief auto-pickup cooldown.
+ASK_IF_UNCLEAR: Should players be able to drop items onto the ground to free space, or only delete/sell them?
+=== END DEFINITION
+
+=== DEFINITION: picking_up_item_from_world
+NAME: Picking Up an Item from the World
+ALIASES: world pickup | grab loot | collect item | loot pickup
+GAME_CONTEXT: Almost all RPGs, action, adventure, farming, and survival games
+MEANING: Transferring a world item pickup cleanly into the player's inventory (or immediate counters) upon overlap or pressing an interact button.
+VISUAL: Bobbing world sprite flying briefly toward the player or vanishing with pop/chime and "+1 Wood" toast notification.
+BEHAVIOR: Always checks pickup trigger (auto-overlap or press E/tap), verifies inventory room (if stored), adds/stacks the item, removes the world object, and shows clear visual/audio confirmation.
+RELATIONSHIPS: Combines item pickup, dropped item, inventory, limited inventory slots, interaction prompt, and sound effect.
+NEEDS_TO_WORK: Overlap/range trigger, auto vs manual pickup mode, inventory fit check, transfer, and feedback toast.
+ASK_IF_UNCLEAR: Should pickups happen automatically when walking near them, or require pressing an interact button?
+=== END DEFINITION
+
+=== DEFINITION: item_durability
+NAME: Item Durability
+ALIASES: wear and tear | breakage | weapon durability | tool life
+GAME_CONTEXT: Survival, sandbox crafting, RPG, and action games
+MEANING: Giving tools, weapons, or armor a finite usage gauge that wears down with each swing/hit/use until breaking or needing repair.
+VISUAL: Small colored bar beneath the item icon inside its inventory slot (green -> yellow -> red) plus cracking/shatter sound when broken.
+BEHAVIOR: Always tracks current vs max durability on that item instance. Each valid use/hit lowers durability; hitting zero either destroys the item, renders it unusable until repaired, or drops its stats sharply.
+RELATIONSHIPS: Applies to weapons, swords, armor, and tools; interacts with inventory slots and repair/crafting mechanics.
+NEEDS_TO_WORK: Per-instance durability value, decrement-on-use hook, zero-durability breakage/repair rule, and slot bar display.
+ASK_IF_UNCLEAR: Should tools/weapons eventually break and force crafting new ones, or last forever?
+=== END DEFINITION
+
+=== DEFINITION: combining_ingredients
+NAME: Combining Ingredients
+ALIASES: item combine | mixing | alchemy | merge items
+GAME_CONTEXT: Puzzle, escape room, survival, cooking, and adventure games
+MEANING: Selecting two or more separate items together to merge them into a brand-new useful item (without necessarily needing a full crafting bench menu).
+VISUAL: Dragging one inventory item onto another, or dropping items into a pot/bowl followed by a flash and new resulting item.
+BEHAVIOR: Always checks valid ingredient pairs/sets regardless of order. When matched, consumes the input items and yields the resulting item; invalid combinations give a gentle shake/buzz without losing items.
+RELATIONSHIPS: Combines inventory, items, and crafting recipe; often used in escape/puzzle games.
+NEEDS_TO_WORK: Pair/set recipe lookup, safe order-independent matching, input consumption, and output insertion.
+ASK_IF_UNCLEAR: Should players freely drag two items together in their bag to combine them, or use a dedicated crafting station?
+=== END DEFINITION
+
+=== DEFINITION: crafting_recipe
+NAME: Crafting Recipe
+ALIASES: recipe | blueprint | build formula | craft list
+GAME_CONTEXT: Survival, farming, sandbox, RPG, and base-building games
+MEANING: A structured rule listing exact required input items/quantities and the resulting crafted output item (plus optional station or time).
+VISUAL: Crafting menu card displaying ingredient icons with green/red "have / need" numbers beside a highlighted result icon and Craft button.
+BEHAVIOR: Always checks inventory/resources to enable or disable the Craft button. Crafting deducts all listed ingredients, checks space for output, and grants the crafted item (optionally after a short progress bar or at a workbench).
+RELATIONSHIPS: Combines items, resources, inventory, combining ingredients, and menus/UI.
+NEEDS_TO_WORK: Recipe registry (inputs, output, optional station tag), affordability check, atomic deduct-and-grant transaction, and UI panel.
+ASK_IF_UNCLEAR: Should players be able to craft recipes anywhere from a menu, or only when standing near a workbench/cooking pot?
+=== END DEFINITION
+
+=== DEFINITION: storage_container
+NAME: Storage Container
+ALIASES: storage chest | stash | bank | locker | storage box | crate
+GAME_CONTEXT: Survival, farming, RPG, and base-building games
+MEANING: A stationary world object with its own separate inventory grid letting players deposit extra items and retrieve them later.
+VISUAL: Wooden chest, metal locker, fridge, or vault opening smoothly to display two side-by-side grids (Player Bag and Container).
+BEHAVIOR: Always holds its own persistent item slot array independent of the player's bag. Interacting opens a transfer UI supporting moving, stacking, or quick-taking items between the container and player inventory.
+RELATIONSHIPS: Combines chest, inventory, inventory slots, item stacks, and UI menu.
+NEEDS_TO_WORK: Separate persistent container slot array, open/close dual-inventory UI, and safe item-transfer logic.
+ASK_IF_UNCLEAR: Should each storage container keep its own separate contents, or share one magical global stash everywhere?
+=== END DEFINITION
+
+=== DEFINITION: entering_and_exiting_vehicle
+NAME: Entering and Exiting a Vehicle
+ALIASES: mount dismount | get in car | board vehicle | exit vehicle
+GAME_CONTEXT: Open-world, sandbox, action, and multi-mode games
+MEANING: Seamlessly switching player control between walking on foot and driving a vehicle—and placing the character safely back outside on exit.
+VISUAL: Prompt icon ("Press F to Drive") near an empty door; character slides/snaps inside and camera zooms out slightly to driving view.
+BEHAVIOR: Always verifies proximity and empty driver seat on enter, hides/attaches character sprite to seat, hands controls and camera focus to the vehicle. On exit, checks for a clear ground spot beside the door (avoiding walls/water) and restores walking controls.
+RELATIONSHIPS: Combines player character, vehicle, vehicle seat, camera, interaction prompt, and keyboard/touch controls.
+NEEDS_TO_WORK: Proximity enter trigger, control/camera target swap, occupied state tracking, and obstacle-safe exit placement check.
+ASK_IF_UNCLEAR: Should entering/exiting be instant when pressing a button near the vehicle, and what happens if you exit while still moving fast?
+=== END DEFINITION
+
+=== DEFINITION: vehicle_acceleration_and_braking
+NAME: Vehicle Acceleration and Braking
+ALIASES: gas and brake | throttle | reverse | car speed curve
+GAME_CONTEXT: Racing, driving sims, open-world, and stunt games
+MEANING: Weighty forward/backward speed response using throttle ramp-up, coasting friction, active braking, and reverse gear rather than instant walking speed.
+VISUAL: Tire dust puffs on hard launches, red brake lights lighting up, skid marks, and speedometer needle climbing.
+BEHAVIOR: Always ramps velocity smoothly up to top speed while throttle is held, glides down gently via rolling friction when released, stops faster when braking, and switches to slower reverse after coming to a stop.
+RELATIONSHIPS: Combines vehicle, car/bus/motorbike, engine, acceleration, speed, and braking controls.
+NEEDS_TO_WORK: Throttle/brake/reverse velocity math, coasting friction decay, max forward/reverse caps, and optional brake-light feedback.
+ASK_IF_UNCLEAR: Should braking immediately shift into reverse when stopped, or require tapping a separate reverse key?
+=== END DEFINITION
+
+=== DEFINITION: vehicle_steering_mechanic
+NAME: Vehicle Steering (Mechanic)
+ALIASES: car turning | drift handling | driving controls
+GAME_CONTEXT: Racing, driving sims, parking, and open-world games
+MEANING: Translating left/right input into smooth vehicle rotation and directional travel—accounting for speed, reversing direction, and optional drift grip.
+VISUAL: Front wheels visibly turning into the corner, chassis tilting slightly, and tire trails when drifting sharply.
+BEHAVIOR: Always rotates heading angle based on input—typically requiring forward/backward speed to steer (cars don't spin in place like tanks), inverting steering intuitively in reverse, and tuning lateral grip for tight turns vs drifting.
+RELATIONSHIPS: Combines steering, vehicle, car/bus/motorbike, wheel, tire, and steering wheel.
+NEEDS_TO_WORK: Speed-gated turn rate math, reverse steering flip, velocity-to-heading alignment (grip/drift factor), and visual wheel angle.
+ASK_IF_UNCLEAR: Should steering feel snappy and grippy (easy cornering) or slippery with handbrake drifting?
+=== END DEFINITION
+
+=== DEFINITION: vehicle_health
+NAME: Vehicle Health
+ALIASES: car hp | hull integrity | chassis health | durability
+GAME_CONTEXT: Open-world action, vehicular combat, racing, and survival games
+MEANING: Tracking structural integrity of a vehicle so collisions or enemy weapons degrade it and eventually disable or destroy it.
+VISUAL: Vehicle condition bar on HUD plus escalating visual wear—scratches, white hood smoke, dark smoke, then flames near zero.
+BEHAVIOR: Always subtracts from vehicle health on hard impacts or enemy hits. Reaching zero disables driving (smoking wreck) or triggers an explosion/respawn—optionally giving passengers a brief warning to bail out.
+RELATIONSHIPS: Combines vehicle, health, damage, vehicle collision damage, and vehicle repair.
+NEEDS_TO_WORK: Vehicle HP storage, escalating damage visual states, zero-HP disable/explode behavior, and optional passenger safety rule.
+ASK_IF_UNCLEAR: When a vehicle hits zero health, should it simply break down until repaired, or explode?
+=== END DEFINITION
+
+=== DEFINITION: vehicle_fuel
+NAME: Vehicle Fuel (Mechanic)
+ALIASES: gas consumption | fuel loop | refueling
+GAME_CONTEXT: Hill-climb racers, survival road trips, and simulation games
+MEANING: Draining a vehicle's fuel tank proportionally to engine use/time while letting players refill it at pickups or stations before stalling out.
+VISUAL: Shrinking HUD fuel needle/gauge, blinking red warning icon when low, and bright gas cans/pumps in the world.
+BEHAVIOR: Always decreases fuel while driving/idling with the engine running. Gas cans or station zones restore fuel up to max. Empty tanks cut engine thrust and coast to a stop (often ending the run in hill-climb games).
+RELATIONSHIPS: Combines fuel, engine, vehicle, consumable pickups, HUD, and optional loss condition.
+NEEDS_TO_WORK: Fuel pool & consumption formula, refill trigger, low-fuel warning, and engine-cutout on empty.
+ASK_IF_UNCLEAR: Should fuel drain continuously by time or only while pressing the gas pedal?
+=== END DEFINITION
+
+=== DEFINITION: vehicle_collision_damage
+NAME: Vehicle Collision Damage
+ALIASES: crash damage | impact damage | wrecking
+GAME_CONTEXT: Racing sims, demolition derbies, open-world, and survival driving games
+MEANING: Calculating damage to a vehicle (and optionally its driver/passengers) based on the force and angle of hitting walls, obstacles, or other vehicles.
+VISUAL: Sparks, crumpled bounce, camera shake, brief slow-mo crunch, and metallic crash audio.
+BEHAVIOR: Always measures relative impact speed on collision. Light scrapes below a threshold deal zero damage (preventing annoying chip damage); hard head-on crashes deal scaled damage proportional to speed.
+RELATIONSHIPS: Combines vehicle, vehicle health, collision, damage, speed, and obstacles.
+NEEDS_TO_WORK: Impact speed calculation, minimum-damage threshold filter, scaled HP deduction, and bounce/spark feedback.
+ASK_IF_UNCLEAR: Should minor wall bumps deal zero damage so only hard crashes hurt the vehicle?
+=== END DEFINITION
+
+=== DEFINITION: vehicle_repair
+NAME: Vehicle Repair
+ALIASES: fix car | mechanic repair | wrench fix | garage heal
+GAME_CONTEXT: Survival, open-world, racing, and vehicle-combat games
+MEANING: Restoring lost vehicle health (and optionally fixing popped tires/stalled engines) using wrench items, pickups, or repair bays.
+VISUAL: Wrench icon, repair sparks/progress bar, smoking effects clearing up, and restored vehicle health bar.
+BEHAVIOR: Always raises vehicle health up to max when triggered—either instantly from driving over a wrench pickup/garage pad, or gradually while holding an action with repair items/currency.
+RELATIONSHIPS: Combines vehicle, vehicle health, items/currency, trigger area, and HUD feedback.
+NEEDS_TO_WORK: Repair trigger (pickup, pad, or tool), HP restoration capped at max, optional cost deduction, and damage-state visual reset.
+ASK_IF_UNCLEAR: Should players repair vehicles by driving over wrench pickups, paying at a garage, or using a tool item?
+=== END DEFINITION
+
+=== DEFINITION: vehicle_boost
+NAME: Vehicle Boost
+ALIASES: nitro | turbo | speed boost | nos | dash pad
+GAME_CONTEXT: Arcade racing, stunt, and vehicular action games
+MEANING: Temporarily pushing a vehicle well past its normal acceleration and top speed using a rechargeable nitro bar or track boost pad.
+VISUAL: Blue/orange exhaust flames, streaking speed lines, slight camera FOV/zoom pullback, and whooshing turbo sound.
+BEHAVIOR: Always activates either on pressing a boost button (draining a boost meter) or automatically upon crossing a boost pad. Grants high thrust and max speed cap for its duration before settling smoothly back to normal speed.
+RELATIONSHIPS: Combines vehicle, speed, acceleration, trigger area, timer/meter, and camera feedback.
+NEEDS_TO_WORK: Temporary speed/acceleration multiplier, boost meter or pad trigger, smooth return to normal speed cap, and visual/audio rush.
+ASK_IF_UNCLEAR: Should boost come from track pads you drive over, or a rechargeable nitro bar triggered by a button?
+=== END DEFINITION
+
+=== DEFINITION: passenger_seat
+NAME: Passenger Seat
+ALIASES: side seat | bus seat | rider slot | co-op seat
+GAME_CONTEXT: Open-world, bus/taxi simulators, RPG party vehicles, and co-op games
+MEANING: A non-driver seat in a vehicle holding allies, NPCs, or secondary players safely along for the ride without giving them steering control.
+VISUAL: Extra seats visible inside a car/bus or NPCs hopping in/out at doors and sitting safely in view.
+BEHAVIOR: Always tracks occupancy separately from the driver seat. Riders move locked to the vehicle's transform and exit safely nearby when arriving at a destination or pressing exit.
+RELATIONSHIPS: Combines vehicle seat, bus/car/vehicle, ally/NPC, and entering/exiting a vehicle.
+NEEDS_TO_WORK: Multiple seat slots per vehicle, rider-to-vehicle position locking, non-driver control isolation, and safe exit spots.
+ASK_IF_UNCLEAR: Should passengers just sit passively inside, or be able to shoot out windows while someone else drives?
+=== END DEFINITION
+
+=== DEFINITION: racing_checkpoint
+NAME: Racing Checkpoint
+ALIASES: lap gate | course checkpoint | track gate | split gate
+GAME_CONTEXT: Circuit racing, time-trial, and checkpoint-rally games
+MEANING: An ordered sequence of invisible or arched gates along a race track used to prevent shortcut cheating, count valid laps, and measure split times.
+VISUAL: Glowing archways, checkered banners, floating lane rings, or bright arrows highlighting only the next required gate.
+BEHAVIOR: Always enforces sequential ordering (`Gate 1 -> Gate 2 -> ... -> Finish`). Crossing out of order is ignored (or warns "Wrong Way"). Crossing the finish line only counts a lap once all prior track gates were cleared.
+RELATIONSHIPS: Contrasts with checkpoint and respawn; combines trigger area, track/path, timer, lap counter, and win condition.
+NEEDS_TO_WORK: Ordered gate array, next-required-gate tracker, wrong-way check, lap increment validation, and split timer hooks.
+ASK_IF_UNCLEAR: Should racing checkpoints also act as respawn spots if you fall off, or only validate laps and prevent skipping?
+=== END DEFINITION
+
+=== DEFINITION: pushable_box
+NAME: Pushable Box
+ALIASES: push crate | sokoban block | movable block | sliding crate
+GAME_CONTEXT: Grid puzzle (Sokoban), dungeon crawlers, and action-adventure games
+MEANING: A heavy movable crate that the player can shove across floors or tiles to open paths, block hazards, or weigh down floor plates.
+VISUAL: Distinct wooden crate, stone cube, or metal block showing handles, directional arrows, or highlight borders when pushable.
+BEHAVIOR: Always moves in the push direction only when the destination space is free of solid walls and other blockers. May snap step-by-step on a grid (puzzle style) or slide smoothly with physics friction; typically cannot be pulled unless specifically enabled.
+RELATIONSHIPS: Combines solid object, grid/collision, player interaction, and often pressure-plate doors or puzzle reset.
+NEEDS_TO_WORK: Push contact check, destination clearance test (wall/other box), grid-step or smooth sliding motion, and optional reset-to-start link.
+ASK_IF_UNCLEAR: Should boxes snap neatly one tile at a time (like classic Sokoban) or slide smoothly with physics? And can players pull them too?
+=== END DEFINITION
+
+=== DEFINITION: box_placed_on_pressure_plate
+NAME: Box Placed on a Pressure Plate
+ALIASES: weighted plate puzzle | crate on button | hold-down switch
+GAME_CONTEXT: Dungeon crawlers, Sokoban puzzles, and action-adventure games
+MEANING: Combining a pushable box with a recessed pressure plate so the box keeps the switch depressed permanently while the player walks away.
+VISUAL: Crate resting centered on top of a lit/sunken floor plate with a glowing wire leading to an unlocked door or bridge.
+BEHAVIOR: Always checks continuous overlap between valid weighted objects (box, player, ally) and the plate's trigger area. Staying occupied holds the linked door/bridge open; pushing the box back off immediately releases it.
+RELATIONSHIPS: Combines pushable box, pressure-plate door, trigger area, and state wiring.
+NEEDS_TO_WORK: Filtered weight overlap detection, pressed/unpressed event switching, and persistent link to doors or mechanisms.
+ASK_IF_UNCLEAR: Should the box snap nicely onto the center of the plate and click into place, or rest loosely wherever you push it?
+=== END DEFINITION
+
+=== DEFINITION: matching_symbols
+NAME: Matching Symbols
+ALIASES: icon match | glyph puzzle | pair matching | pattern match
+GAME_CONTEXT: Puzzle, escape room, adventure, and memory/board games
+MEANING: A puzzle requiring players to align, pair, or select identical symbols, colors, or runes to unlock a lock, clear tiles, or reveal a reward.
+VISUAL: Distinct engraved glyphs, colored gems, card faces, or spinning rune dials styled for high visual contrast.
+BEHAVIOR: Always compares a player's submitted symbol(s) against a hidden or visible target set. Exact matches confirm with chimes/glows and progress the lock; mismatches buzz and optionally flip back or reset attempts.
+RELATIONSHIPS: Combines tiles/buttons, state comparison, sound effect, events, and locked doors/chests.
+NEEDS_TO_WORK: Symbol ID list, player input selection/comparison, match success trigger, and mismatch reset/feedback.
+ASK_IF_UNCLEAR: Should players match identical visible pairs (like memory cards), or enter symbols found on clues elsewhere in the level?
+=== END DEFINITION
+
+=== DEFINITION: correct_order_switches
+NAME: Correct-Order Switches
+ALIASES: sequence puzzle | ordered levers | simon says switches | code switches
+GAME_CONTEXT: Dungeon crawlers, escape rooms, RPGs, and puzzle games
+MEANING: A group of switches, torches, or buttons that must be activated in one specific sequence to unlock a door or secret.
+VISUAL: Distinctly numbered/colored levers, pillars, or musical stones—often paired with nearby environmental clues showing the right order.
+BEHAVIOR: Always records each activation in order and compares against the target sequence. Hitting the wrong switch out of order resets the sequence (with an error buzz or brief spark) so the player restarts cleanly.
+RELATIONSHIPS: Extends multiple switches for one mechanism; connects events, sound effects, locked doors, and puzzle reset.
+NEEDS_TO_WORK: Ordered sequence array, current-step index tracking, mismatch reset rule, and success unlock trigger.
+ASK_IF_UNCLEAR: If a player flips a switch in the wrong order, should all switches immediately reset, or wait until the full attempt is entered?
+=== END DEFINITION
+
+=== DEFINITION: rotating_objects_to_solve_puzzle
+NAME: Rotating Objects to Solve a Puzzle
+ALIASES: turn tiles | pipe rotation | statue turn | dial lock
+GAME_CONTEXT: Escape rooms, pipe-connect puzzles, RPG dungeons, and adventure games
+MEANING: Clicking or interacting with objects (statues, pipes, rings, mirrors) to rotate them step-by-step until every piece reaches its correct angle.
+VISUAL: Statues pointing directions, disconnected pipe tiles, or rotating concentric stone rings snapping cleanly at 90-degree turns.
+BEHAVIOR: Always advances angle by a fixed increment per interaction (commonly 90 degrees). Checks whether all linked pieces match their required target orientations (or form a connected flow from start to exit) to solve the puzzle.
+RELATIONSHIPS: Combines rotation, interaction, state checks, sound effects, and locked doors/chests.
+NEEDS_TO_WORK: Discrete angle stepping per piece, target-angle or path-connectivity check, smooth turn animation, and solved trigger.
+ASK_IF_UNCLEAR: Should rotating pieces snap in clean 90-degree steps, or spin freely until lined up?
+=== END DEFINITION
+
+=== DEFINITION: collecting_parts_to_repair_a_machine
+NAME: Collecting Parts to Repair a Machine
+ALIASES: fix machine quest | gather parts | repair generator | assemble parts
+GAME_CONTEXT: Survival, horror, adventure, escape, and mission-based games
+MEANING: Finding scattered missing components around a level and bringing them back to install on a broken machine, vehicle, or exit gate.
+VISUAL: Broken sparking device showing transparent missing-part silhouettes ("2/3 Gears Installed") plus glowing parts hidden across the map.
+BEHAVIOR: Always tracks required part IDs and installed count. Picking up parts stores them in inventory; interacting with the machine consumes matching parts, updates visuals/sparks, and activates power/escape when complete.
+RELATIONSHIPS: Combines inventory items, collect-and-deliver objective, state progression, and unlocking new areas/win condition.
+NEEDS_TO_WORK: Required-part checklist, inventory check & install transfer, partial visual repair states, and completion activation trigger.
+ASK_IF_UNCLEAR: Should players be able to carry all needed parts at once, or carry just one heavy part at a time?
+=== END DEFINITION
+
+=== DEFINITION: redirecting_a_beam
+NAME: Redirecting a Beam
+ALIASES: laser mirror puzzle | light beam | mirror reflection | sunbeam puzzle
+GAME_CONTEXT: Puzzle, platformer, dungeon crawler, and adventure games
+MEANING: Aiming or rotating mirrors/prisms to bounce a continuous laser or sunbeam around obstacles until it strikes a target receptor.
+VISUAL: Bright continuous glowing beam emerging from an emitter, cleanly bouncing off shiny angled mirrors, and lighting up a receptor crystal.
+BEHAVIOR: Always traces the beam ray from its source across bounces (respecting a max bounce cap so loops can't freeze the game). Stops on solid walls; powering the receptor activates linked doors or switches continuously while hit.
+RELATIONSHIPS: Combines rotating objects, walls, trigger receptors, light visuals, and switch-operated doors.
+NEEDS_TO_WORK: Raycast/segment intersection with walls and mirrors, reflection angle math, max bounce cap, and live receptor hit state.
+ASK_IF_UNCLEAR: Should mirrors rotate in fixed 45/90-degree steps, or be pushable across a grid like boxes?
+=== END DEFINITION
+
+=== DEFINITION: timed_puzzle
+NAME: Timed Puzzle
+ALIASES: countdown puzzle | speed puzzle | timed escape | ticking challenge
+GAME_CONTEXT: Escape rooms, arcade puzzles, platformers, and action-adventure games
+MEANING: Solving a puzzle before a countdown timer expires, creating urgency without necessarily needing combat.
+VISUAL: Clear pulsing countdown clock, shrinking fuse bar, or urgent audio ticks as the last seconds approach.
+BEHAVIOR: Always starts a timer when the puzzle begins or triggers. Finishing before zero locks in victory/unlock; hitting zero resets the puzzle, closes a gate, damages the player, or triggers a loss condition.
+RELATIONSHIPS: Combines timer, puzzle mechanics (switches, boxes, symbols), sound effects, and puzzle reset or loss condition.
+NEEDS_TO_WORK: Puzzle-linked countdown timer, win-before-zero check, urgent warning feedback, and timeout failure action.
+ASK_IF_UNCLEAR: If time runs out on this puzzle, should it simply reset for another try, hurt the player, or cause a Game Over?
+=== END DEFINITION
+
+=== DEFINITION: puzzle_reset
+NAME: Puzzle Reset
+ALIASES: reset button | undo room | restore boxes | retry puzzle
+GAME_CONTEXT: Sokoban, block-pushing, beam, and multi-switch puzzle games
+MEANING: A clean one-press or trigger action that returns all movable puzzle pieces, boxes, and switches back to their starting positions without restarting the entire game.
+VISUAL: Small corner "Reset" icon button, floor reset switch, or brief sparkle flash as blocks zip back to start.
+BEHAVIOR: Always stores the initial starting coordinates/states of every puzzle piece on room load. Triggering reset restores positions, rotations, and switch states cleanly—and moves the player safely back to the room entrance if needed.
+RELATIONSHIPS: Supports pushable boxes, rotating objects, timed puzzles, and correct-order switches.
+NEEDS_TO_WORK: Initial state snapshot storage, clean restore function, and reset button/trigger input.
+ASK_IF_UNCLEAR: Should players get a reset button for the current puzzle room, an undo-last-move button, or both?
+=== END DEFINITION
+
+=== DEFINITION: interacting_with_npc
+NAME: Interacting with an NPC
+ALIASES: talk to npc | dialogue trigger | npc chat | shop talk
+GAME_CONTEXT: RPGs, adventures, farming sims, life sims, and quests
+MEANING: Approaching a friendly/neutral character and pressing an action button to open dialogue, receive hints/quests, or trade items.
+VISUAL: Floating speech bubble or "Press E" prompt above the NPC's head, opening a clean dialogue box at screen bottom with text and choices.
+BEHAVIOR: Always detects proximity, displays a clear prompt, and opens a text/dialogue sequence (optionally pausing gameplay or player movement). Can trigger quest starts, item rewards, shop menus, or state-aware follow-up lines.
+RELATIONSHIPS: Combines NPC, interaction prompt, trigger area, UI menu/dialogue box, and quests/objectives.
+NEEDS_TO_WORK: Proximity interact check, dialogue text sequencing, optional choice buttons, and state/quest callback hooks.
+ASK_IF_UNCLEAR: Should talking to NPCs open simple text boxes with a Next button, or offer branching dialogue choices and shops?
+=== END DEFINITION
+
+=== DEFINITION: quest_or_mission
+NAME: Quest or Mission
+ALIASES: quest | mission | assignment | task | storyline goal
+GAME_CONTEXT: RPGs, adventure, open-world, survival, and action games
+MEANING: A named, tracked goal given to the player—with clear steps, completion tracking, and a reward upon finishing.
+VISUAL: Mission title banner ("Find the Lost Key"), progress text ("1 / 3"), and celebratory "Quest Complete!" toast with reward icons.
+BEHAVIOR: Always moves through lifecycle states: unavailable -> available -> active -> completed (and optionally turned in). Tracks linked sub-objectives and awards currency, items, XP, or area unlocks on completion.
+RELATIONSHIPS: Groups objectives, NPCs, items, rewards, quest log, and objective markers.
+NEEDS_TO_WORK: Quest state registry, linked objective progress updates, reward granting, and UI log/notification hooks.
+ASK_IF_UNCLEAR: Do you want a full multi-quest system with NPC givers and rewards, or just one clear level goal at a time?
+=== END DEFINITION
+
+=== DEFINITION: objective_marker
+NAME: Objective Marker
+ALIASES: waypoint | quest marker | arrow pointer | target beacon | ping
+GAME_CONTEXT: Action, RPG, driving, adventure, and large scrolling games
+MEANING: A visual screen or world sign pointing players toward the active goal so they never get lost in bigger maps.
+VISUAL: Glowing exclamation/star icon floating over a target, compass arrow pinned to the screen edge, or pulsing dot on the minimap.
+BEHAVIOR: Always tracks the active objective's world position. If the target is on screen, hovers above it; if off screen, clamps an arrow smoothly along the screen edge pointing toward it (often showing distance in meters).
+RELATIONSHIPS: Combines objective, quest/mission, world space, screen space, camera, and minimap.
+NEEDS_TO_WORK: Target position lookup, on-screen vs off-screen edge clamping, directional rotation, and optional distance label.
+ASK_IF_UNCLEAR: Should the marker float right above targets, appear on a minimap, or point with an edge arrow when off screen?
+=== END DEFINITION
+
+=== DEFINITION: collect_and_deliver_objective
+NAME: Collect-and-Deliver Objective
+ALIASES: fetch quest | bring item | delivery mission | return item
+GAME_CONTEXT: RPGs, farming, adventure, driving (taxi/cargo), and survival games
+MEANING: Gathering a specified item (or quantity of items) and carrying them back to an NPC, drop-off zone, or base to complete the objective.
+VISUAL: Progress counter ("Apples: 3 / 5") updating first, then changing to "Return to Baker" with a marker on the drop-off spot.
+BEHAVIOR: Always completes in two phases: gather target items into inventory/cargo, then interact with the delivery target to hand them over. Checks inventory before allowing completion and removes delivered items on turn-in.
+RELATIONSHIPS: Combines objective, items/collectibles, inventory, NPC/trigger area, and rewards.
+NEEDS_TO_WORK: Two-phase gather-then-deliver tracking, inventory verification, item transfer on delivery, and completion reward trigger.
+ASK_IF_UNCLEAR: Should collecting the last item complete the mission right away, or must the player carry them back to a drop-off spot?
+=== END DEFINITION
+
+=== DEFINITION: defeat_a_target_objective
+NAME: Defeat-a-Target Objective
+ALIASES: hunt quest | eliminate target | kill count | boss objective
+GAME_CONTEXT: Action, RPG, shooter, arena, and mission games
+MEANING: Requiring the player to eliminate either a set count of a specific enemy type or one named boss/target to finish the goal.
+VISUAL: HUD counter ("Slimes Defeated: 4 / 6") or marked target skull icon hovering above the specific boss/enemy.
+BEHAVIOR: Always listens to enemy defeat events matching the target ID/type. Increments progress until meeting the required total, then triggers mission completion, unlocks a door, or ends the level.
+RELATIONSHIPS: Combines objective, enemy, death/defeat, boss, and win condition.
+NEEDS_TO_WORK: Enemy type/ID filtering on defeat events, progress counter, and completion trigger.
+ASK_IF_UNCLEAR: Should players need to defeat every enemy in the level, a set number of enemies, or just one boss target?
+=== END DEFINITION
+
+=== DEFINITION: escort_objective
+NAME: Escort Objective
+ALIASES: protect npc | convoy mission | guard ally | lead safely
+GAME_CONTEXT: Action, RPG, strategy, and tower defense/adventure games
+MEANING: Safely guiding or protecting an AI ally, NPC, or vehicle along a route to a destination before enemies defeat it.
+VISUAL: Ally with its own visible health bar moving toward a flagged destination while waves/enemies try to intercept.
+BEHAVIOR: Always tracks both destination arrival (win) and escorted target survival (loss if its health hits zero). Target movement typically stays near the player or pauses if enemies attack or if the player falls far behind.
+RELATIONSHIPS: Combines objective, ally/NPC, health bar, enemy chasing, win condition, and loss condition.
+NEEDS_TO_WORK: Escort pathing/player-proximity pacing, target health monitoring, arrival trigger (win), and target-defeat trigger (loss).
+ASK_IF_UNCLEAR: Should the escorted ally walk automatically at a steady pace, or pause and wait whenever you fall behind?
+=== END DEFINITION
+
+=== DEFINITION: survival_timer
+NAME: Survival Timer
+ALIASES: survive countdown | hold out | endure timer | last until zero
+GAME_CONTEXT: Arena survival, roguelike, zombie/wave, and endless-dodge games
+MEANING: Winning a round or earning rewards by staying alive (and optionally keeping a base intact) until a countdown timer hits zero.
+VISUAL: Large prominent countdown clock near top center (e.g., `02:00`), intensifying visually/musically during the final 10 seconds.
+BEHAVIOR: Always ticks down while alive and unpaused. Reaching zero triggers victory or clears the round; dying or losing the base before zero triggers failure. Often paired with escalating enemy spawns.
+RELATIONSHIPS: Combines timer, objective, win condition, loss condition, health, and enemy waves.
+NEEDS_TO_WORK: Pause-aware countdown clock, zero-time victory hook, and early-defeat loss check.
+ASK_IF_UNCLEAR: Should surviving to zero trigger a Victory screen, or just spawn a boss / move to the next harder stage?
+=== END DEFINITION
+
+=== DEFINITION: checkpoint_and_respawn
+NAME: Checkpoint and Respawn
+ALIASES: respawn checkpoint | save flag | mid-level save | return point
+GAME_CONTEXT: Platformers, adventure, obstacle courses, and action games
+MEANING: Saving the player's latest safe position along a level so losing health or falling returns them there instead of restarting from the beginning.
+VISUAL: Flag, campfire, glowing crystal, or beacon flipping from dull/inactive to bright/active with chime and sparkle.
+BEHAVIOR: Always updates saved spawn coordinates when overlapped (contrasting with racing checkpoints, which validate lap order). On death/defeat (with lives left), teleports the player back to the last touched checkpoint with restored health.
+RELATIONSHIPS: Contrasts with racing checkpoint; combines checkpoint, trigger area, respawn, health, lives, and death/defeat.
+NEEDS_TO_WORK: Saved respawn coordinates, active-marker visual state, optional world-state handling on respawn (keeping collected keys vs resetting enemies), and safe revive.
+ASK_IF_UNCLEAR: When respawning at a checkpoint, should defeated enemies and broken blocks stay gone, or reset back?
+=== END DEFINITION
+
+=== DEFINITION: unlocking_a_new_area
+NAME: Unlocking a New Area
+ALIASES: area unlock | gate unlock | progress barrier | region open
+GAME_CONTEXT: Metroidvanias, RPGs, level-select adventures, and tycoon/sim games
+MEANING: Permanently opening access to a previously blocked zone, room, or level after hitting a milestone, buying access, or gaining an ability.
+VISUAL: Locked fog clearing on a map, stone barrier crumbling, bridge appearing, or "New Area Unlocked!" fanfare banner.
+BEHAVIOR: Always stores a persistent unlocked flag per area/level. Crossing the required condition (currency purchase, boss defeat, key pickup, or level clear) flips the flag, removes the barrier, and keeps it open across revisits.
+RELATIONSHIPS: Combines locked door, boundary, objective, currency/key, and moving between map areas.
+NEEDS_TO_WORK: Area unlock flag storage, condition evaluation hook, barrier removal/transition unlock, and optional save persistence.
+ASK_IF_UNCLEAR: Should new areas unlock by clearing the previous level, defeating a boss, collecting enough coins/stars, or finding an ability?
+=== END DEFINITION
+
+=== DEFINITION: level_completion_conditions
+NAME: Level Completion Conditions
+ALIASES: stage clear | finish rules | exit criteria | beat level
+GAME_CONTEXT: Almost all structured multi-level games
+MEANING: Combining one or more clear requirements (e.g., grab 3 stars AND reach the exit flag) before allowing a stage to count as finished.
+VISUAL: Exit portal/flag glowing closed vs open, paired with a quick checklist or star-rating popup upon finishing.
+BEHAVIOR: Always checks all required criteria together. Optional bonus goals (like beating a par time or collecting all coins) can grant extra stars/ranks without blocking completion.
+RELATIONSHIPS: Combines objective, win condition, level, trigger area, score, and timer.
+NEEDS_TO_WORK: Multi-condition evaluator (required vs optional bonus), exit activation trigger, and transition to results/next level.
+ASK_IF_UNCLEAR: Should reaching the exit always finish the level, or only after collecting required items / defeating all enemies first?
+=== END DEFINITION
+
+=== DEFINITION: multiple_objectives_in_one_mission
+NAME: Multiple Objectives in One Mission
+ALIASES: multi-step quest | checklist mission | compound goals
+GAME_CONTEXT: RPGs, stealth, shooter, adventure, and strategy games
+MEANING: Listing several tasks inside a single mission—either in parallel (any order) or sequentially (step 1 unlocks step 2).
+VISUAL: Compact vertical checklist in a HUD corner with ticking checkmarks and fading completed lines.
+BEHAVIOR: Always tracks individual sub-goal completion states and checks when the full set completes to finish the mission. Sequential mode hides or locks later steps until earlier ones finish.
+RELATIONSHIPS: Groups multiple objectives inside one quest/mission, displayed on HUD and quest log.
+NEEDS_TO_WORK: Sub-objective array with per-step status, parallel vs sequential unlocking mode, and aggregate completion check.
+ASK_IF_UNCLEAR: Should players be able to finish the mission goals in any order, or step by step in a strict sequence?
+=== END DEFINITION
+
+=== DEFINITION: day_and_night_cycle
+NAME: Day and Night Cycle
+ALIASES: time of day | sun cycle | lighting shift | nightfall
+GAME_CONTEXT: Survival, farming, open-world RPG, life-sim, and tower defense games
+MEANING: Gradually cycling in-game time between morning, day, evening, and night—changing lighting, mood, and often gameplay rules.
+VISUAL: Smooth sky color tint shifts (bright daylight -> orange sunset -> dark indigo night with moon/stars), lamp glow, and a clock/sun icon.
+BEHAVIOR: Always advances a game-time clock across a configurable day length. Nighttime may trigger tougher enemies, close shops, turn on headlights/streetlights, lower visibility, or prompt players to sleep/rest.
+RELATIONSHIPS: Combines timer, background/color tinting, headlights, indoor/outdoor areas, and optional enemy spawning.
+NEEDS_TO_WORK: Repeating time-of-day clock, ambient tint/lighting interpolation, and day/night threshold event hooks.
+ASK_IF_UNCLEAR: Should day and night just change the lighting and mood, or actually change gameplay (like monsters spawning at night or shops closing)?
+=== END DEFINITION
+
+=== DEFINITION: weather_changing_gameplay
+NAME: Weather Changing Gameplay
+ALIASES: rain snow wind | dynamic weather | storm system | climate effect
+GAME_CONTEXT: Racing, farming, survival, open-world, and platformer games
+MEANING: Dynamic atmospheric conditions (rain, snow, fog, wind) that go beyond visuals to actively alter physics, visibility, or world states.
+VISUAL: Falling rain streaks, drifting snow, blowing leaves, fog layers, puddles, or lightning flashes across the viewport.
+BEHAVIOR: Always updates particle/overlay effects during its weather state and applies paired rules—rain watering farming soil tiles or lowering car grip, wind pushing jumping players, fog shortening vision, or lightning posing a hazard.
+RELATIONSHIPS: Connects soil tile, tire grip/slippery surface, enemy detection range, background, and sound effects.
+NEEDS_TO_WORK: Weather state scheduler/switcher, visual particle/fog layer, ambient audio loop, and reversible gameplay modifiers.
+ASK_IF_UNCLEAR: Should weather be purely atmospheric visuals, or change gameplay (like rain watering crops or making roads slippery)?
+=== END DEFINITION
+
+=== DEFINITION: destructible_obstacle
+NAME: Destructible Obstacle
+ALIASES: breakable barrier | smashable rock | cracked wall | explosive barrel
+GAME_CONTEXT: Action, platformers, racing, shooters, and survival games
+MEANING: An obstacle blocking movement or cover that breaks apart after taking enough hits, explosions, or a high-speed impact.
+VISUAL: Cracks widening as health drops, shaking on hit, wooden planks/crates splintering, or red barrels signaling explosive breakage.
+BEHAVIOR: Always acts as a solid object until destroyed via attacks, tools, or ramming. Destruction removes collision, plays particles/sound, and optionally spawns loot drops or triggers chain-reaction explosions.
+RELATIONSHIPS: Combines obstacle, destructible block, solid object, health, damage, and dropped items.
+NEEDS_TO_WORK: Obstacle HP/hit counter, progressive damage feedback, destruction cleanup/collision removal, and optional drop/explosion trigger.
+ASK_IF_UNCLEAR: Should any attack break this obstacle, or only specific tools/explosions/high-speed crashes?
+=== END DEFINITION
+
+=== DEFINITION: spikes_or_environmental_hazard
+NAME: Spikes or Environmental Hazard
+ALIASES: floor spikes | sawblade | electric grid | toxic pool | pit hazard
+GAME_CONTEXT: Platformers, action-adventure, endless runners, and dungeon crawlers
+MEANING: Fixed or patterned deadly terrain features placed to test timing, jumping precision, and spatial awareness.
+VISUAL: Sharp metallic spikes, spinning buzzsaws, glowing electric arcs, or pulsing acid puddles with crisp high-contrast danger silhouettes.
+BEHAVIOR: Always damages (or defeats) characters on overlap. May stay permanently active or cycle rhythmically between safe/hidden and dangerous/extended—optionally sending the player back to a nearby safe ledge on hit.
+RELATIONSHIPS: Combines hazard, trigger area/collision, damage, health, knockback, and respawn.
+NEEDS_TO_WORK: Hazard hitbox, optional active/safe timer cycle, damage/instant-death trigger, and optional bounce/safe-spot reset.
+ASK_IF_UNCLEAR: Should touching spikes deal a chunk of damage and bounce you back, or cause instant defeat?
+=== END DEFINITION
+
+=== DEFINITION: rising_water_or_lava
+NAME: Rising Water or Lava
+ALIASES: flooding level | rising hazard | climbing escape | lava chase
+GAME_CONTEXT: Vertical platformers, escape sequences, survival, and arcade games
+MEANING: A dangerous liquid surface that steadily climbs upward across the level, forcing players to climb, jump, or solve puzzles rapidly before getting engulfed.
+VISUAL: Wide glowing lava or rising flood plane spanning the entire level width with bubbling surface ripples and upward motion arrows.
+BEHAVIOR: Always raises its surface Y-coordinate over time (occasionally pausing at safe rooms or speeding up). Submerging the player triggers lava damage/instant death or underwater oxygen swimming rules.
+RELATIONSHIPS: Combines water or lava, speed/timer, vertical level layout, climbing/jumping, and loss condition.
+NEEDS_TO_WORK: Steadily rising surface plane, continuous height check against actors, camera framing, and reset-on-respawn handling.
+ASK_IF_UNCLEAR: Should the rising liquid start immediately when the level loads, or wait until the player grabs an item/starts climbing?
+=== END DEFINITION
+
+=== DEFINITION: conveyor_belt
+NAME: Conveyor Belt
+ALIASES: moving floor | belt track | factory belt | treadmill floor
+GAME_CONTEXT: Platformers, factory sims, puzzle games, and action arenas
+MEANING: A floor surface that continuously pushes any standing character, box, or item sideways along its running direction.
+VISUAL: Scrolling striped/ribbed treads with clear directional chevrons and spinning end rollers.
+BEHAVIOR: Always adds a steady horizontal velocity push to anything grounded on top of it (stacking with player walking so moving against it feels slower and moving with it feels faster). May reverse direction via switches.
+RELATIONSHIPS: Combines ground/platform, speed, direction, animation, and optional pushable boxes or switches.
+NEEDS_TO_WORK: Grounded overlap check, additive surface push velocity, scrolling belt visual, and optional switchable direction.
+ASK_IF_UNCLEAR: Should the conveyor belt just push characters steadily along, or also carry boxes and dropped items?
+=== END DEFINITION
+
+=== DEFINITION: slippery_surface
+NAME: Slippery Surface
+ALIASES: ice floor | slick ground | low friction | oil slick
+GAME_CONTEXT: Platformers, top-down puzzles, racing, and winter-themed games
+MEANING: A low-friction surface where characters or vehicles take far longer to accelerate, turn, or stop—causing sliding and drifting momentum.
+VISUAL: Glossy pale blue ice, shiny wet tile streaks, or dark oil puddles with tiny sparkle highlights.
+BEHAVIOR: Always lowers horizontal damping/friction while contacting the surface. In grid-puzzle games it may even slide the player continuously until hitting a wall/rock; in action/racing games it creates wide drifts.
+RELATIONSHIPS: Combines ground/floor/tiles, acceleration, speed, friction, and steering.
+NEEDS_TO_WORK: Per-surface friction override, reduced deceleration/turn authority while grounded, and smooth return to normal traction off-surface.
+ASK_IF_UNCLEAR: Should ice simply feel slick with sliding momentum, or lock you sliding straight until you bump into a wall?
+=== END DEFINITION
+
+=== DEFINITION: mud_slowing_movement
+NAME: Mud Slowing Movement
+ALIASES: sticky ground | swamp tile | quicksand | heavy terrain
+GAME_CONTEXT: Platformers, racing, RPGs, strategy, and survival games
+MEANING: A thick, heavy patch of terrain that drags down walking/driving speed (and optionally reduces jump height) while crossing it.
+VISUAL: Dark brown textured bog, bubbling mud patches, thick tar, or tall tangled marsh weeds.
+BEHAVIOR: Always applies a temporary speed multiplier (and optional jump penalty or sinking effect) while overlapping the patch. Restores normal speed immediately upon stepping back onto firm ground.
+RELATIONSHIPS: Combines ground/tile, slowing effect, speed, trigger area, and particle/audio squelches.
+NEEDS_TO_WORK: Surface zone overlap check, reversible speed/jump multiplier, and mud-splash feedback.
+ASK_IF_UNCLEAR: Should mud just slow movement while walking through it, or also drag players downward like quicksand?
+=== END DEFINITION
+
+=== DEFINITION: breakable_bridge
+NAME: Breakable Bridge
+ALIASES: crumbling bridge | collapsing planks | fragile crossing
+GAME_CONTEXT: Platformers, adventure, obstacle courses, and action games
+MEANING: A bridge composed of fragile segments or planks that crack and drop away shortly after weight crosses them, pushing forward momentum.
+VISUAL: Weathered rope-and-plank bridges or cracked stone slabs that wobble and drop splinters when stepped on.
+BEHAVIOR: Always triggers a short collapse countdown per segment (or whole bridge) when walked across. Once collapsed, collision vanishes and planks fall downward—optionally rebuilding after a respawn or timer.
+RELATIONSHIPS: Combines bridge, falling platform, destructible block, timer, and sound effects.
+NEEDS_TO_WORK: Per-segment step trigger, wobble warning timer, collision removal/drop physics, and optional reset/rebuild.
+ASK_IF_UNCLEAR: Should each individual plank drop away right behind you, or the whole bridge collapse at once?
+=== END DEFINITION
+
+=== DEFINITION: triggered_trap
+NAME: Triggered Trap
+ALIASES: floor trap | dart trap | pressure trap | ambush trap | snare
+GAME_CONTEXT: Dungeon crawlers, stealth, survival, horror, and platformer games
+MEANING: A concealed or armed hazard activated when a player or enemy crosses a tripwire, pressure plate, or proximity zone.
+VISUAL: Subtle floor seams, tripwire line, wall arrow slits, or snapping jaws hiding until sprung.
+BEHAVIOR: Always watches its trigger zone. Once sprung, executes its hazard action (shooting arrows, popping spikes, dropping a boulder, or clamping/slowing the victim). May be single-use or re-arm automatically after a cooldown.
+RELATIONSHIPS: Combines trigger area, spikes/projectiles/damage, status conditions, timer, and sound effect.
+NEEDS_TO_WORK: Armed/triggered/cooldown states, hidden trigger detection, hazard action dispatch, and optional disarm or re-arm rule.
+ASK_IF_UNCLEAR: Should triggered traps fire once and stay spent, or reset automatically after a short cooldown?
+=== END DEFINITION
+
+=== DEFINITION: inventory_screen
+NAME: Inventory Screen
+ALIASES: bag screen | inventory ui | gear menu | pack overlay
+GAME_CONTEXT: RPGs, survival, farming, crafting, and adventure games
+MEANING: The dedicated UI panel opened during play to inspect, arrange, use, equip, combine, or drop items inside the player's inventory.
+VISUAL: Grid of bordered inventory slots, optional side panel showing the character/equipment slots, item description tooltip, and action buttons (Use, Equip, Drop).
+BEHAVIOR: Always toggles open/closed via a key (like `I` or `Tab`) or button—often pausing gameplay while open. Clicking/tapping slots highlights selection, shows details, and triggers item actions safely without firing world clicks underneath.
+RELATIONSHIPS: Combines inventory, inventory slots, item stacks, equipping/unequipping, menu, and buttons.
+NEEDS_TO_WORK: Toggleable UI overlay, slot grid rendering, selection/tooltip display, item action hooks, and optional pause integration.
+ASK_IF_UNCLEAR: Should opening the inventory pause the game behind it, or keep the game running live?
+=== END DEFINITION
+
+=== DEFINITION: health_and_stamina_bars
+NAME: Health and Stamina Bars
+ALIASES: hp and energy bars | status meters | player gauges
+GAME_CONTEXT: Action RPGs, survival, souls-like combat, and adventure games
+MEANING: Pairing a health bar and stamina bar together in the HUD so players read survivability and action energy at one glance.
+VISUAL: Classic red health bar stacked neatly above a green/yellow stamina bar in a screen corner (often widening as max stats grow).
+BEHAVIOR: Always binds live ratios (`current / max`) for both pools. Optional polish includes smooth trailing damage ghost-bars, low-health pulsing, and exhausted-stamina flashing.
+RELATIONSHIPS: Combines HUD, health bar, health, stamina and recovery, and optional shield/armor overlay.
+NEEDS_TO_WORK: Dual live ratio bindings, smooth bar animation/trailing feedback, and corner-anchored layout.
+ASK_IF_UNCLEAR: Do you want both bars pinned in the top-left corner, or tucked near the bottom center?
+=== END DEFINITION
+
+=== DEFINITION: minimap
+NAME: Minimap
+ALIASES: corner map | radar | small map | overview map
+GAME_CONTEXT: RPGs, open-world, strategy, racing, dungeon crawlers, and shooter games
+MEANING: A compact, live overhead map pinned in a screen corner showing nearby layout, player position, enemies, roads, and objective markers.
+VISUAL: Framed square or circular radar corner widget displaying simplified terrain blocks, player directional arrow, colored dots, and objective icons.
+BEHAVIOR: Always scales world positions down into map coordinates relative to either the whole level (static map) or centered on the player (rotating/scrolling radar). May optionally reveal rooms only once explored (fog of war).
+RELATIONSHIPS: Combines screen space, world space, camera, objective marker, rooms, and map tiles.
+NEEDS_TO_WORK: World-to-minimap coordinate scaling, simplified terrain/icon rendering, player facing arrow, and optional fog-of-war discovery.
+ASK_IF_UNCLEAR: Should the minimap show the entire level right away, or uncover rooms gradually as you explore them?
+=== END DEFINITION
+
+=== DEFINITION: quest_log
+NAME: Quest Log
+ALIASES: mission list | objective journal | task panel | quest menu
+GAME_CONTEXT: RPGs, open-world, adventure, and multi-mission games
+MEANING: A UI journal listing active, completed, and optional quests so players can review goals, descriptions, and rewards anytime.
+VISUAL: Tabbed panel or compact collapsible sidebar showing mission titles, checkmarks, short progress lines, and a "Track" highlight button.
+BEHAVIOR: Always mirrors live quest states and objective progress. Selecting an active quest updates the HUD tracker and objective marker on screen.
+RELATIONSHIPS: Combines quest or mission, multiple objectives, HUD, menu, and objective marker.
+NEEDS_TO_WORK: Dynamic list bound to quest state registry, active/completed tabs, live progress sync, and tracked-quest selector.
+ASK_IF_UNCLEAR: Do you want a full toggleable Quest Log menu, or just a tiny 1–2 line current goal always pinned on the HUD?
+=== END DEFINITION
+
+=== DEFINITION: interaction_prompt
+NAME: Interaction Prompt
+ALIASES: press e prompt | context button | interact popup | action hint
+GAME_CONTEXT: RPGs, adventures, platformers, escape rooms, and open-world games
+MEANING: A temporary floating hint appearing whenever the player walks near something usable (door, chest, NPC, lever, vehicle, pickup).
+VISUAL: Small clean badge like `[E] Open`, `[F] Drive`, or a tappable hand icon floating smoothly above the target or near bottom center.
+BEHAVIOR: Always appears only while within range of a valid interactable (prioritizing the closest one if several overlap) and hides cleanly when walking away. Adapts automatically to show keycaps on PC or tappable buttons on mobile.
+RELATIONSHIPS: Connects doors, chests, NPCs, switches, vehicles, pickups, keyboard, and touchscreen UI.
+NEEDS_TO_WORK: Nearest-interactable proximity detector, world-to-screen floating badge (or fixed action button), and device-aware label.
+ASK_IF_UNCLEAR: Should prompts automatically show keyboard keys on desktop and tappable buttons on phones?
+=== END DEFINITION
+
+=== DEFINITION: damage_indicator
+NAME: Damage Indicator
+ALIASES: hit flash | damage numbers | directional hurt arc | floating dmg
+GAME_CONTEXT: Action, shooter, RPG, fighting, and platformer games
+MEANING: Clear instant visual cues confirming when you hit an enemy—or warning which direction you just got hit from.
+VISUAL: Floating pop-up numbers (`-15`, bold yellow `CRIT!`), brief white flash on the hit sprite, red screen-edge flash, or directional red hit arc.
+BEHAVIOR: Always triggers simultaneously with damage events, animates quickly upward/fading out, and uses clear colors to tell normal damage, critical hits, healing (`+20`), and blocked hits apart.
+RELATIONSHIPS: Combines damage, critical hit, healing, screen space, HUD, and sound effect.
+NEEDS_TO_WORK: Short-lived floating text/flash spawner, color-coded styling by type, and optional directional screen-edge vignette.
+ASK_IF_UNCLEAR: Do you want floating damage numbers, quick white hit-flashes on characters, a brief red screen flash, or all three?
+=== END DEFINITION
+
+=== DEFINITION: low_health_warning
+NAME: Low-Health Warning
+ALIASES: critical hp alert | danger heartbeat | red vignette | low life blink
+GAME_CONTEXT: Action, shooter, horror, platformer, and survival games
+MEANING: An escalating visual and/or audio warning alerting players whenever their health drops below a critical threshold (commonly 25–30%).
+VISUAL: Soft pulsing red border vignette around screen edges, shaking/flashing health bar, and subtle low-health icon glow.
+BEHAVIOR: Always activates when `health / maxHealth` crosses below the threshold and turns off smoothly immediately upon healing back above it (or when defeated/paused). May add a soft heartbeat sound loop.
+RELATIONSHIPS: Combines health, health bar, screen space, HUD, and sound effect.
+NEEDS_TO_WORK: Threshold watcher (`current / max`), pulsing screen-edge overlay, optional looping heartbeat audio, and instant clear on heal.
+ASK_IF_UNCLEAR: Should low health show a subtle pulsing red screen edge, play a heartbeat sound, or only blink the health bar?
+=== END DEFINITION
+
+=== DEFINITION: pause_menu
+NAME: Pause Menu
+ALIASES: pause screen | escape menu | paused overlay
+GAME_CONTEXT: Nearly all single-player and local games
+MEANING: A clean modal menu displayed when gameplay pauses, offering quick access to Resume, Restart, Settings, and Main Menu.
+VISUAL: Dimmed/blurred frozen game view centered with a framed card of clearly spaced buttons.
+BEHAVIOR: Always freezes physics, AI, and timers while active and ignores world inputs. Pressing Resume (or pressing Escape/P again) closes it cleanly and restores exact live gameplay state.
+RELATIONSHIPS: Combines pause, menu, buttons, restart, settings menu, and game scene.
+NEEDS_TO_WORK: Modal overlay blocking gameplay updates/input, Resume/Restart/Settings/Quit button wiring, and toggle key binding.
+ASK_IF_UNCLEAR: Which buttons should appear in your pause menu (Resume, Restart, Settings, Main Menu)?
+=== END DEFINITION
+
+=== DEFINITION: settings_menu
+NAME: Settings Menu
+ALIASES: options menu | preferences | audio controls | controls menu
+GAME_CONTEXT: Almost all polished games
+MEANING: A dedicated menu letting players tweak audio volume, mute toggles, graphics/controls preferences, or difficulty—saving choices automatically.
+VISUAL: Clean panel with labeled sliders (Master/Music/SFX volume), toggle switches (Mute, Touch Controls, Fullscreen), and a Back button.
+BEHAVIOR: Always applies changes live (adjusting audio volume or toggles immediately) and ideally persists preferences across browser/game reloads.
+RELATIONSHIPS: Combines menu, buttons, music, sound effects, keyboard/touchscreen options, and local saving.
+NEEDS_TO_WORK: Slider/toggle UI controls, live binding to audio/game settings, Back navigation, and optional persistent storage.
+ASK_IF_UNCLEAR: Which settings matter most right now—just Music/SFX mute & volume sliders, or also key bindings and difficulty?
+=== END DEFINITION
+
+=== DEFINITION: tutorial_prompt
+NAME: Tutorial Prompt
+ALIASES: onboarding tip | how-to-play popup | control hint | first-time tip
+GAME_CONTEXT: Almost all games introducing controls or new mechanics cleanly
+MEANING: Brief, non-intrusive on-screen hints introducing controls or mechanics right at the moment the player first needs them.
+VISUAL: Small clean callout banner, glowing keycap graphic ("Press SPACE to Jump"), or brief spotlight over an interactive button.
+BEHAVIOR: Always shows once per milestone/trigger (such as entering Room 1 or reaching the first gap) and dismisses automatically once the player performs that action (or clicks Got It). Tracks shown flags so tips don't repeat annoyingly.
+RELATIONSHIPS: Combines user interface, interaction prompt, keyboard/touchscreen, events, and trigger areas.
+NEEDS_TO_WORK: One-shot trigger flags, concise hint display, auto-dismiss on matching action completion, and optional skip/reset option.
+ASK_IF_UNCLEAR: Should tutorial hints appear gently in the world as tiny key icons, or as a quick popup box before play starts?
+=== END DEFINITION

@@ -1,0 +1,1439 @@
+=== DEFINITION: seamless_open_world
+NAME: Seamless Open World
+ALIASES: open world | continuous map | no-load-screen world | sandbox world
+GAME_CONTEXT: Open-world RPGs, survival, exploration, driving, and sandbox games
+MEANING: A large, interconnected game world players can traverse freely across regions, towns, and terrain without hitting hard loading-screen breaks.
+VISUAL: Continuous horizons connecting roads, forests, hills, water, and towns with distant landmarks guiding exploration.
+BEHAVIOR: Always presents one continuous coordinate space (often backed by streaming chunks behind the scenes). Lets players approach objectives in any order, travel between biomes freely, and see distant areas ahead.
+RELATIONSHIPS: Relies on world chunks, loading/unloading nearby areas, persistent world changes, camera boundaries, and AI/NPC systems.
+NEEDS_TO_WORK: Large-scale coordinate handling, background area streaming, consistent terrain transitions, and performance culling for distant objects.
+ASK_IF_UNCLEAR: Do you want one huge seamless map to roam freely, or smaller connected zones with quick transitions between them?
+=== END DEFINITION
+
+=== DEFINITION: procedural_world_generation
+NAME: Procedural World Generation
+ALIASES: procgen | random map | seed generation | generated world
+GAME_CONTEXT: Roguelikes, sandbox survival, dungeon crawlers, and exploration games
+MEANING: Automatically building levels, dungeons, terrain, or maps from algorithms and a random seed rather than hand-placing every piece.
+VISUAL: Fresh layouts, caves, islands, roads, or room chains every run while keeping cohesive art styles and readable structure.
+BEHAVIOR: Always generates playable terrain/layouts dynamically using rules (ensuring rooms connect, spawn points stay safe, and resources appear fairly). Using the same seed reproduces the exact same world; changing the seed builds a new one.
+RELATIONSHIPS: Combines grid/tiles, game world, biomes, rooms, connected rooms, and saving (seed + edits).
+NEEDS_TO_WORK: Seeded random number generator, layout/noise algorithms, playability validation (reachable exits/spawns), and object population rules.
+ASK_IF_UNCLEAR: Should the world be randomly generated every new game (with a seed option), or handcrafted so every player sees the same map?
+=== END DEFINITION
+
+=== DEFINITION: biome_generation
+NAME: Biome Generation
+ALIASES: climate zones | region themes | terrain biomes | ecosystem zones
+GAME_CONTEXT: Sandbox survival, open-world, strategy, and procedurally generated games
+MEANING: Dividing a world into distinct natural regions (forest, desert, snow, swamp, mountain) with matching terrain, weather, plants, and creatures.
+VISUAL: Distinct color palettes, ground tiles, trees, rocks, water shades, and smooth border transitions between adjacent regions.
+BEHAVIOR: Always assigns each map area a biome tag using noise, elevation, or temperature/moisture maps. Spawns matching resources, enemies, crops, weather rules, and ambient audio per biome.
+RELATIONSHIPS: Extends procedural world generation; connects map tiles, dynamic weather, ecosystem relationships, and resources.
+NEEDS_TO_WORK: Regional biome mapping (temperature/moisture or zone rules), biome-to-asset/spawner lookup tables, and smooth border blending.
+ASK_IF_UNCLEAR: Which biomes do you want, and should each biome change gameplay (like heat/cold, loot, and enemies) or only the look?
+=== END DEFINITION
+
+=== DEFINITION: world_chunks
+NAME: World Chunks
+ALIASES: map chunks | sector grid | tile sections | streaming blocks
+GAME_CONTEXT: Voxel sandboxes, infinite runners, open-world, and large 2D/3D maps
+MEANING: Slicing a giant or infinite world into uniform, manageable square/cubic sections so only relevant nearby areas are updated and drawn.
+VISUAL: Completely invisible to players; looks like one unbroken continuous landscape.
+BEHAVIOR: Always groups tiles, blocks, and objects by chunk coordinates. Enables saving/loading only edited chunks, running active updates near the player, and keeping frame rates smooth regardless of total world size.
+RELATIONSHIPS: Supports seamless open world, procedural world generation, loading/unloading nearby areas, and saving world changes.
+NEEDS_TO_WORK: Chunk coordinate indexing, chunk data container (tiles/objects/edits), and dirty-state tracking for saving modified chunks.
+ASK_IF_UNCLEAR: Is your map big enough to need chunk streaming for smooth speed, or small enough to stay loaded all at once?
+=== END DEFINITION
+
+=== DEFINITION: loading_and_unloading_nearby_areas
+NAME: Loading and Unloading Nearby Areas
+ALIASES: area streaming | region paging | proximity loading | active radius
+GAME_CONTEXT: Seamless open worlds, large sandboxes, and memory-limited browser/mobile games
+MEANING: Dynamically bringing chunks or regions around the player into memory while saving and freeing far-away areas automatically.
+VISUAL: Seamless horizon when tuned well; may use fog or low-detail distant silhouettes near the streaming edge.
+BEHAVIOR: Always tracks the player's current chunk/region and activates everything inside a load radius while unloading anything past a wider unload radius (preventing flickering back and forth at boundaries). Saves modified state before unloading.
+RELATIONSHIPS: Works directly with world chunks, seamless open world, and persistent changes to the world.
+NEEDS_TO_WORK: Load/unload radius hysteresis check, clean teardown without leftover listeners, and state-snapshot handoff to persistence.
+ASK_IF_UNCLEAR: Should distant NPCs and farms pause when unloaded, or keep simulating time-based progress while you're away?
+=== END DEFINITION
+
+=== DEFINITION: persistent_changes_to_the_world
+NAME: Persistent Changes to the World
+ALIASES: world persistence | remembered edits | lasting world state | delta state
+GAME_CONTEXT: Open-world, RPG, survival, base-building, and metroidvania games
+MEANING: Keeping player-caused modifications—opened chests, broken walls, built houses, cleared camps, dead bosses—permanently reflected even after leaving and returning to an area (distinct from saving to disk).
+VISUAL: A town remains repaired, a mined tunnel stays dug, or a defeated camp stays empty when you travel back later.
+BEHAVIOR: Always records deviations from the world's starting template (destroyed, unlocked, built, moved, or spawned entities) in live runtime state so reloading a chunk or revisiting a room never accidentally resets them.
+RELATIONSHIPS: Contrasts with saving the current game (which writes this live state to storage); feeds saving world changes, missions that change the world, and world chunks.
+NEEDS_TO_WORK: Unique IDs for world objects, in-memory delta/change dictionary per area, and apply-on-load hook when entering/streaming areas.
+ASK_IF_UNCLEAR: When you leave an area and come back, should broken blocks, opened doors, and defeated enemies stay changed forever?
+=== END DEFINITION
+
+=== DEFINITION: destructible_environment_system
+NAME: Destructible Environment System
+ALIASES: breakable world | terrain destruction | demolition system | structural collapse
+GAME_CONTEXT: Sandbox, tactical shooters, action, physics demolition, and voxel games
+MEANING: A cohesive system letting players, weapons, explosions, or vehicles reshape large parts of the map—cracking walls, blasting craters, or collapsing roofs.
+VISUAL: Progressive cracks, flying debris chunks, dust plumes, scorch marks, and newly carved openings/craters.
+BEHAVIOR: Always updates both visuals, solid collision, and AI pathfinding immediately after destruction. May link to structural support (upper parts falling when supports vanish) and leave rubble or collectible resources.
+RELATIONSHIPS: Scales up destructible obstacle/block; interacts with collision, pathfinding, structural support, and persistent world changes.
+NEEDS_TO_WORK: Unified destructible material rules, live collision/navigation updates, debris cleanup caps, and optional chain-collapse checks.
+ASK_IF_UNCLEAR: Should only specific walls/crates be breakable, or nearly everything in the level including ground terrain?
+=== END DEFINITION
+
+=== DEFINITION: dynamic_day_and_night_gameplay
+NAME: Dynamic Day and Night Affecting Gameplay
+ALIASES: living day-night | night hazards | schedule clock | world clock
+GAME_CONTEXT: Survival, farming, open-world RPG, stealth, and tower defense games
+MEANING: Advancing time of day continuously to drive meaningful gameplay shifts beyond lighting—such as night monsters, sleeping NPCs, crop ticks, and stealth visibility.
+VISUAL: Moving sun/moon tint, warm streetlights/headlights flicking on at dusk, changing shadows, and a HUD clock/day counter.
+BEHAVIOR: Always broadcasts time thresholds (dawn, noon, dusk, midnight) to connected systems. May shorten enemy sightlines at night, boost spawn rates, close shops, force bedtime/sleep, or advance day counters for farming and wages.
+RELATIONSHIPS: Expands day and night cycle; drives NPC daily schedule, headlights, dynamic weather, farming, and enemy spawns.
+NEEDS_TO_WORK: Continuous global clock with day counter, threshold event broadcasts, ambient lighting curves, and time-skip/sleep support.
+ASK_IF_UNCLEAR: What specifically should change at night—tougher enemies, shops closing, harder stealth detection, or crops growing each dawn?
+=== END DEFINITION
+
+=== DEFINITION: dynamic_weather_system
+NAME: Dynamic Weather System
+ALIASES: evolving weather | storms | climate cycle | weather transitions
+GAME_CONTEXT: Survival, farming, racing, open-world, and simulation games
+MEANING: Smoothly transitioning weather states over time (clear, cloudy, rain, storm, snow, fog, wind) with coordinated visuals, audio, and world-rule effects.
+VISUAL: Gradually darkening skies, shifting wind streaks, drifting clouds, rain puddles, snow buildup, or fog banks.
+BEHAVIOR: Always interpolates smoothly between weather states on a weighted schedule or season table. Applies coupled effects (wet surfaces reduce tire grip, rain waters soil tiles and extinguishes fire, fog trims sight range, storms trigger thunder/lightning).
+RELATIONSHIPS: Expands weather changing gameplay; interacts with environmental seasons, soil tiles, temperature, shelter, fire, and vehicle handling.
+NEEDS_TO_WORK: State transition scheduler, smooth visual/audio crossfading, and reversible environmental modifiers across systems.
+ASK_IF_UNCLEAR: Should weather shift randomly over time, follow seasons, or trigger for specific missions/areas?
+=== END DEFINITION
+
+=== DEFINITION: environmental_seasons
+NAME: Environmental Seasons
+ALIASES: four seasons | spring summer fall winter | seasonal cycle
+GAME_CONTEXT: Farming sims, life sims, survival, and city-building games
+MEANING: A long-term cycle of seasons (typically Spring, Summer, Autumn, Winter) reshaping palette, weather odds, crop eligibility, economy, and temperature.
+VISUAL: Blossoms and green grass in Spring, bright sun in Summer, golden/orange leaves in Autumn, snow-covered roofs and frozen ponds in Winter.
+BEHAVIOR: Always advances after a set number of in-game days. Swaps allowed crops, shifts average temperature and weather probabilities, changes animal habits, and adjusts festivals or market supply/demand prices.
+RELATIONSHIPS: Sits above dynamic day/night and dynamic weather; drives farming, temperature survival, ecosystem relationships, and economy.
+NEEDS_TO_WORK: Day-to-season calendar counter, seasonal asset/palette swaps, and lookup rules for crops, temperature, and weather odds.
+ASK_IF_UNCLEAR: How many in-game days should each season last, and should winter stop crops from growing outdoors?
+=== END DEFINITION
+
+=== DEFINITION: npc_daily_schedule
+NAME: NPC Daily Schedule
+ALIASES: npc routine | ai timetable | living town schedule
+GAME_CONTEXT: Life sims, farming games, RPGs, and stealth/sandbox towns
+MEANING: Assigning NPCs time-based routines so towns feel alive—waking up, walking to work, eating lunch, visiting shops, and returning home to sleep.
+VISUAL: Villagers traveling along roads between houses, markets, farms, and inns as the clock advances.
+BEHAVIOR: Always matches the current time of day (and optional day of week or weather) to a target location and activity state. When interrupted by combat or player chat, resumes the schedule afterward.
+RELATIONSHIPS: Combines NPC, dynamic day/night gameplay, paths, indoor/outdoor areas, and weather reactions (staying indoors during storms).
+NEEDS_TO_WORK: Time-to-activity schedule table per NPC, pathfinding between named spots, and interruption/resume state handling.
+ASK_IF_UNCLEAR: Should NPCs follow full time-of-day routines around the town, or stay mostly at their assigned posts?
+=== END DEFINITION
+
+=== DEFINITION: npc_needs_and_priorities
+NAME: NPC Needs and Priorities
+ALIASES: utility ai | ai needs | hunger energy safety | priority system
+GAME_CONTEXT: Life sims, colony builders, survival games, and deep RPGs
+MEANING: Giving NPCs internal needs (food, rest, safety, warmth, work, social) so they dynamically decide what matters most right now instead of following rigid scripts.
+VISUAL: Thought bubbles or tiny icons showing why an NPC stopped working to eat, warm up by a fire, or flee to sleep.
+BEHAVIOR: Always tracks numeric need gauges that drain over time and scores candidate actions by urgency (safety overrides hunger; hunger overrides chatting). Switches actions cleanly as needs rise or fall.
+RELATIONSHIPS: Connects NPC, NPC daily schedule, NPC fleeing from danger, shelter, food, and jobs/workers.
+NEEDS_TO_WORK: Per-NPC need values, urgency scoring function, action switching with cooldowns (preventing flip-flopping), and target lookup.
+ASK_IF_UNCLEAR: Should NPCs follow a simple fixed schedule, or juggle competing needs like hunger, sleep, and safety?
+=== END DEFINITION
+
+=== DEFINITION: npc_memory_of_player_actions
+NAME: NPC Memory of Player Actions
+ALIASES: ai memory | remembered deeds | action log | grudge memory
+GAME_CONTEXT: RPGs, stealth, sandbox, detective, and narrative games
+MEANING: Recording specific events the player caused near or toward an NPC (gifts, theft, rescue, attacks, broken promises) so future behavior and dialogue react naturally.
+VISUAL: Dialogue lines referencing past actions, wary posture, locking doors, or warm greetings based on what happened earlier.
+BEHAVIOR: Always logs structured memory tags with timestamps and optional decay. Checks memory before choosing dialogue, shop prices, trust, or hostility—optionally remembering crimes indefinitely while forgetting minor bumps quickly.
+RELATIONSHIPS: Feeds NPC relationships, NPC reputation, branching dialogue, and saving NPC relationships.
+NEEDS_TO_WORK: Per-NPC event log with tag/severity/timestamp, optional decay, and query hooks for dialogue and AI reactions.
+ASK_IF_UNCLEAR: Should NPCs remember specific past actions (like stealing or helping), or just track one overall friendliness score?
+=== END DEFINITION
+
+=== DEFINITION: npc_relationships
+NAME: NPC Relationships
+ALIASES: friendship | affinity | bond level | romance | trust score
+GAME_CONTEXT: Life sims, farming games, RPGs, and story-driven games
+MEANING: Ongoing social meters tracking how close, friendly, trusting, or hostile individual NPCs are toward the player (and optionally toward each other).
+VISUAL: Heart/star meters in a relationship panel, blushing/smiling portraits, or friendly gift/chat icons.
+BEHAVIOR: Always adjusts numerically from conversations, gifts, quests, and witnessed deeds. Crossing thresholds unlocks new dialogue, discounts, companion recruitment, special scenes, or romance/rivalry paths.
+RELATIONSHIPS: Connects NPC, NPC memory, NPC reputation, branching dialogue, companions, and saving NPC relationships.
+NEEDS_TO_WORK: Per-NPC numeric affinity storage, positive/negative event modifiers, threshold unlock checks, and UI panel display.
+ASK_IF_UNCLEAR: Should relationships unlock perks like discounts, quests, and companions, or mostly change dialogue and endings?
+=== END DEFINITION
+
+=== DEFINITION: npc_reputation_toward_player
+NAME: NPC Reputation Toward the Player
+ALIASES: renown | notoriety | social standing | town opinion
+GAME_CONTEXT: RPGs, open-world crime/hero games, trading sims, and sandbox games
+MEANING: An NPC's broader opinion of the player's public standing—heroic, trustworthy, suspicious, or feared—shaped by rumor and faction deeds even if they never met before.
+VISUAL: Guard glares, villagers cheering, higher/lower shop quotes, or reputation badge labels ("Trusted", "Outlaw").
+BEHAVIOR: Always blends direct personal experience with public rumors/faction reputation. High reputation earns courtesy, info, and discounts; low reputation triggers refused service, warnings, or calling guards.
+RELATIONSHIPS: Bridges NPC relationships, faction reputation, economy prices, and NPC calling for help.
+NEEDS_TO_WORK: Standing score/label lookup blending personal + public deeds, and threshold gates on dialogue/service/hostility.
+ASK_IF_UNCLEAR: Should strangers judge you by your overall reputation (hero vs outlaw), or only care about how you treated them directly?
+=== END DEFINITION
+
+=== DEFINITION: npc_reacting_to_witnessed_events
+NAME: NPC Reacting to Witnessed Events
+ALIASES: witness system | crime reaction | bystander ai | startled npc
+GAME_CONTEXT: Stealth, sandbox open-world, crime/law, and RPG games
+MEANING: NPCs dynamically observing nearby events (fights, theft, explosions, locked doors broken) within sight or hearing and reacting appropriately in real time.
+VISUAL: Head turns, exclamation icon, jumping back, gasping audio, pulling out a weapon, or sprinting to report a guard.
+BEHAVIOR: Always checks event broadcast radius + optional line of sight against nearby NPCs. Depending on personality/role (civilian vs guard vs ally), reacts by fleeing, staring, investigating, turning hostile, logging memory, or calling help.
+RELATIONSHIPS: Combines line-of-sight detection, sound attracting enemies, NPC memory, NPC fleeing, and NPC calling for help.
+NEEDS_TO_WORK: Broadcast event pings with severity/position, witness range + sight checks, and role-based reaction tables.
+ASK_IF_UNCLEAR: Should bystanders run away and call guards when witnessing trouble, or stay neutral unless attacked directly?
+=== END DEFINITION
+
+=== DEFINITION: npc_searching_for_lost_target
+NAME: NPC Searching for a Lost Target
+ALIASES: investigate last known | search mode | alert sweep | hunt state
+GAME_CONTEXT: Stealth, action, horror, and tactical shooter games
+MEANING: When a pursuing enemy or guard loses sight of the player, instead of instantly giving up or magically knowing where they went, it moves to the last known position and actively searches around.
+VISUAL: Yellow "?" alert badge, sweeping flashlight cone, checking around corners and crates, then sighing/returning if clear.
+BEHAVIOR: Always stores the player's last seen coordinates/direction. Travels there, sweeps vision cones left/right or visits nearby hiding spots until a search countdown expires, then switches cleanly back to patrol.
+RELATIONSHIPS: Bridges enemy chasing the player and enemy returning to patrol; uses line-of-sight detection, timer, and stealth.
+NEEDS_TO_WORK: Last-known-position memory, search sweep waypoints/rotation, search-duration timer, and fallback transition to patrol.
+ASK_IF_UNCLEAR: After losing sight of you, should enemies walk straight back home, or actively search around where they last saw you?
+=== END DEFINITION
+
+=== DEFINITION: npc_calling_for_help
+NAME: NPC Calling for Help
+ALIASES: raise alarm | alert backup | scream for guards | distress call
+GAME_CONTEXT: Stealth, open-world, RPG, tactical, and strategy games
+MEANING: An endangered, defeated, or witnessing NPC signaling nearby allies, guards, or an alarm bell so others converge to help or fight.
+VISUAL: Shouting wave rings, flashing horn/radio icon, ringing bell, or red alert symbol spreading across the area.
+BEHAVIOR: Always broadcasts an alert event with the target's position (within hearing radius or faction network). May have a short interruptible wind-up so stealth players can stop the call before reinforcements arrive.
+RELATIONSHIPS: Connects NPC reacting to witnessed events, reinforcements, factions, and sound attracting enemies.
+NEEDS_TO_WORK: Interruptible call wind-up timer, radius/faction alert broadcast, and receiver reaction hook.
+ASK_IF_UNCLEAR: Should calling for help only alert nearby guards inside hearing range, or trigger a full-area alarm wave?
+=== END DEFINITION
+
+=== DEFINITION: npc_fleeing_from_danger
+NAME: NPC Fleeing from Danger
+ALIASES: run away | panic escape | retreat ai | coward flee
+GAME_CONTEXT: RPGs, open-world, survival, strategy, and horror/action games
+MEANING: Non-combatants or critically wounded enemies running away from threats (monsters, explosions, fires, stronger players) toward safe spots.
+VISUAL: Arms raised or frantic sprint animation, sweat/panic icon, dodging away from the danger source.
+BEHAVIOR: Always computes an escape vector away from the threat (avoiding dead-end corners when pathing supports it) and seeks safe zones, shelters, or allies. Stops fleeing once far outside danger range or calm timer ends.
+RELATIONSHIPS: Connects NPC needs, NPC reacting to witnessed events, health threshold, enemies, and safe zones/shelters.
+NEEDS_TO_WORK: Away-from-threat steering/escape-point selection, safe-distance stop check, and optional wounded-health trigger.
+ASK_IF_UNCLEAR: Should civilians flee and hide, and should badly hurt enemies also try to run away instead of fighting to the death?
+=== END DEFINITION
+
+=== DEFINITION: npc_choosing_between_competing_goals
+NAME: NPC Choosing Between Competing Goals
+ALIASES: goal arbitration | ai planner | priority choice | decision tree
+GAME_CONTEXT: Deep RPGs, colony sims, stealth sandboxes, and strategy games
+MEANING: Resolving conflicts when an NPC has several valid things it could do at once (patrol, eat, flee fire, help an ally, investigate a noise) by picking the highest-priority valid goal.
+VISUAL: Smooth believable behavior shifts without stuttering or freezing mid-action.
+BEHAVIOR: Always ranks active goals using rules or utility scores with small stickiness/commitment thresholds so NPCs finish or decisively swap tasks instead of jittering back and forth every frame.
+RELATIONSHIPS: Coordinates NPC daily schedule, NPC needs, fleeing, chasing, calling for help, and combat roles.
+NEEDS_TO_WORK: Goal priority/utility evaluator, commitment/cooldown damping to prevent thrashing, and clean goal cancel/start hooks.
+ASK_IF_UNCLEAR: Do you want simple fixed priority order (e.g., Combat > Search > Schedule), or dynamic scoring where urgency changes over time?
+=== END DEFINITION
+
+=== DEFINITION: faction_membership
+NAME: Faction Membership
+ALIASES: guild | clan | faction tag | team affiliation | allegiance
+GAME_CONTEXT: RPGs, strategy, open-world, and faction-war games
+MEANING: Assigning characters, NPCs, units, buildings, and territories to a named group/faction beyond simple "player vs enemy".
+VISUAL: Matching crests, banners, uniform colors, emblems, and faction badges beside names.
+BEHAVIOR: Always drives friend/foe/neutral lookup tables across factions. Player faction membership may grant uniform access, faction quests, friendly turf bonuses, or automatic rivalry with enemy factions.
+RELATIONSHIPS: Expands team; underpins faction reputation, territory control, hostile/allied factions, and reinforcements.
+NEEDS_TO_WORK: Faction ID tags on entities/structures, faction relationship matrix, and optional player membership flag.
+ASK_IF_UNCLEAR: Should there be just two opposing sides, or three+ named factions (including neutral towns or rivals)?
+=== END DEFINITION
+
+=== DEFINITION: faction_reputation
+NAME: Faction Reputation
+ALIASES: faction standing | guild rank | faction trust | notoriety
+GAME_CONTEXT: Open-world RPGs, strategy, space sims, and survival games
+MEANING: A shared standing score representing how an entire faction feels about the player based on quests, trades, crimes, or helping/hurting its members.
+VISUAL: Reputation bar per faction ("Hostile -> Unfriendly -> Neutral -> Friendly -> Honored") inside a stats/faction menu.
+BEHAVIOR: Always shifts globally when relevant events happen anywhere—helping one faction may simultaneously upset its sworn rival. Unlocks gear, safe bases, discounts, or triggers kill-on-sight squads at low tiers.
+RELATIONSHIPS: Connects faction membership, NPC reputation, branching missions, economy prices, and faction response.
+NEEDS_TO_WORK: Per-faction numeric standing table, rival ripple rules, tier threshold labels, and gameplay gating hooks.
+ASK_IF_UNCLEAR: Should helping one faction automatically hurt your standing with their rivals, or stay independent?
+=== END DEFINITION
+
+=== DEFINITION: factions_controlling_territory
+NAME: Factions Controlling Territory
+ALIASES: faction map | turf control | borders | regional ownership
+GAME_CONTEXT: Strategy (4X/RTS), open-world sandbox, and faction-war games
+MEANING: Dividing the world map into zones/regions owned by specific factions—determining whose flags fly, who patrols, what laws apply, and who taxes or trades there.
+VISUAL: Colored border outlines on the world map/minimap, matching faction banners hanging from towns/outposts, and owner emblems.
+BEHAVIOR: Always links each region to a controlling faction ID. Changing ownership swaps local guards, shops, music/banners, passive resource income, and fast-travel safety.
+RELATIONSHIPS: Combines faction membership, map areas, territory capture, territory defense, and economy.
+NEEDS_TO_WORK: Zone-to-faction ownership map, visual banner/border updates, and owner-driven spawner/rule hooks.
+ASK_IF_UNCLEAR: Should territory ownership stay mostly static as part of the world story, or shift dynamically during battles?
+=== END DEFINITION
+
+=== DEFINITION: hostile_and_allied_factions
+NAME: Hostile and Allied Factions
+ALIASES: faction diplomacy | war and peace | faction alliances | rivalries
+GAME_CONTEXT: Strategy, open-world RPGs, space sims, and sandbox games
+MEANING: Dynamic or fixed pairwise attitudes (Allied, Neutral, Hostile) determining how factions treat each other when they cross paths—even without the player nearby.
+VISUAL: Diplomatic matrix chart showing green (allied), grey (neutral), and red (at war) links; live skirmishes erupting at borders.
+BEHAVIOR: Always governs AI-vs-AI targeting, trade permission, mutual defense, and reinforcement calls. Alliances or wars may change through quests, player choices, or territory disputes.
+RELATIONSHIPS: Connects faction membership, faction reputation, group combat, and territory defense.
+NEEDS_TO_WORK: Pairwise faction relation matrix, AI-vs-AI hostility lookup, and optional diplomatic change triggers.
+ASK_IF_UNCLEAR: Should AI factions actively fight each other when their patrols meet, even if the player just watches?
+=== END DEFINITION
+
+=== DEFINITION: group_patrol
+NAME: Group Patrol
+ALIASES: squad patrol | convoy patrol | formation route | guard team
+GAME_CONTEXT: Stealth, open-world, tactical, and strategy games
+MEANING: A coordinated squad of NPCs/enemies walking a route together in loose formation—sharing alerts if any single member spots trouble.
+VISUAL: Leader walking ahead with 2–4 followers holding spacing behind/beside along roads or bases.
+BEHAVIOR: Always keeps members moving relative to a shared leader or waypoint clock. If one member detects a threat or hears noise, the entire squad switches to alert/search/combat together.
+RELATIONSHIPS: Combines enemy patrol, unit formations, faction membership, and NPC calling for help.
+NEEDS_TO_WORK: Squad grouping ID, formation offsets following a leader/route, and shared alert propagation.
+ASK_IF_UNCLEAR: Should group patrols break apart immediately to surround you when alerted, or stay in tight formation?
+=== END DEFINITION
+
+=== DEFINITION: group_coordination_in_combat
+NAME: Group Coordination in Combat
+ALIASES: squad tactics | flanking ai | coordinated enemies | teamwork ai
+GAME_CONTEXT: Tactical shooters, action RPGs, strategy, and stealth-action games
+MEANING: Multiple enemies working together intelligently—taking turns attacking, flanking around cover, shielding archers, or covering each other while reloading.
+VISUAL: One enemy charging frontally while another circles sideways, and a ranged foe laying suppressing fire from behind.
+BEHAVIOR: Always shares threat info and assigns simple tactical slots (attack slot limit so everyone doesn't clump awkwardly on top of the player, flank angles, suppressing roles). Adapts cleanly if a squad leader falls.
+RELATIONSHIPS: Combines enemy combat roles, enemies coordinating attacks, target selection, and cover-based combat.
+NEEDS_TO_WORK: Shared squad blackboard/state, attack-token/slot limiting, flanking position math, and role-aware actions.
+ASK_IF_UNCLEAR: Should enemies simply rush you together, or coordinate (like taking turns swinging while others flank or shoot)?
+=== END DEFINITION
+
+=== DEFINITION: reinforcements_responding_to_threat
+NAME: Reinforcements Responding to a Threat
+ALIASES: backup wave | incoming squad | guard response | cavalry arriving
+GAME_CONTEXT: Open-world, stealth, tactical, strategy, and wave-defense games
+MEANING: Summoning extra allied or enemy units from nearby bases, off-screen spawn points, or vehicles whenever a location is attacked or an alarm sounds.
+VISUAL: Sirens/radio warnings, approaching dust clouds, drop-pods/cars arriving, or glowing spawn doors opening with new troops.
+BEHAVIOR: Always reacts to an alarm/distress trigger after a realistic arrival delay—giving players a chance to escape, fortify, or finish quickly before reinforcements overwhelm them. Often scales with threat/wanted level.
+RELATIONSHIPS: Combines NPC calling for help, enemy spawning in waves, faction response, and police pursuit.
+NEEDS_TO_WORK: Distress trigger hook, delayed reinforcement spawner near active site, squad travel routing, and cap preventing infinite clutter.
+ASK_IF_UNCLEAR: Should reinforcements keep coming indefinitely during alarms, or arrive in finite waves you can defeat to secure the area?
+=== END DEFINITION
+
+=== DEFINITION: territory_capture
+NAME: Territory Capture
+ALIASES: capture point | outpost takeover | control zone | conquer region
+GAME_CONTEXT: Strategy, open-world action, shooters, and faction-war games
+MEANING: Flipping control of an outpost, flag, or region from one faction to another by clearing defenders and holding the zone until a capture gauge fills.
+VISUAL: Circular capture zone around a flagpole, lowering the enemy banner and raising yours while a progress ring fills with team color.
+BEHAVIOR: Always monitors team presence inside the zone—advancing ownership when uncontested, pausing/stalling when contested by both sides, and triggering celebration, rewards, and owner flip at 100%.
+RELATIONSHIPS: Combines factions controlling territory, trigger area, timer/gauge, objective, and territory defense.
+NEEDS_TO_WORK: Presence count per team inside zone, contested stall logic, capture progress gauge, and ownership flip handler.
+ASK_IF_UNCLEAR: Should capturing an area require only standing in the zone until the bar fills, or defeating every guard first?
+=== END DEFINITION
+
+=== DEFINITION: territory_defense
+NAME: Territory Defense
+ALIASES: defend outpost | base siege | hold the zone | counter-attack defense
+GAME_CONTEXT: Strategy, tower defense, open-world, and survival games
+MEANING: Protecting owned zones, settlements, or flags from attacking enemy raids until the threat is cleared or a hold timer completes.
+VISUAL: Warning sirens on the minimap, approaching enemy arrows, defensive towers/allies firing, and base/flag integrity bar.
+BEHAVIOR: Always notifies the player when a controlled territory comes under attack. Tracks whether defenders stop the raid (keeping ownership and earning rewards) or fail (losing the outpost to the rival faction).
+RELATIONSHIPS: Pairs with territory capture; connects factions, defensive towers, waves, win/loss conditions, and minimap alerts.
+NEEDS_TO_WORK: Raid trigger/spawner on owned zones, alert notification, attacker-cleared vs zone-lost evaluation, and ownership update.
+ASK_IF_UNCLEAR: Can enemies attack your captured areas randomly while you're elsewhere, or only during triggered defense missions?
+=== END DEFINITION
+
+=== DEFINITION: faction_response_to_player_actions
+NAME: Faction Response to Player Actions
+ALIASES: escalation response | faction retaliation | bounty response | faction reaction
+GAME_CONTEXT: Open-world RPGs, sandbox, strategy, and crime/war games
+MEANING: Escalating faction-wide consequences (denying entry, sending bounty hunters, raising prices, or launching raids) in direct response to how the player acts toward them.
+VISUAL: Bounty notices posted in town, hostile patrols sporting faction colors hunting the player, or friendly gifts/escorts when honored.
+BEHAVIOR: Always monitors cumulative faction standing and major deeds (such as stealing, killing leaders, or liberating towns) to trigger proportional systemic responses across the map.
+RELATIONSHIPS: Ties together faction reputation, NPC memory, reinforcements, police pursuit, and branching missions.
+NEEDS_TO_WORK: Action-severity rules modifying faction state, response threshold table (warnings -> bans -> hunters), and active map spawners.
+ASK_IF_UNCLEAR: If you upset a faction, should they only charge higher prices and lock doors, or actively send squads after you?
+=== END DEFINITION
+
+=== DEFINITION: enemy_combat_roles
+NAME: Enemy Combat Roles
+ALIASES: enemy archetypes | tank healer archer | specialist enemies
+GAME_CONTEXT: Action RPGs, strategy, shooters, roguelikes, and tower defense games
+MEANING: Designing distinct enemy classes (frontline tank, fast rusher, sniper, healer/buffer, bomber) so mixed encounters create interesting tactical choices.
+VISUAL: Immediately readable silhouettes, colors, and weapons telling players at a glance who tanks, who shoots, and who heals.
+BEHAVIOR: Always pairs unique stats (HP, speed, armor, range) with role-specific AI (tanks advance to block, healers stay behind and restore injured allies, snipers hold high ground/distance).
+RELATIONSHIPS: Extends enemy; feeds group coordination in combat, unit roles, and target selection based on threat.
+NEEDS_TO_WORK: Archetype stat templates, distinct role AI modules, and clear visual differentiation.
+ASK_IF_UNCLEAR: Which enemy roles would make fights fun in your game (e.g., Melee Bruiser, Ranged Archer, Fast Runner, Support Healer)?
+=== END DEFINITION
+
+=== DEFINITION: enemies_coordinating_attacks
+NAME: Enemies Coordinating Attacks
+ALIASES: synchronized attacks | enemy combos | slot attacks | combo ai
+GAME_CONTEXT: Action games, beat-'em-ups, RPGs, and tactical games
+MEANING: Scheduling attacks across multiple active enemies so they complement each other (e.g., ranged cover while melee strikes, or fair staggered swings rather than unfair simultaneous dogpiles).
+VISUAL: Clear telegraph sequence where one foe dashes in as another prepares a follow-up shot or area ring.
+BEHAVIOR: Always uses a shared encounter coordinator or attack-token pool limiting simultaneous attacks, optionally pairing status setups (slowing then slamming) while keeping fights readable and dodgeable.
+RELATIONSHIPS: Tightly linked to group coordination in combat, enemy combat roles, cooldowns, and telegraphs.
+NEEDS_TO_WORK: Encounter-level attack token/scheduler, cooldown coordination, and optional combo-pairing triggers.
+ASK_IF_UNCLEAR: Should enemies politely stagger swings so combat stays fair, or pile on together aggressively?
+=== END DEFINITION
+
+=== DEFINITION: boss_phases
+NAME: Boss Phases
+ALIASES: multi-stage boss | phase shift | enraged phase | health threshold phases
+GAME_CONTEXT: Action RPGs, platformers, metroidvanias, and shooter games
+MEANING: Dividing a boss fight into escalating stages triggered by health thresholds (e.g., 100%, 66%, 33%), transforming visuals, arena hazards, music, and attack pools each phase.
+VISUAL: Dramatic invulnerable roar, armor shattering, arena lighting shifting, music intensifying, and new glowing weapon effects.
+BEHAVIOR: Always locks onto the next phase cleanly once crossing its HP threshold—often adding brief transition invulnerability, clearing/changing arena hazards, speeding up attacks, and unlocking signature moves.
+RELATIONSHIPS: Extends boss with multiple attack patterns; connects health, music, arenas, hazards, and state machines.
+NEEDS_TO_WORK: Health-threshold phase switcher, transition cutscene/animation guard, per-phase move tables, and arena/music hooks.
+ASK_IF_UNCLEAR: How many phases should the boss have, and should the arena itself change (like falling tiles or rising lava) between phases?
+=== END DEFINITION
+
+=== DEFINITION: boss_reacting_to_player_behavior
+NAME: Boss Reacting to Player Behavior
+ALIASES: adaptive boss | counter boss | player-reading boss
+GAME_CONTEXT: Action RPGs, fighting games, and advanced boss encounters
+MEANING: Making a boss dynamically adjust its chosen attack based on what the player is actually doing—punishing camping afar, blocking turtle play, or countering repeated melee spam.
+VISUAL: Boss leaping directly at a distant sniper, slamming an unblockable ring if the player shields endlessly, or flashing a counter pose.
+BEHAVIOR: Always tracks simple player metrics (distance, time holding shield, repeated move type) to weight its next move choice rather than spinning purely random attacks.
+RELATIONSHIPS: Enhances boss phases and enemy combat roles; reads player distance, state, blocking, and attack history.
+NEEDS_TO_WORK: Lightweight player-state/distance tracker, weighted move selection table, and readable counter-telegraphs.
+ASK_IF_UNCLEAR: Should the boss just pick moves on a predictable pattern, or adapt if players stay far away or keep using the same move?
+=== END DEFINITION
+
+=== DEFINITION: target_selection_based_on_threat
+NAME: Target Selection Based on Threat
+ALIASES: aggro table | threat system | hate list | smart targeting
+GAME_CONTEXT: Party RPGs, strategy, tower defense, and co-op/ally games
+MEANING: Scoring multiple potential targets (player, allies, turrets, buildings) by danger, proximity, recent damage dealt, or role so AI picks the smartest target dynamically.
+VISUAL: Brief red line, aggro icon, or subtle turning focus toward whoever just dealt massive damage or healed.
+BEHAVIOR: Always tracks threat contributions per candidate target (with gentle decay over time). Tanks using taunts spike threat; healers/high-damage dealers climb threat unless shielded or hidden.
+RELATIONSHIPS: Connects allies, enemies, defensive towers, damage, healing, and team combat.
+NEEDS_TO_WORK: Per-AI threat score dictionary, event hooks from damage/healing/proximity, optional decay, and highest-score target picker.
+ASK_IF_UNCLEAR: Should enemies simply target whoever is closest, or prioritize whoever deals the most damage / taunts them?
+=== END DEFINITION
+
+=== DEFINITION: cover_based_combat
+NAME: Cover-Based Combat
+ALIASES: tactical cover | snap to cover | peek and shoot | half/full cover
+GAME_CONTEXT: Tactical shooters, strategy (turn-based/real-time), and action stealth games
+MEANING: Using low and tall world obstacles deliberately as defensive shields—granting directional miss/damage reduction until flanked or destroyed.
+VISUAL: Shield icons beside cover walls (half-shield vs full-shield), character snapping flush against crates, leaning out only while aiming.
+BEHAVIOR: Always compares incoming shot angle against active cover direction. Shots hitting from the protected side are blocked or reduced heavily; flanking around the side negates cover completely. Destructible cover degrades under fire.
+RELATIONSHIPS: Expands enemy taking cover; connects crouching, walls/destructible obstacles, line-of-sight detection, and ranged attacks.
+NEEDS_TO_WORK: Cover edge detection, directional hit/protection calculation, lean-out shooting state, and optional cover health.
+ASK_IF_UNCLEAR: Should cover simply block bullets physically when crouched behind it, or apply tactical defense bonuses from specific directions?
+=== END DEFINITION
+
+=== DEFINITION: stealth_detection_and_suspicion
+NAME: Stealth Detection and Suspicion
+ALIASES: suspicion gauge | stealth meter | awareness level | alert meter
+GAME_CONTEXT: Stealth, heist, horror, and open-world RPG games
+MEANING: Gradually filling an enemy's awareness meter (Unaware -> Suspicious -> Searching -> Alerted) based on visibility, light, distance, and posture instead of instant unfair spotting.
+VISUAL: Filling white/yellow "?" arc above enemies turning solid red "!" when fully spotted, paired with subtle rising tension audio.
+BEHAVIOR: Always increases suspicion faster when closer, standing in bright light, or moving fast; drains slowly when hidden in shadow, crouching, or out of sight. Crossing thresholds triggers investigating or full combat.
+RELATIONSHIPS: Connects enemy detection range, crouching, line-of-sight detection, sound attracting enemies, and NPC searching.
+NEEDS_TO_WORK: Continuous 0–100 awareness gauge, visibility/light/posture fill-rate formula, decay-when-hidden timer, and threshold state transitions.
+ASK_IF_UNCLEAR: Should spotting be instant the moment you cross an enemy's sight cone, or fill a suspicion bar giving a brief chance to duck back?
+=== END DEFINITION
+
+=== DEFINITION: sound_attracting_enemies
+NAME: Sound Attracting Enemies
+ALIASES: noise detection | hearing range | footsteps alert | distraction sound
+GAME_CONTEXT: Stealth, horror, survival, and tactical shooter games
+MEANING: Emitting invisible sound ripples from footsteps, gunfire, broken glass, alarms, or thrown distractors that pull nearby enemies to investigate the noise origin.
+VISUAL: Subtle expanding white/grey sound rings on the ground (or visual radar blips) showing noise loudness vs enemy ears.
+BEHAVIOR: Always assigns actions a noise radius (crouching quiet, sprinting loud, gunshots huge; optionally dampened by walls). Enemies within radius switch to investigate/search the exact spot where the sound occurred.
+RELATIONSHIPS: Complements stealth detection and line-of-sight; triggers NPC searching for a lost target and NPC calling for help.
+NEEDS_TO_WORK: Noise emission events (position + loudness radius), listener radius check with optional wall muffling, and investigate target handoff.
+ASK_IF_UNCLEAR: Should only loud actions like gunshots/explosions draw enemies, or footsteps and thrown distraction rocks too?
+=== END DEFINITION
+
+=== DEFINITION: line_of_sight_detection
+NAME: Line-of-Sight Detection
+ALIASES: los | vision raycast | visibility check | fog check
+GAME_CONTEXT: Stealth, shooters, RPGs, strategy, and horror games
+MEANING: Testing whether an unbroken straight line exists between an observer's eyes and a target without solid walls or smoke blocking the view.
+VISUAL: Optional visible sight cones or fog-of-war cutouts cleanly casting sharp shadows behind walls and pillars.
+BEHAVIOR: Always casts a ray/segment test against opaque obstacle layers (allowing glass windows to pass sight while solid walls block it). Gates enemy spotting, ranged targeting, and stealth hiding accurately.
+RELATIONSHIPS: Underpins enemy detection range, stealth detection, cover-based combat, windows, walls, and witnessed events.
+NEEDS_TO_WORK: Ray/segment vs opaque-wall intersection math, facing-angle cone filter, and clean separation of sight-blocking vs movement-blocking layers.
+ASK_IF_UNCLEAR: Should bushes/smoke/darkness block enemy line of sight too, or only solid walls?
+=== END DEFINITION
+
+=== DEFINITION: status_effects_that_interact
+NAME: Status Effects That Interact
+ALIASES: elemental combos | status reactions | chained effects | elemental synergy
+GAME_CONTEXT: RPGs, roguelikes, action-adventure, and strategy games
+MEANING: Combining two or more status conditions on the same target to trigger special bonus reactions—like Wet + Electric causing shock AoE, Oil + Fire igniting explosively, or Fire melting Frozen.
+VISUAL: Distinct reaction burst VFX, combo text popups ("SHOCK!", "MELT!", "IGNITE!"), and punchy sound cues.
+BEHAVIOR: Always checks existing active statuses whenever a new status lands against a reaction lookup table. Consumes/transforms the old effects and fires the bonus damage, spread, or secondary status cleanly.
+RELATIONSHIPS: Expands status condition, burning/poison/slowing, different damage types, and area-of-effect attacks.
+NEEDS_TO_WORK: Multi-status slot list per entity, pairwise reaction matrix, trigger effects, and status consume/replace rules.
+ASK_IF_UNCLEAR: Which combo reactions would you like (for example, Water + Ice = Freeze, Oil + Fire = Blast, Wet + Electric = Chain Shock)?
+=== END DEFINITION
+
+=== DEFINITION: vehicle_handling_differences
+NAME: Vehicle Handling Differences
+ALIASES: car classes | distinct physics | handling stats | vehicle feel
+GAME_CONTEXT: Racing, open-world driving, sandbox, and vehicular combat games
+MEANING: Tuning distinct handling profiles across vehicle types (nimble sports car, heavy bus, drifty rally car, bouncy off-road buggy) so each feels unmistakably different to drive.
+VISUAL: Stat bars in a garage/select screen (Speed, Acceleration, Grip, Weight, Drift) paired with visible body roll, suspension, and tire width.
+BEHAVIOR: Always swaps numeric physics profiles—mass, turn rate, lateral grip, top speed, braking force, and off-road surface penalties—per vehicle model rather than using identical physics with reskinned art.
+RELATIONSHIPS: Connects vehicle, car, bus, bicycle, motorbike, tire, engine, and vehicle upgrades.
+NEEDS_TO_WORK: Data-driven vehicle handling profile table, surface-grip multipliers, and per-vehicle physics initialization.
+ASK_IF_UNCLEAR: Should different vehicles feel noticeably different in speed, weight, and turning, or share simple arcade handling?
+=== END DEFINITION
+
+=== DEFINITION: vehicle_damage_affecting_performance
+NAME: Vehicle Damage Affecting Performance
+ALIASES: mechanical damage | crippled vehicle | damaged handling | wear effects
+GAME_CONTEXT: Sim racing, survival road-trips, demolition derbies, and open-world games
+MEANING: Connecting damage directly to driving feel—bent steering pulls to one side, damaged engines lose top speed or stall, and popped tires wreck grip.
+VISUAL: Smoking hood, flickering headlights, limping tilted suspension, warning dashboard lights, and rougher engine audio.
+BEHAVIOR: Always tracks damage overall or per subsystem (engine, wheels/tires, steering, chassis). Passing damage thresholds applies proportional speed, traction, or pull penalties until repaired.
+RELATIONSHIPS: Extends vehicle health and vehicle collision damage; links engine, tire, headlight, steering, and vehicle repair.
+NEEDS_TO_WORK: Subsystem or threshold damage states, dynamic physics penalties, warning UI/visual cues, and full restoration on repair.
+ASK_IF_UNCLEAR: Should damage only count down a single vehicle HP bar, or actively hurt top speed, steering, and headlights as it worsens?
+=== END DEFINITION
+
+=== DEFINITION: vehicle_upgrades
+NAME: Vehicle Upgrades
+ALIASES: tuning | car upgrades | garage upgrades | performance mods
+GAME_CONTEXT: Racing, hill-climb, open-world, zombie road-trip, and survival games
+MEANING: Spending currency or parts to permanently level up a vehicle's capabilities (Engine speed, Tires grip, Fuel tank, Nitro boost, Armor chassis).
+VISUAL: Garage UI cards showing level pips (e.g., Engine Lv 2 -> 3), rising stat preview bars, and upgrade prices.
+BEHAVIOR: Always stores upgrade levels per vehicle, checks affordability, deducts currency/items, and recalculates active handling/fuel/armor stats immediately.
+RELATIONSHIPS: Combines vehicle, currency/resources, engine, tire, fuel, boost, vehicle health, and saving.
+NEEDS_TO_WORK: Upgrade tier definitions & costs, stat recalculation formula, purchase UI, and persistence across runs/saves.
+ASK_IF_UNCLEAR: Which upgrades do you want players to buy (Engine, Tires, Fuel, Boost, Armor), and should upgrades carry across all cars or per car?
+=== END DEFINITION
+
+=== DEFINITION: vehicle_customization
+NAME: Vehicle Customization
+ALIASES: car mods | paint shop | visual tuning | custom ride
+GAME_CONTEXT: Racing, open-world, sandbox, and vehicle-builder games
+MEANING: Letting players personalize a vehicle's appearance (paint colors, decals, rims, spoilers, lights, horns) separately from or alongside performance upgrades.
+VISUAL: Live turntable/garage view updating paint, decals, wheel styles, and add-on parts immediately as selected.
+BEHAVIOR: Always saves chosen visual slots/colors per vehicle instance and applies them consistently wherever that vehicle spawns in the world.
+RELATIONSHIPS: Parallels outfits/clothing for vehicles; links color, wheels, accessories, currency, and vehicle ownership/storage.
+NEEDS_TO_WORK: Visual customization slot schema, unlock/purchase checks, live preview rendering, and saved configuration loading.
+ASK_IF_UNCLEAR: Should customization be purely visual (colors, rims, decals), or let players snap on functional parts like armor plates or guns?
+=== END DEFINITION
+
+=== DEFINITION: ai_traffic
+NAME: AI Traffic
+ALIASES: traffic cars | civilian drivers | road traffic | ambient vehicles
+GAME_CONTEXT: Open-world cities, driving sims, street racing, and bus/taxi games
+MEANING: Non-player civilian vehicles driving continuously along road networks, reacting to cars ahead, turning at intersections, and despawning cleanly far from the player.
+VISUAL: Diverse cars, trucks, and buses flowing steadily along lanes with brake lights and headlights at night.
+BEHAVIOR: Always follows linked road lanes/waypoints, maintains safe following distance (slowing/stopping behind obstacles or cars), handles simple lane changes, and avoids overlapping. Distinct from police pursuit (active chase) and enemy pursuit (hostile targeting).
+RELATIONSHIPS: Connects path/road network, vehicle, speed, headlights, and traffic obeying roads and signals.
+NEEDS_TO_WORK: Road lane waypoint graph, forward obstacle/vehicle distance braking, spawn/despawn pool around player, and collision response.
+ASK_IF_UNCLEAR: Should traffic just drive continuously along simple lanes and brake for cars ahead, or also steer around crashes and park?
+=== END DEFINITION
+
+=== DEFINITION: traffic_obeying_roads_and_signals
+NAME: Traffic Obeying Roads and Signals
+ALIASES: traffic lights | road rules | intersection ai | stop signs
+GAME_CONTEXT: City driving sims, realistic open-world, bus/taxi, and traffic management games
+MEANING: Connecting AI traffic to traffic lights, stop signs, crosswalks, turn indicators, and lane direction rules so intersections flow naturally instead of crashing constantly.
+VISUAL: Red/yellow/green signal poles switching on a rhythm, blinking turn signals, cars queuing neatly behind white stop lines, and pedestrians crossing safely.
+BEHAVIOR: Always ties stop-line zones to live intersection signal phases. Approaching cars check the active light (slowing smoothly on yellow, stopping on red, clearing once inside) and yield to crossing pedestrians or right-of-way.
+RELATIONSHIPS: Extends AI traffic; combines timers/state machines, road lanes, pedestrians/NPCs, and optional player penalty rules.
+NEEDS_TO_WORK: Intersection phase scheduler, stop-line detection per lane, queuing distance logic, and pedestrian/crosswalk yield checks.
+ASK_IF_UNCLEAR: Should only AI cars obey traffic lights, or should the player also get fined/chased for running red lights?
+=== END DEFINITION
+
+=== DEFINITION: police_pursuit
+NAME: Police Pursuit
+ALIASES: wanted level | cop chase | law enforcement chase | star level
+GAME_CONTEXT: Open-world crime/action, street racing, and escape games
+MEANING: Law-enforcement units responding to player infractions (speeding, crashes, crimes, red lights) by actively chasing, blocking, and attempting to bust/stop the player until escaped.
+VISUAL: Flashing red/blue sirens, escalating star/wanted icons on HUD, patrol cars on minimap with vision cones, and radio chatter cues.
+BEHAVIOR: Always escalates through wanted tiers (more units, faster cars, roadblocks) on repeated offenses. Distinct from standard AI traffic and general on-foot enemy pursuit—loses pursuit only by breaking line of sight and hiding until a cooldown clears.
+RELATIONSHIPS: Combines faction response, AI traffic, wanted/suspicion meter, NPC searching, and reinforcements.
+NEEDS_TO_WORK: Wanted-level escalation rules, pursuit vs search-cooldown state machine, aggressive intercept steering, and bust/escape conditions.
+ASK_IF_UNCLEAR: Should police only chase when you commit specific crimes, and how do you escape them—hiding out of sight until a timer cools down?
+=== END DEFINITION
+
+=== DEFINITION: passengers_reacting_to_vehicle_movement
+NAME: Passengers Reacting to Vehicle Movement
+ALIASES: rider physics | passenger feedback | taxi mood | crash reaction
+GAME_CONTEXT: Taxi/bus simulators, open-world driving, and comic physics games
+MEANING: Riders inside a vehicle responding dynamically—visually, verbally, or through satisfaction/tips—to smooth driving, sharp turns, jumps, hard braking, and crashes.
+VISUAL: Passengers leaning into corners, gripping seats, flying slightly on bumps, speech bubbles ("Slow down!"), or a shrinking comfort/patience meter.
+BEHAVIOR: Always feeds lateral turn force, sudden braking, airtime, and impact speed into passenger mood/animation rules. Smooth on-time driving boosts fares/tips; reckless crashes lower ratings or eject riders in arcade games.
+RELATIONSHIPS: Extends passenger seat and bus/car; reads vehicle acceleration, braking, steering, and collision damage.
+NEEDS_TO_WORK: Motion/jolt thresholds, passenger lean/expression triggers, optional comfort/tip score calculation, and reaction audio/text.
+ASK_IF_UNCLEAR: Should passenger reactions just be funny visual leaning/voices, or affect your fare/score/mission rating?
+=== END DEFINITION
+
+=== DEFINITION: vehicle_cargo_capacity
+NAME: Vehicle Cargo Capacity
+ALIASES: trunk space | truck bed | freight load | carry weight
+GAME_CONTEXT: Trucking, farming, survival road-trip, space trading, and delivery games
+MEANING: Giving a vehicle its own limited storage volume or weight limit for hauling resources, crates, or trade goods between locations.
+VISUAL: Visible crates/logs stacked in the truck bed (growing heavier/fuller as loaded), trunk inventory grid, and weight bar ("450 / 500 kg").
+BEHAVIOR: Always checks space/weight before loading cargo. Heavy loads in physics-driven games may slow acceleration, increase braking distance, burn extra fuel, or tip taller vehicles on sharp turns.
+RELATIONSHIPS: Combines storage container, limited inventory slots, resources/items, vehicle handling, and trading between settlements.
+NEEDS_TO_WORK: Per-vehicle capacity limit (slots or weight), transfer UI between player/world and vehicle, and optional weight-to-handling modifier.
+ASK_IF_UNCLEAR: Should carrying heavier cargo actually slow down your vehicle and burn more fuel, or just limit how many items fit?
+=== END DEFINITION
+
+=== DEFINITION: vehicle_ownership_and_storage
+NAME: Vehicle Ownership and Storage
+ALIASES: garage | owned cars | vehicle fleet | parked storage
+GAME_CONTEXT: Open-world, racing, farming, life-sim, and survival games
+MEANING: Tracking which vehicles belong to the player, preserving their custom paint, upgrades, cargo, and damage, and letting players store/summon them at garages or parking spots.
+VISUAL: Garage bay slots, vehicle selector cards showing owned cars, and saved parked vehicles staying where left.
+BEHAVIOR: Always assigns each owned vehicle a persistent unique ID and state record (model, upgrades, customizations, health, fuel, position, cargo). Prevents losing customized rides when switching cars or restarting.
+RELATIONSHIPS: Connects vehicle upgrades, vehicle customization, vehicle cargo capacity, and restoring vehicles and their locations.
+NEEDS_TO_WORK: Owned-vehicle registry, per-instance state serialization, garage store/retrieve actions, and recovery rule if destroyed/lost.
+ASK_IF_UNCLEAR: Should players be able to own multiple vehicles stored in a garage, and get them back (repaired/replaced) if lost?
+=== END DEFINITION
+
+=== DEFINITION: currency_economy
+NAME: Currency Economy
+ALIASES: game economy | money loop | economic flow | coin system
+GAME_CONTEXT: RPGs, city builders, tycoons, farming sims, and strategy games
+MEANING: Balancing all sources (earnings, loot, sales, wages) and sinks (shops, upgrades, upkeep, crafting costs) so money stays meaningful throughout the game.
+VISUAL: Coin/money counters, income/expense popups (`+$120`, `-$50`), and occasional summary ledgers/charts.
+BEHAVIOR: Always enforces consistent transaction flow—preventing negative balances unless debt/loans are designed, checking affordability before purchases, and scaling rewards alongside rising upgrade prices.
+RELATIONSHIPS: Scales up currency; links buying/selling, worker wages, taxes/upkeep, missions, and upgrades.
+NEEDS_TO_WORK: Centralized earn/spend ledger, affordability validation, inflation/scaling tuning, and transaction feedback hooks.
+ASK_IF_UNCLEAR: Should money come mainly from selling items/crops, finishing missions, defeating enemies, or passive income?
+=== END DEFINITION
+
+=== DEFINITION: buying_and_selling_items
+NAME: Buying and Selling Items
+ALIASES: trading | shop trade | vendor buy sell | merchant system
+GAME_CONTEXT: RPGs, farming, survival, strategy, and tycoon games
+MEANING: Exchanging currency for items from a merchant (buying) or converting unwanted items/resources back into currency (selling), usually with different buy vs sell prices.
+VISUAL: Split shop window showing Vendor Stock on one side, Player Bag on the other, unit prices, quantity sliders, and Buy/Sell buttons.
+BEHAVIOR: Always performs atomic swaps: buying checks funds + inventory space before deducting money and adding the item; selling checks ownership before removing the item and adding sell value (often reduced vs buy price, adjusted by reputation).
+RELATIONSHIPS: Combines currency, inventory, shop inventory, items, and NPC reputation.
+NEEDS_TO_WORK: Atomic buy/sell transaction logic, space & affordability validation, buy/sell price modifiers, and quantity picker UI.
+ASK_IF_UNCLEAR: Should items sell back for the same price you bought them, or a lower used price (like 50–70%)?
+=== END DEFINITION
+
+=== DEFINITION: shop_inventory
+NAME: Shop Inventory
+ALIASES: vendor stock | store catalog | merchant inventory | restocking shop
+GAME_CONTEXT: RPGs, life sims, farming, survival, and roguelike games
+MEANING: The curated list of items, quantities, and prices currently offered by a specific merchant—which may rotate or restock over time.
+VISUAL: Shelf/card grid displaying available items, price tags, "Sold Out" stamps, and optional restock countdown timer.
+BEHAVIOR: Always separates finite-stock items (sold out once purchased until restocked) from infinite staples. Restocks may trigger daily, seasonally, after missions, or when returning later.
+RELATIONSHIPS: Feeds buying and selling items, dynamic day/night, environmental seasons, and changing prices.
+NEEDS_TO_WORK: Per-vendor item/price/stock catalog, finite vs infinite stock decrement, and timed/daily restock rule.
+ASK_IF_UNCLEAR: Should shops have unlimited stock forever, or limited stock that refreshes each in-game day?
+=== END DEFINITION
+
+=== DEFINITION: changing_prices_based_on_supply
+NAME: Changing Prices Based on Supply
+ALIASES: supply pricing | market surplus | bulk discount | shortage price
+GAME_CONTEXT: Trading sims, city builders, space traders, and tycoon/economy games
+MEANING: Automatically raising an item's price when stock is scarce and lowering it when abundant—so dumping lots of one good drives its value down.
+VISUAL: Small up/down green/red arrows and percentage badges beside item prices ("Wood: $8 ▼").
+BEHAVIOR: Always recomputes effective price from current stock vs target baseline stock (clamped between safe min and max limits so prices never break to $0 or infinity).
+RELATIONSHIPS: Pairs with changing prices based on demand; connects shop inventory, resource scarcity, and trading between settlements.
+NEEDS_TO_WORK: Stock-to-price curve formula, min/max price clamping, live recalculation on trade/production, and trend arrow UI.
+ASK_IF_UNCLEAR: Should prices stay fixed and easy to memorize, or rise/fall dynamically as stock runs low or floods the market?
+=== END DEFINITION
+
+=== DEFINITION: changing_prices_based_on_demand
+NAME: Changing Prices Based on Demand
+ALIASES: demand pricing | hot items | trend prices | seasonal demand
+GAME_CONTEXT: Trading, farming, tycoon, and open-world merchant games
+MEANING: Adjusting prices dynamically based on how urgently buyers want an item—driven by seasons, crises, player buying habits, or rotating "hot item" bonuses.
+VISUAL: Market alert banner ("Umbrellas in High Demand! +40%"), pulsing price tags, or trend sparklines.
+BEHAVIOR: Always shifts demand multipliers upward during shortages, festivals, wars, or weather events, and downward when satisfied. Rewards players for timing sales and reading market trends.
+RELATIONSHIPS: Pairs with changing prices based on supply; links seasons, weather, trading between settlements, and missions.
+NEEDS_TO_WORK: Demand multiplier per item/region, event/season shift triggers, min/max clamping, and market-trend notifications.
+ASK_IF_UNCLEAR: Should demand change randomly as daily "hot items", or follow clear world events (like rain raising umbrella prices)?
+=== END DEFINITION
+
+=== DEFINITION: trading_between_settlements
+NAME: Trading Between Settlements
+ALIASES: trade routes | caravans | regional trade | town commerce
+GAME_CONTEXT: Strategy (4X), open-world trading, trucking, and colony sims
+MEANING: Moving surplus goods from towns that produce them cheaply to towns that lack and pay higher for them—via player hauling or automated AI caravans.
+VISUAL: Dotted caravan routes across a world map, traveling wagons/ships, and side-by-side price comparison tables between towns.
+BEHAVIOR: Always pairs per-settlement production/stock with distinct local prices. Automated routes earn steady profit (and risk bandit ambushes if enabled), letting players invest in supply lines.
+RELATIONSHIPS: Combines supply/demand pricing, vehicle cargo capacity, factions, AI paths, and economy.
+NEEDS_TO_WORK: Per-settlement stock & price profiles, trade route scheduling/travel, ambush/risk hooks, and cargo-to-profit transfer.
+ASK_IF_UNCLEAR: Should trading happen directly by the player hauling goods between towns, or also let players set up automated caravans?
+=== END DEFINITION
+
+=== DEFINITION: production_chains
+NAME: Production Chains
+ALIASES: manufacturing line | crafting chain | industry flow | supply chain
+GAME_CONTEXT: Factory sims, city builders, colony games, and deep tycoons
+MEANING: Multi-stage pipelines converting raw resources into intermediate parts and finished high-value goods (e.g., Ore -> Ingot -> Gear -> Machine, or Wheat -> Flour -> Bread).
+VISUAL: Connected buildings/machines linked by conveyors, arrows, or worker haul paths showing inputs entering and finished products exiting.
+BEHAVIOR: Always halts downstream stages when an upstream input runs dry or output storage fills up. Lets players optimize bottlenecks, add machines, and balance throughput rates.
+RELATIONSHIPS: Combines resources, crafting recipes, multi-step crafting, workers, and distribution networks.
+NEEDS_TO_WORK: Stage-to-stage recipe links, per-station input/output buffers, bottleneck/stall states, and throughput timing.
+ASK_IF_UNCLEAR: Should resources be ready to spend right after gathering, or go through multi-step processing chains (like Wheat -> Flour -> Bread)?
+=== END DEFINITION
+
+=== DEFINITION: resource_scarcity
+NAME: Resource Scarcity
+ALIASES: limited supply | shortage | depletion pressure | scarce materials
+GAME_CONTEXT: Survival, strategy, colony sim, and post-apocalyptic games
+MEANING: Intentionally limiting availability of key resources so players must explore farther, ration carefully, trade, recycle, or prioritize what gets built first.
+VISUAL: Dwindling resource bars turning orange/red, empty dry mine icons, and warning badges ("Low Coal!").
+BEHAVIOR: Always creates tension between consumption rate and available/renewal rate. Forces strategic trade-offs rather than endless effortless abundance.
+RELATIONSHIPS: Connects currency economy, resource renewal and depletion, changing prices based on supply, and survival systems.
+NEEDS_TO_WORK: Finite node stock/spawn budgets, consumption tracking, low-supply warnings, and fallback paths (trade/exploration/recycling).
+ASK_IF_UNCLEAR: Should core resources be plentiful and relaxing to gather, or scarce so survival and budgeting feel tense?
+=== END DEFINITION
+
+=== DEFINITION: worker_wages
+NAME: Worker Wages
+ALIASES: salaries | payroll | staff cost | employee upkeep
+GAME_CONTEXT: Tycoon, city-builder, colony sim, and business management games
+MEANING: Recurring periodic payment owed to hired NPC workers, guards, or staff in exchange for their ongoing labor.
+VISUAL: Daily/weekly payroll popup (`Payroll: -$150`), worker salary stats in the hiring menu, and unhappy red mood icons if unpaid.
+BEHAVIOR: Always deducts total active staff salaries on a recurring billing cycle. Failing to pay triggers clear consequences—morale drops, workers stop working/strike, or eventually quit.
+RELATIONSHIPS: Combines currency economy, assigning workers to jobs, timer/world clock, and taxes or upkeep costs.
+NEEDS_TO_WORK: Per-worker wage rate, periodic payroll timer, affordability deduction, and unpaid consequence state.
+ASK_IF_UNCLEAR: If you run out of money to pay workers, should they simply pause working until paid, or quit permanently?
+=== END DEFINITION
+
+=== DEFINITION: taxes_or_upkeep_costs
+NAME: Taxes or Upkeep Costs
+ALIASES: maintenance cost | property tax | building upkeep | rent
+GAME_CONTEXT: City builders, strategy (4X/RTS), tycoon, and survival management games
+MEANING: Ongoing periodic payments deducted for owning buildings, land, armies, or businesses—preventing runaway infinite expansion without steady income.
+VISUAL: Expense breakdown table (Income vs Upkeep = Net Cash Flow) displayed clearly in the HUD budget panel.
+BEHAVIOR: Always sums upkeep costs across active owned assets each billing cycle (or collects tax revenue from citizens in city builders). Unpaid upkeep may disable non-essential buildings, slow production, or trigger bankruptcy loss.
+RELATIONSHIPS: Connects currency economy, worker wages, buildings, settlement growth, and world clock.
+NEEDS_TO_WORK: Per-asset upkeep/tax rates, cycle collector, net income summary math, and unpaid-penalty handling.
+ASK_IF_UNCLEAR: Should buildings/units cost ongoing upkeep each cycle, or only require a one-time purchase cost?
+=== END DEFINITION
+
+=== DEFINITION: multi_step_crafting
+NAME: Multi-Step Crafting
+ALIASES: tiered crafting | nested recipes | complex crafting
+GAME_CONTEXT: Survival, sandbox, RPG, and factory games
+MEANING: Crafting items whose recipes require previously crafted intermediate components (e.g., sticks + ore -> forged blade + hilt -> steel sword).
+VISUAL: Nested recipe tree or expandable checklist highlighting which sub-parts you already have vs need to craft first.
+BEHAVIOR: Always requires resolving dependencies step by step (or offers a convenient auto-craft-sub-parts button when all raw ingredients exist).
+RELATIONSHIPS: Extends crafting recipe; links crafting stations, production chains, and blueprint unlocks.
+NEEDS_TO_WORK: Recipe dependency tree, sub-component availability roll-up, and step-by-step (or chained) craft execution.
+ASK_IF_UNCLEAR: Should players manually craft each intermediate part first, or let a single button auto-craft missing sub-parts if raw materials are available?
+=== END DEFINITION
+
+=== DEFINITION: crafting_stations
+NAME: Crafting Stations
+ALIASES: workbench | forge | anvil | stove | alchemy table | kiln
+GAME_CONTEXT: Survival, farming, RPG, sandbox, and base-building games
+MEANING: World structures (workbench, furnace, cooking pot) that unlock specific tiers of recipes only while the player stands nearby or interacts directly with them.
+VISUAL: Distinctive functional props (glowing furnace embers, bubbling pot, cluttering anvil) showing active progress bars when processing.
+BEHAVIOR: Always filters the crafting menu to matching station tags. Some stations craft instantly; others (smelters, ovens) process items over time in background queues while the player walks away.
+RELATIONSHIPS: Connects crafting recipe, multi-step crafting, building placement rules, and power/fuel.
+NEEDS_TO_WORK: Station-type recipe filtering, proximity/interaction trigger, and optional timed processing queue.
+ASK_IF_UNCLEAR: Should stations unlock instant crafting while standing nearby, or run timed background jobs (like a furnace smelting ore)?
+=== END DEFINITION
+
+=== DEFINITION: blueprint_unlocks
+NAME: Blueprint Unlocks
+ALIASES: recipe unlock | discovered blueprint | schematic | unlock plan
+GAME_CONTEXT: Survival, crafting, base-building, and sandbox games
+MEANING: Hiding advanced recipes or structures until the player discovers them via exploration, research, leveling up, purchasing scrolls, or picking up a key material.
+VISUAL: Locked silhouette icon turning into a glowing full blueprint accompanied by a "New Blueprint Unlocked!" toast.
+BEHAVIOR: Always separates known/unlocked recipe IDs from locked ones. Triggering an unlock event flips the flag permanently so the item becomes craftable/buildable everywhere matching requirements are met.
+RELATIONSHIPS: Connects crafting recipe, research and technology tree, building placement rules, and progression.
+NEEDS_TO_WORK: Unlocked-ID set per player/save, unlock trigger hooks (pickup/research/quest/level), and recipe visibility filter.
+ASK_IF_UNCLEAR: Should all crafting recipes be visible from the start, or unlock gradually as you explore and find new materials?
+=== END DEFINITION
+
+=== DEFINITION: building_placement_rules
+NAME: Building Placement Rules
+ALIASES: build validation | snap rules | valid placement | placement ghost
+GAME_CONTEXT: Base-building, city builders, survival, tower defense, and sandbox games
+MEANING: Previewing a semi-transparent ghost structure and validating where it can legally be placed before allowing construction.
+VISUAL: Translucent ghost preview turning bright green when valid and flashing red when blocked, colliding, floating, or unowned.
+BEHAVIOR: Always checks collisions with existing objects, flat terrain/valid tile type, distance/build zone limits, and resource affordability before confirming placement. Canceling or invalid clicks never spend resources.
+RELATIONSHIPS: Connects building, grid, tiles, collision, resources, and connecting building pieces.
+NEEDS_TO_WORK: Ghost preview renderer, multi-rule validity check (terrain, overlap, affordability, bounds), and atomic place-and-deduct confirm.
+ASK_IF_UNCLEAR: Should building pieces snap strictly to a grid, or allow free-form rotation and placement anywhere clear?
+=== END DEFINITION
+
+=== DEFINITION: connecting_building_pieces
+NAME: Connecting Building Pieces
+ALIASES: modular snapping | socket snap | auto-connect walls | pipe join
+GAME_CONTEXT: Survival base-building, sandbox, city builders, and factory games
+MEANING: Snapping modular parts (walls, floors, roofs, fences, roads, pipes) cleanly edge-to-edge or auto-joining neighboring visuals so structures fit seamlessly together.
+VISUAL: Straight fences automatically forming corners/T-junctions, roads curving cleanly, and modular walls clicking flush onto floor edges.
+BEHAVIOR: Always checks adjacent sockets or neighboring grid cells whenever a piece is placed or removed—snapping positions cleanly and updating neighbor visual masks automatically.
+RELATIONSHIPS: Extends building placement rules; links tiles, roads, pipes, power/water distribution, and structural support.
+NEEDS_TO_WORK: Neighbor/socket bitmask lookup, edge/anchor snap math, and automatic refresh of adjacent pieces on edit.
+ASK_IF_UNCLEAR: Should modular pieces snap automatically onto sockets/edges and join corners visually?
+=== END DEFINITION
+
+=== DEFINITION: structural_support
+NAME: Structural Support
+ALIASES: load bearing | stability physics | support rules | collapse rule
+GAME_CONTEXT: Survival builders, sandbox engineering, and destructible environment games
+MEANING: Requiring built floors, roofs, or bridges to remain physically grounded or linked via pillars/walls—collapsing unsupported overhanging parts if supports break.
+VISUAL: Subtle green-to-orange-to-red stability overlay when building, with unsupported sections creaking and crashing down as rubble.
+BEHAVIOR: Always propagates support strength outward from grounded foundation pieces. Exceeding max overhang distance—or destroying a load-bearing pillar—triggers cascading collapse of newly unsupported pieces.
+RELATIONSHIPS: Connects destructible environment system, connecting building pieces, building placement rules, and gravity/debris.
+NEEDS_TO_WORK: Graph/distance-to-ground stability calculation, recalculation on piece removal, and cascade-collapse handling.
+ASK_IF_UNCLEAR: Should players be allowed to build floating sky-bridges freely, or require pillars and foundations to keep roofs standing?
+=== END DEFINITION
+
+=== DEFINITION: building_upgrades
+NAME: Building Upgrades
+ALIASES: upgrade structure | tier up | level up building | reinforce
+GAME_CONTEXT: Tower defense, RTS, city builders, base-building, and tycoon games
+MEANING: Spending resources or currency on an existing structure to evolve it to a higher tier—boosting HP, output, defense, capacity, or appearance without demolishing and rebuilding.
+VISUAL: Wood hut reinforcing into stone house or metal bunker; rising star/tier badge and brief construction shimmer/scaffolding.
+BEHAVIOR: Always tracks current tier and next-tier recipe/stats. Upgrading preserves position/connections (and optionally takes a short build timer before stats activate).
+RELATIONSHIPS: Connects building, resources/currency, structural HP, defensive towers, and production chains.
+NEEDS_TO_WORK: Tier progression table per structure type, affordability check, optional upgrade timer, and visual/stat swap.
+ASK_IF_UNCLEAR: Should upgrading a building happen instantly with updated visuals, or take a short construction timer?
+=== END DEFINITION
+
+=== DEFINITION: repairing_structures
+NAME: Repairing Structures
+ALIASES: fix building | base repair | structural maintenance | rebuild
+GAME_CONTEXT: Tower defense, survival, RTS, and base-building games
+MEANING: Restoring health to damaged walls, houses, or towers using a hammer tool, repair button, or assigned worker before they collapse.
+VISUAL: Hammer sparks, rising green health bar above the damaged building, dust clearing, and cracked visuals reverting to clean.
+BEHAVIOR: Always checks `health < maxHealth` and optional resource cost (either free over time or proportional to damage missing). Stops automatically at full health; ruins may optionally rebuild from scratch.
+RELATIONSHIPS: Connects building, defensive wall, health, damage, resources, and workers.
+NEEDS_TO_WORK: Damage-state tracking, cost scaling (optional), repair action/worker loop, and visual state restoration.
+ASK_IF_UNCLEAR: Should repairing structures cost a small amount of resources, or be free using a cooldown/worker?
+=== END DEFINITION
+
+=== DEFINITION: power_generation_and_distribution
+NAME: Power Generation and Distribution
+ALIASES: electricity grid | power network | energy flow | wires and generators
+GAME_CONTEXT: Factory sims, colony builders, survival, and city-building games
+MEANING: Connecting power sources (solar panels, wind turbines, coal generators) via wires or radius fields to machines, lights, and turrets—sharing capacity and shutting things down during brownouts.
+VISUAL: Glowing power poles/wires, green-vs-red lightning icons, and a "Power: 80 / 100 MW" balance bar.
+BEHAVIOR: Always sums connected network generation versus demand. Overloading demand slows machines down or trips a blackout; breaking a cable isolates everything downstream into its own unpowered sub-network.
+RELATIONSHIPS: Connects buildings, crafting stations, defensive towers, lights, fuel/weather (solar/wind), and water/resource distribution.
+NEEDS_TO_WORK: Connected-component network graph, total supply vs demand balance, split/merge on wire edit, and powered/unpowered state toggles.
+ASK_IF_UNCLEAR: Should power simply cover everything inside a generator's radius, or require drawing physical wires between buildings?
+=== END DEFINITION
+
+=== DEFINITION: water_or_resource_distribution
+NAME: Water or Resource Distribution
+ALIASES: pipe network | logistics grid | irrigation | fluid pipes
+GAME_CONTEXT: City builders, colony sims, farming, and factory games
+MEANING: Transporting water, gas, oil, or raw items across connected pipes, belts, or supply lines from producers/pumps to farms, houses, and factories.
+VISUAL: Visible pipes/aqueducts/belts filling with colored flow, junction valves, flow arrows, and dry warning icons on starving endpoints.
+BEHAVIOR: Always resolves connectivity and capacity along linked segments from source to sinks. Insufficient pressure, broken pipes, or blocked junctions immediately starve downstream buildings.
+RELATIONSHIPS: Parallels power distribution; connects farming soil tiles, buildings, production chains, and fluid flow.
+NEEDS_TO_WORK: Network graph routing, source-to-sink capacity/pressure allocation, break/block isolation, and starvation alerts.
+ASK_IF_UNCLEAR: Should resources flow automatically anywhere within range of a pump/depot, or require connected pipes/belts?
+=== END DEFINITION
+
+=== DEFINITION: branching_dialogue
+NAME: Branching Dialogue
+ALIASES: dialogue tree | conversation choices | interactive dialogue
+GAME_CONTEXT: RPGs, visual novels, adventure, and story-driven games
+MEANING: Structured conversations where players choose between multiple reply options, steering what NPCs say next down different branches.
+VISUAL: Clean bottom dialogue frame displaying speaker portrait/name, text box, and 2–4 clickable/selectable reply buttons.
+BEHAVIOR: Always models conversation as a node graph (lines -> choice edges -> next lines/end). Choices may optionally be hidden, locked, or specially unlocked based on stats, items, relationships, or past quests.
+RELATIONSHIPS: Extends interacting with an NPC; connects dialogue choices with consequences, NPC memory, and branching missions.
+NEEDS_TO_WORK: Node-based dialogue graph data, conditional choice visibility checks, pointer/keyboard choice UI, and event triggers on nodes.
+ASK_IF_UNCLEAR: Should conversations just advance linearly with a Next button, or offer selectable dialogue choices that branch?
+=== END DEFINITION
+
+=== DEFINITION: dialogue_choices_with_consequences
+NAME: Dialogue Choices with Consequences
+ALIASES: meaningful choices | story consequences | moral choice
+GAME_CONTEXT: Narrative RPGs, visual novels, mystery, and faction games
+MEANING: Dialogue options that actively alter live game state—changing NPC affinity, faction reputation, unlocking/blocking quests, giving items, triggering fights, or shifting story endings.
+VISUAL: Subtle confirmation cues ("+10 Trust", "Town Alerted", or brief portrait mood shifts) after picking a major choice.
+BEHAVIOR: Always pairs selected dialogue nodes with side-effect actions (modify stat/reputation, record memory flag, start/fail quest, give/take item). Long-term flags persist into later chapters and endings.
+RELATIONSHIPS: Extends branching dialogue; feeds NPC memory, NPC relationships, faction reputation, branching missions, and multiple endings.
+NEEDS_TO_WORK: Node action/side-effect hooks, persistent story-flag dictionary, and downstream condition queries.
+ASK_IF_UNCLEAR: Should dialogue choices cause immediate reactions (like starting a fight or giving items) as well as lasting story consequences?
+=== END DEFINITION
+
+=== DEFINITION: branching_missions
+NAME: Branching Missions
+ALIASES: splitting quests | story forks | choice-based missions
+GAME_CONTEXT: RPGs, strategy campaigns, narrative adventures, and crime/faction games
+MEANING: Missions where mid-quest discoveries or player allegiances split the storyline down mutually exclusive paths (e.g., siding with Town vs Bandits, or saving only one outpost).
+VISUAL: Mission journal showing alternate completed/failed branches or a visual story fork map.
+BEHAVIOR: Always evaluates branch conditions when reaching decision points, activating the chosen follow-up mission while closing/failing rival branches and recording the permanent outcome flag.
+RELATIONSHIPS: Connects quest/mission, dialogue choices with consequences, factions, missions that change the world, and multiple endings.
+NEEDS_TO_WORK: Branching mission graph, mutual-exclusion lockouts, world-flag logging, and clean journal updates.
+ASK_IF_UNCLEAR: Should every mission follow one path, or let players side with different characters and unlock completely different missions?
+=== END DEFINITION
+
+=== DEFINITION: missions_with_multiple_solutions
+NAME: Missions with Multiple Solutions
+ALIASES: immersive sim quests | open-ended objective | stealth or combat
+GAME_CONTEXT: Stealth, RPG, detective, heist, and open-world action games
+MEANING: Designing one mission goal so players can beat it through genuinely distinct strategies (e.g., sneak in quietly, bribe/convince the guard, hack the door, or fight straight through).
+VISUAL: Multiple visible routes—locked main gate, unguarded roof vent, chatting NPC—signaling freedom without walls of text.
+BEHAVIOR: Always defines mission completion around the *final state* (e.g., "Item acquired") rather than forcing one scripted path, updating rewards/reputation/stealth bonuses depending on which method the player used.
+RELATIONSHIPS: Combines objectives, stealth, combat, branching dialogue, doors/vents, and faction reputation.
+NEEDS_TO_WORK: Outcome-based goal validation, independent route mechanics, and method-tagged reward/consequence tracking.
+ASK_IF_UNCLEAR: Should missions expect one main approach, or intentionally reward alternate approaches like stealth, talking, or fighting?
+=== END DEFINITION
+
+=== DEFINITION: mission_prerequisites
+NAME: Mission Prerequisites
+ALIASES: quest requirements | unlock conditions | chained missions
+GAME_CONTEXT: RPGs, open-world, strategy campaigns, and progression games
+MEANING: Gating missions behind one or more conditions—completing an earlier mission, reaching a player level, owning an item, or hitting required faction reputation.
+VISUAL: Greyed/locked mission cards clearly listing missing requirements ("Requires: Level 5", "Finish 'Old Bridge' first").
+BEHAVIOR: Always evaluates prerequisite expressions before exposing a mission as available. Re-checks whenever linked player stats, inventory, quests, or reputation change.
+RELATIONSHIPS: Connects quest/mission, experience and leveling, faction reputation, items, and progression.
+NEEDS_TO_WORK: Prerequisite condition rules per mission, reactive re-evaluation on state changes, and clear locked-reason UI display.
+ASK_IF_UNCLEAR: Should new missions unlock only after finishing earlier ones, or also require reaching a level or reputation tier?
+=== END DEFINITION
+
+=== DEFINITION: missions_that_change_the_world
+NAME: Missions That Change the World
+ALIASES: world-altering quest | living consequences | permanent map shift
+GAME_CONTEXT: Open-world RPGs, colony sims, strategy, and adventure games
+MEANING: Completing (or failing) a major mission permanently reshapes the physical world—rebuilding a ruined bridge, burning a camp, turning a hostile town peaceful, or altering lighting/weather.
+VISUAL: Broken town rebuilding into bright shops, clear skies returning after lifting a curse, or faction flags swapping across the skyline.
+BEHAVIOR: Always applies durable world-state deltas across affected rooms/chunks/spawners and logs them into persistent world changes and save data.
+RELATIONSHIPS: Ties together quest/mission, persistent changes to the world, saving world changes, and factions controlling territory.
+NEEDS_TO_WORK: Mission-completion world-mutation hooks, object/asset swap layers, and persistence integration.
+ASK_IF_UNCLEAR: Should finishing big missions permanently transform the map (rebuilding towns, opening bridges, changing spawns)?
+=== END DEFINITION
+
+=== DEFINITION: dynamic_mission_generation
+NAME: Dynamic Mission Generation
+ALIASES: procedural quests | bounty board | radiant quests | random contracts
+GAME_CONTEXT: Open-world sandboxes, roguelikes, space sims, trucking, and strategy games
+MEANING: Creating endless fresh side contracts by assembling valid templates (Goal Type + Real Target/Location + Scaled Reward) from the live game state.
+VISUAL: Notice/bounty board refreshing periodically with clean contract cards listing target, distance, difficulty stars, and payout.
+BEHAVIOR: Always picks *live, reachable* targets (never asking you to kill an extinct enemy or deliver to an unreachable town), scales difficulty/payout to progression, and clears expired/finished contracts cleanly.
+RELATIONSHIPS: Combines quest/mission, procedural generation, economy/rewards, and scaling challenges.
+NEEDS_TO_WORK: Quest template catalog, live-world target sampler/validator, payout scaling formula, and board refresh timer.
+ASK_IF_UNCLEAR: Should all quests be handcrafted story missions, or mix in repeatable randomly generated contracts/bounties?
+=== END DEFINITION
+
+=== DEFINITION: time_limited_mission_consequences
+NAME: Time-Limited Mission Consequences
+ALIASES: timed quest consequence | missable deadline | expiring mission
+GAME_CONTEXT: Open-world RPGs, detective, survival, rescue, and strategy games
+MEANING: Missions carrying real in-game deadlines where arriving too late triggers a permanent narrative or world consequence rather than just resetting a level.
+VISUAL: Subtle deadline note ("Before Sundown", "2 Days Left") in the quest log shifting amber/red as time runs short.
+BEHAVIOR: Always monitors global game clock against the mission's expiry timestamp. Missing the deadline marks the mission failed and triggers its paired consequence (e.g., captive escapes, town raided, alternate branch opens).
+RELATIONSHIPS: Connects quest/mission, dynamic day/night, timer, branching missions, and missions that change the world.
+NEEDS_TO_WORK: World-clock deadline comparison, warning alerts, expiration failure trigger, and linked consequence hook.
+ASK_IF_UNCLEAR: If a player misses a mission deadline, should the mission fail softly for retry, or move the story forward with consequences?
+=== END DEFINITION
+
+=== DEFINITION: story_events_triggered_by_world_conditions
+NAME: Story Events Triggered by World Conditions
+ALIASES: conditional cutscene | emergent story | world trigger event
+GAME_CONTEXT: Narrative RPGs, open-world, strategy, and survival simulation games
+MEANING: Firing scripted narrative beats, cutscenes, radio calls, or encounters automatically when a combination of world states occurs (not just walking into a door).
+VISUAL: Smooth cutscene trigger, urgent radio popup, mysterious stranger arriving at dusk, or sudden weather-backed story beat.
+BEHAVIOR: Always listens to multi-condition rules (e.g., "Day >= 5 AND Reputation < 0 AND inside Town") and enforces one-shot guards so major scenes play cleanly once at the right moment.
+RELATIONSHIPS: Connects events, world clock, factions, missions, NPCs, and persistent story flags.
+NEEDS_TO_WORK: Condition-expression watcher, one-shot/cooldown guards, and cutscene/dialogue event dispatcher.
+ASK_IF_UNCLEAR: Should story events only trigger when walking into set spots, or dynamically whenever specific world conditions line up?
+=== END DEFINITION
+
+=== DEFINITION: multiple_endings
+NAME: Multiple Endings
+ALIASES: alternate endings | branching finale | good bad secret ending
+GAME_CONTEXT: RPGs, visual novels, adventure, survival, and narrative indie games
+MEANING: Evaluating the player's accumulated choices, faction alliances, surviving NPCs, morality, or secrets at the finale to play one of several distinct ending sequences.
+VISUAL: Unique epilogue art/cutscenes, tailored summary cards showing fate of key characters/factions, and ending badge tracker ("Ending 2 of 4").
+BEHAVIOR: Always checks a prioritized ending evaluator at game completion using saved story flags, relationships, and mission outcomes—often recording unlocked endings across playthroughs.
+RELATIONSHIPS: Capstone of dialogue choices with consequences, branching missions, NPC relationships, and faction reputation.
+NEEDS_TO_WORK: Ending priority/condition table, story-flag aggregation, tailored epilogue playback, and optional unlocked-endings tracker.
+ASK_IF_UNCLEAR: How many endings are you aiming for, and should they depend mainly on final choices, reputation, or secret collectibles?
+=== END DEFINITION
+
+=== DEFINITION: selecting_and_commanding_multiple_units
+NAME: Selecting and Commanding Multiple Units
+ALIASES: rts selection | box select | squad commands | army control
+GAME_CONTEXT: Real-time strategy (RTS), tactics, and squad management games
+MEANING: Dragging a selection box (or double-clicking/grouping) to select several allied units at once and issuing shared move, attack, gather, or hold commands.
+VISUAL: Translucent green/white drag rectangle, selection rings beneath each chosen unit's feet, and pulsing move/attack arrows on the ground.
+BEHAVIOR: Always tracks the active selected-unit list, routes right-clicks/commands contextually (ground = move, enemy = attack, tree/ore = gather), and keeps selections cleanly updated if a unit dies.
+RELATIONSHIPS: Connects units/allies, mouse click/drag, pathfinding, unit formations, and unit roles.
+NEEDS_TO_WORK: Click and drag-box selection testing, selected-unit list management, contextual command dispatch, and dead-unit pruning.
+ASK_IF_UNCLEAR: Should players drag-select groups of units like a classic RTS, or assign simple squad orders with hotkeys/buttons?
+=== END DEFINITION
+
+=== DEFINITION: unit_formations
+NAME: Unit Formations
+ALIASES: squad shape | line wedge box | march formation
+GAME_CONTEXT: Strategy (RTS/turn-based), grand tactics, and squad games
+MEANING: Arranging multiple moving or defending units into organized geometric shapes (line, column, wedge, circle, ranged-behind-melee) instead of clumping on one pixel.
+VISUAL: Translucent formation preview dots on the ground when issuing move orders, keeping shields/melee forward and archers/healers behind.
+BEHAVIOR: Always computes spaced relative slot offsets around the destination point matching the chosen facing angle—and adjusts smoothly around narrow bridges or doorways.
+RELATIONSHIPS: Pairs with selecting and commanding multiple units, group patrol, and unit roles/specialization.
+NEEDS_TO_WORK: Formation slot offset generator, facing-angle rotation math, role-to-slot assignment, and obstacle avoidance fallback.
+ASK_IF_UNCLEAR: Should units just spread out cleanly around where you click, or let players pick specific shapes (line, wedge, defensive circle)?
+=== END DEFINITION
+
+=== DEFINITION: unit_roles_and_specialization
+NAME: Unit Roles and Specialization
+ALIASES: army roles | rock paper scissors units | unit classes
+GAME_CONTEXT: RTS, turn-based strategy, auto-battlers, and colony management games
+MEANING: Giving each friendly/enemy unit type distinct strengths, weaknesses, and jobs (Worker, Scout, Shield Infantry, Archer, Siege, Healer) to encourage balanced armies.
+VISUAL: Clear weapon silhouettes, armor weight, team banners, and small role icons above unit cards.
+BEHAVIOR: Always combines unique stats, attack ranges, movement speeds, and counter multipliers (e.g., Cavalry beats Archers, Spears beat Cavalry, Siege wrecks Buildings).
+RELATIONSHIPS: Mirrors enemy combat roles; feeds selecting/commanding units, building/training units, and research/tech trees.
+NEEDS_TO_WORK: Per-unit archetype catalog, counter/bonus damage matrix, and role-specific AI behaviors.
+ASK_IF_UNCLEAR: How many distinct unit roles do you want (for example, Worker, Melee Fighter, Ranged Archer, Tank/Siege)?
+=== END DEFINITION
+
+=== DEFINITION: building_and_training_units
+NAME: Building and Training Units
+ALIASES: barracks queue | recruit troops | unit production | train queue
+GAME_CONTEXT: RTS, base-building, strategy, and colony/defense games
+MEANING: Constructing specialized buildings (barracks, stable, factory) that queue, pay for, time, and spawn new units onto the map at a rally point.
+VISUAL: Building selection card with unit icon buttons, progress bar ring, queued count badges, and a glowing flag marking the rally point.
+BEHAVIOR: Always checks resource cost, population cap, and tech unlocks before adding to a FIFO training queue. Canceling before finish typically refunds resources; finished units spawn cleanly and march to the rally flag.
+RELATIONSHIPS: Connects buildings, resources, population cap, unit roles, research/tech tree, and rally waypoints.
+NEEDS_TO_WORK: Per-building production queue, train-time countdown, population/cost checks, rally-point spawn dispatch, and cancel refund.
+ASK_IF_UNCLEAR: Should newly trained units appear instantly when purchased, or queue up and take a few seconds each to train?
+=== END DEFINITION
+
+=== DEFINITION: resource_gathering_and_delivery
+NAME: Resource Gathering and Delivery
+ALIASES: worker harvest | mining loop | gather return | supply run
+GAME_CONTEXT: RTS, colony sims, city builders, and survival management games
+MEANING: Autonomous worker loops that travel to a resource node (trees, ore, crops), harvest until carrying capacity is full, haul it back to a depot/base, deposit it, and repeat automatically.
+VISUAL: Workers swinging axes/pickaxes, carrying visible logs/bags on their backs, and floating "+10 Wood" popups on drop-off.
+BEHAVIOR: Always cycles through Move to Node -> Harvest -> Carry to Nearest Depot -> Deposit -> Repeat. When a node runs empty, searches cleanly for the nearest matching node nearby.
+RELATIONSHIPS: Combines resources, units/workers, base/storage depots, resource renewal/depletion, and assigning workers to jobs.
+NEEDS_TO_WORK: Multi-state gather/return AI loop, carry capacity per worker, nearest-node/depot lookup, and empty-node retargeting.
+ASK_IF_UNCLEAR: Should workers physically haul resources back to a storage building, or add them instantly while working?
+=== END DEFINITION
+
+=== DEFINITION: assigning_workers_to_jobs
+NAME: Assigning Workers to Jobs
+ALIASES: job allocation | workforce panel | worker roles | task priority
+GAME_CONTEXT: Colony sims, city builders, survival management, and tycoon games
+MEANING: Letting players allocate available citizens/workers across tasks (farming, logging, mining, building, cooking, guarding) to balance output and survival.
+VISUAL: Job assignment table (`Farmers: 3/5`, `Builders: 2/4`) with +/- buttons, priority toggles, or clicking a worker directly onto a task.
+BEHAVIOR: Always tracks idle vs assigned worker counts, routes assigned workers automatically to active stations/nodes, and swaps tasks cleanly when priorities or emergencies change.
+RELATIONSHIPS: Connects resource gathering and delivery, worker wages, building/repairing, population needs, and NPC needs/priorities.
+NEEDS_TO_WORK: Worker pool & job-slot registry, assignment/priority controls, automatic task dispatching, and idle fallback.
+ASK_IF_UNCLEAR: Should players click individual workers to assign each job, or just drag +/- counters per job type?
+=== END DEFINITION
+
+=== DEFINITION: settlement_growth
+NAME: Settlement Growth
+ALIASES: town expansion | city leveling | village growth | kingdom growth
+GAME_CONTEXT: City builders, 4X strategy, colony sims, and cozy town-building games
+MEANING: Growing a small camp into a bustling town or city as population, housing, happiness, buildings, and food supply expand together.
+VISUAL: Settlement tier banners ("Camp -> Village -> Town -> City"), expanding borders, busier streets, and unlocking grander landmark buildings.
+BEHAVIOR: Always monitors population capacity (housing), growth factors (food, happiness, jobs, safety), and milestone thresholds that unlock new buildings, tiers, taxes, and trade routes.
+RELATIONSHIPS: Connects population needs, buildings, farming, economy/taxes, territory borders, and trading between settlements.
+NEEDS_TO_WORK: Growth milestone thresholds, housing/capacity math, immigration/birth rate rules, and tier-unlock rewards.
+ASK_IF_UNCLEAR: Should town growth happen automatically when food and housing are abundant, or by manually upgrading the town hall?
+=== END DEFINITION
+
+=== DEFINITION: population_needs
+NAME: Population Needs
+ALIASES: citizen happiness | morale | town satisfaction | basic needs
+GAME_CONTEXT: City builders, colony sims, survival builders, and strategy games
+MEANING: Tracking shared citizen requirements—food, water, shelter, warmth, healthcare, safety, entertainment—that raise happiness when met and cause penalties when neglected.
+VISUAL: Smiling/neutral/angry mood icons, satisfaction meters per category, and warning bubbles over needy houses.
+BEHAVIOR: Always compares active supply/coverage against total population demand. High happiness boosts productivity, taxes, and growth; shortages lower efficiency, halt growth, or trigger unrest/departures.
+RELATIONSHIPS: Connects settlement growth, worker wages, taxes, shelter, farming, and disease.
+NEEDS_TO_WORK: Per-category supply-vs-population calculation, aggregate happiness score, and positive/negative consequence modifiers.
+ASK_IF_UNCLEAR: Which citizen needs matter most (e.g., Food, Housing, Safety), and should unhappy citizens work slower or leave town?
+=== END DEFINITION
+
+=== DEFINITION: research_and_technology_tree
+NAME: Research and Technology Tree
+ALIASES: tech tree | research tree | science unlocks | era progression
+GAME_CONTEXT: Strategy (4X/RTS), city builders, factory sims, and tycoon games
+MEANING: A branching unlock web where investing time, science points, or resources permanently unlocks stronger units, better buildings, efficiency boosts, and new eras.
+VISUAL: Connected node diagram arranged left-to-right (branches like Military, Economy, Farming) showing locked, available, researching, and completed states.
+BEHAVIOR: Always checks prerequisite tech nodes before starting research. Usually allows one active research project at a time with a filling timer/cost bar; completing unlocks all linked blueprints, units, or stat upgrades globally.
+RELATIONSHIPS: Connects blueprint unlocks, building upgrades, unit roles, economy, and progression.
+NEEDS_TO_WORK: Directed prerequisite graph, active research progress tracker, cost deduction, and global unlock/modifier hooks.
+ASK_IF_UNCLEAR: Should tech research unlock automatically by spending points immediately, or run over time while buildings generate science?
+=== END DEFINITION
+
+=== DEFINITION: enemy_strategy_and_counterattacks
+NAME: Enemy Strategy and Counterattacks
+ALIASES: ai commander | strategic ai | dynamic raids | counter-build ai
+GAME_CONTEXT: RTS, 4X strategy, territory-war, and base-defense games
+MEANING: A high-level AI "commander" that manages enemy economy, picks targets (weak walls, undefended outposts), adapts unit compositions to counter yours, and launches planned counterattacks after losses.
+VISUAL: Enemy scouting parties probing defenses, shifting army mixes between waves, and coordinated pincer assaults.
+BEHAVIOR: Always evaluates strategic map state (player army makeup, weak undefended sectors, own resources) to choose between expanding, defending, recruiting counters, or staging timed raids.
+RELATIONSHIPS: Operates above squad/group coordination; connects factions, territory defense, unit roles, and wave spawning.
+NEEDS_TO_WORK: Strategic state evaluator, threat/weakness map scoring, adaptive unit-mix planner, and raid launch scheduler.
+ASK_IF_UNCLEAR: Should enemy attacks follow simple predictable wave scripts, or adapt their army to target your weak spots?
+=== END DEFINITION
+
+=== DEFINITION: temperature_affecting_survival
+NAME: Temperature Affecting Survival
+ALIASES: heat and cold | body warmth | hypothermia | overheating | thermal system
+GAME_CONTEXT: Survival, exploration, winter/desert, and mountain-climbing games
+MEANING: Tracking ambient world temperature versus body warmth—causing freezing penalties in snow/night and overheating penalties in deserts/near lava unless dressed, sheltered, or warmed.
+VISUAL: Thermometer icon shifting blue (cold) to green (safe) to red (hot), screen frost/heat-shimmer edges, and shivering/sweating animations.
+BEHAVIOR: Always blends biome, season, time of day, weather, clothing/outfits, and proximity to campfires/lava/shelter into effective temperature. Staying outside safe range steadily drains stamina or health.
+RELATIONSHIPS: Connects biome generation, seasons, dynamic day/night, weather, outfits/clothing, shelter, and health/stamina.
+NEEDS_TO_WORK: Combined environmental + gear temperature calculation, body warmth drift rate, extreme-range penalties, and HUD indicator.
+ASK_IF_UNCLEAR: Should temperature affect survival everywhere, or only in extreme biomes/nights (like snow and desert)?
+=== END DEFINITION
+
+=== DEFINITION: shelter_protecting_from_weather
+NAME: Shelter Protecting from Weather
+ALIASES: roof protection | safe indoors | storm cover | windbreak
+GAME_CONTEXT: Survival, base-building, farming, and open-world games
+MEANING: Detecting when a character, campfire, crop, or animal is safely under a roof/enclosed room so rain, snow, wind, lightning, and cold storms stop affecting them.
+VISUAL: Small roof/shield icon appearing on HUD, rain sounds softening warmly inside, and dry dry-spot visuals under overhangs.
+BEHAVIOR: Always checks overhead roof coverage or enclosed room walls. Sheltered status keeps rain off campfires, stops wet/freezing debuffs, stabilizes temperature, and offers safe sleeping.
+RELATIONSHIPS: Connects indoor/outdoor areas, dynamic weather, building placement rules, temperature survival, and fire.
+NEEDS_TO_WORK: Overhead roof/enclosure detection, shelter state flag, weather/audio dampening, and protection modifiers.
+ASK_IF_UNCLEAR: Should simply standing under any roof count as shelter, or must a building be fully enclosed with walls and a door?
+=== END DEFINITION
+
+=== DEFINITION: food_spoilage
+NAME: Food Spoilage
+ALIASES: rotting food | expiration | shelf life | freshness bar
+GAME_CONTEXT: Survival, farming, cooking, and colony management games
+MEANING: Giving perishable food items a freshness countdown so raw ingredients eventually spoil unless eaten, cooked, salted, or stored in a cooler/fridge.
+VISUAL: Green-to-brown freshness meter under food icons turning into wilted/rotten versions once expired.
+BEHAVIOR: Always ticks freshness downward over in-game time (slower inside fridges/cellars, faster in hot weather). Spoiled food either turns into worthless compost/rot or applies poison/sickness if eaten.
+RELATIONSHIPS: Extends consumable item, hunger, dynamic weather/temperature, storage containers, and inventory stacks.
+NEEDS_TO_WORK: Per-item/stack freshness timer, storage temperature decay modifier, rotten-item conversion, and freshness bar UI.
+ASK_IF_UNCLEAR: Should food last forever for relaxed play, or spoil over time unless cooked or refrigerated?
+=== END DEFINITION
+
+=== DEFINITION: farming_and_crop_growth
+NAME: Farming and Crop Growth
+ALIASES: agriculture | planting cycle | growing crops | harvest system
+GAME_CONTEXT: Farming sims, life sims, survival, and colony/strategy games
+MEANING: A full multi-stage plant lifecycle: tilling soil, planting seeds, watering daily (or by rain), advancing through visual growth stages, and harvesting crops or regrowing yields.
+VISUAL: Soil darkening when watered, seeds sprouting into leaves, flowering buds, and plump ripe crops gently bobbing ready to harvest.
+BEHAVIOR: Always checks growth requirements (water, sunlight, season). Advances growth across in-game days/ticks; neglected plants may pause or wither; harvesting grants crop items (some plants regrow automatically after harvest).
+RELATIONSHIPS: Combines soil tile, seasons, dynamic weather (rain watering), day/night clock, inventory items, and economy.
+NEEDS_TO_WORK: Per-crop growth stage table, moisture/season gate checks, daily growth tick, harvest drop/regrow rules, and stage sprites.
+ASK_IF_UNCLEAR: Should crops need watering every day to grow, and should wrong-season crops wither or simply grow slower?
+=== END DEFINITION
+
+=== DEFINITION: animal_behavior_and_breeding
+NAME: Animal Behavior and Breeding
+ALIASES: livestock | wildlife ai | taming breeding | herd simulation
+GAME_CONTEXT: Farming sims, survival, sandbox, zoo/life sims, and ecosystem games
+MEANING: Autonomous creatures that wander, graze, sleep, flee predators (or hunt prey), produce goods (eggs/milk/wool) when fed, and breed to produce baby animals.
+VISUAL: Adult and smaller baby variants, grazing/sleeping animations, tiny heart icons when fed/tamed or breeding.
+BEHAVIOR: Always combines simple wandering/needs AI with species rules (diet, product timer, predator/prey reactions). Two happy well-fed adults may spawn a baby inheriting species/traits and growing up over time.
+RELATIONSHIPS: Connects NPC needs, NPC fleeing, farming, food/items, shelter, and ecosystem relationships.
+NEEDS_TO_WORK: Species rule table, wander/graze/flee AI, feeding/taming/product timers, and juvenile-to-adult breeding lifecycle.
+ASK_IF_UNCLEAR: Should animals just wander around as living scenery, or let players tame, feed, breed, and harvest products from them?
+=== END DEFINITION
+
+=== DEFINITION: disease_spreading_between_characters
+NAME: Disease Spreading Between Characters
+ALIASES: contagion | infection spread | plague | sickness outbreak
+GAME_CONTEXT: Survival, colony sims, strategy, horror, and simulation games
+MEANING: Tracking contagious illnesses that pass between nearby characters (or via bites/water/spoilage), weakening stats until cured, quarantined, or recovered naturally.
+VISUAL: Coughing particles, pale/greenish status tint, biohazard icon above infected actors, and medical alert banners.
+BEHAVIOR: Always checks transmission probability when healthy and infected characters stay close (or touch contaminated food/water). Progresses through incubation -> active symptoms -> recovery/immunity (or death) unless treated with medicine.
+RELATIONSHIPS: Extends status condition, poison over time, population needs, NPC relationships/crowds, and consumable medicine.
+NEEDS_TO_WORK: Infection state & incubation/recovery timers, proximity transmission checks, quarantine/medicine hooks, and immunity flags.
+ASK_IF_UNCLEAR: Should sickness only affect an individual character, or actively spread through crowds unless isolated or cured?
+=== END DEFINITION
+
+=== DEFINITION: fire_spreading_through_environment
+NAME: Fire Spreading Through an Environment
+ALIASES: wildfire | flammable world | spreadable fire | burn propagation
+GAME_CONTEXT: Sandbox, survival, immersive sim, action, and city-builder games
+MEANING: Allowing flames to leap organically across nearby flammable tiles, grass, wooden buildings, and enemies—consuming fuel, emitting smoke/light, and dying out or being doused by water/rain.
+VISUAL: Dynamic roaring flames licking adjacent wood/grass, dark rising smoke plumes, glowing embers, and blackened charred remnants.
+BEHAVIOR: Always assigns flammability/burn-time tags to materials. Active fire periodically checks adjacent tiles/objects, igniting flammable neighbors (optionally pushed by wind) while burning down destructible pieces until water, rain, or zero fuel extinguishes it.
+RELATIONSHIPS: Extends burning over time; interacts with dynamic weather (rain/wind), water, destructible environment, and shelter.
+NEEDS_TO_WORK: Material flammability & fuel duration, neighbor ignition tick (with max fire cap for performance), extinguish hooks, and charred state swap.
+ASK_IF_UNCLEAR: Should fire only burn the spot it hits, or spread across nearby grass and wooden buildings (and be put out by rain/water)?
+=== END DEFINITION
+
+=== DEFINITION: water_or_fluid_flow
+NAME: Water or Fluid Flow
+ALIASES: liquid simulation | flowing water | flooding physics | cellular fluid
+GAME_CONTEXT: Sandbox, engineering, puzzle, survival, and city-builder games
+MEANING: Simulating water, lava, or oil spreading naturally downward by gravity and sideways across flat ground—filling basins, creating waterfalls, or reacting when fluids meet.
+VISUAL: Smoothly cascading depth levels, flowing directional foam, pooling basins, and steam/stone puffs where water hits lava.
+BEHAVIOR: Always updates fluid depth/volume across neighboring grid cells (respecting solid walls/dams) while capping iterations per tick so frame rates stay smooth. May push lightweight items/entities along the flow direction.
+RELATIONSHIPS: Scales up water, lava, rising water/lava, tiles, and water/resource distribution.
+NEEDS_TO_WORK: Grid/cellular fluid level storage, downward-then-sideways spread rules, solid-wall containment, and optional fluid-reaction hooks.
+ASK_IF_UNCLEAR: Do you need realistic flowing liquid that fills tunnels and pools, or just simple flat water zones/tiles?
+=== END DEFINITION
+
+=== DEFINITION: ecosystem_relationships
+NAME: Ecosystem Relationships
+ALIASES: food web | predator prey | living world balance | wildlife chain
+GAME_CONTEXT: Survival, open-world sandboxes, nature sims, and strategy games
+MEANING: Linking plants, herbivores, predators, and decomposers together so populations influence each other naturally even without the player intervening.
+VISUAL: Wolves hunting deer near meadows, birds fleeing loud noises, berries regrowing in empty clearings, and sparse fields if overhunted.
+BEHAVIOR: Always balances spawn caps, food sources, and predation rules (overhunting predators lets herbivores overgraze plants; clearing forests drives away wildlife). Prevents total extinction or infinite runaway growth via soft population floors/caps.
+RELATIONSHIPS: Connects biome generation, animal behavior and breeding, resource renewal and depletion, and NPC needs.
+NEEDS_TO_WORK: Species food-web table (eats / hunted by), population caps per region, predator-prey AI hooks, and regrowth/respawn balance.
+ASK_IF_UNCLEAR: Should wildlife operate on simple independent spawn timers, or actively hunt/eat each other and shift population balance?
+=== END DEFINITION
+
+=== DEFINITION: resource_renewal_and_depletion
+NAME: Resource Renewal and Depletion
+ALIASES: regrowing nodes | mining depletion | renewable resources | finite mines
+GAME_CONTEXT: Survival, farming, strategy (RTS), crafting, and city-building games
+MEANING: Defining which world resources run out permanently when harvested (deep ore veins, oil) versus which naturally regrow or replenish over time (trees, berry bushes, fish stocks).
+VISUAL: Trees reduced to stumps sprouting saplings later, berry bushes toggling empty vs full, and ore veins crumbling into barren grey rock.
+BEHAVIOR: Always tracks remaining yield per node. Depleted non-renewables disappear or become useless rock; renewables swap to a depleted state and restart a regrowth timer (sometimes gated by season or rain).
+RELATIONSHIPS: Connects resources, resource scarcity, seasons, farming, ecosystem relationships, and persistent world changes.
+NEEDS_TO_WORK: Per-node yield counter, renewable vs finite flag, regrowth timer/season gate, and visual stage swapping.
+ASK_IF_UNCLEAR: Should chopped trees, berries, and mines regrow automatically over time, or stay depleted forever?
+=== END DEFINITION
+
+=== DEFINITION: experience_and_leveling
+NAME: Experience and Leveling
+ALIASES: xp system | level up | character progression | xp bar
+GAME_CONTEXT: RPGs, action roguelikes, survival, strategy, and progression games
+MEANING: Earning Experience Points (XP) from defeating enemies, finishing quests, or crafting—filling a bar that raises the player's Level and improves stats or grants upgrade points.
+VISUAL: Clean XP progress strip on HUD, celebratory golden flash/fanfare ("LEVEL UP!"), and rising stat summary popup.
+BEHAVIOR: Always accumulates XP against an escalating per-level threshold curve. Crossing the threshold increments Level, carries over leftover XP cleanly, boosts base stats (and optionally refills HP), and awards skill/attribute points.
+RELATIONSHIPS: Drives skill tree, character attributes, unlockable abilities, scaling challenges, and mission prerequisites.
+NEEDS_TO_WORK: XP counter + level threshold curve, multi-level rollover handling, stat/point grant hooks, and level-up feedback.
+ASK_IF_UNCLEAR: Should leveling up boost stats automatically, or give skill points the player chooses how to spend?
+=== END DEFINITION
+
+=== DEFINITION: skill_tree
+NAME: Skill Tree
+ALIASES: perk tree | talent tree | ability web | upgrade branches
+GAME_CONTEXT: RPGs, roguelikes, action-adventure, and strategy games
+MEANING: A visual branching chart of passive perks and active abilities unlocked step-by-step using skill points earned from leveling or milestones.
+VISUAL: Connected glowing nodes organized in themed branches (e.g., Combat, Stealth, Magic) clearly indicating locked, unlockable, and owned states.
+BEHAVIOR: Always checks prerequisites (parent node unlocked + enough points) before purchasing a node. Owned nodes permanently apply passive bonuses or unlock new active abilities/weapons—optionally offering a reset/respec button.
+RELATIONSHIPS: Feeds off experience and leveling; unlocks abilities, modifies character attributes, and pairs with character specialization.
+NEEDS_TO_WORK: Node graph with prerequisite links, skill-point balance, unlock/effect registry, and interactive tree UI.
+ASK_IF_UNCLEAR: Should upgrades be a simple flat list to pick from, or a branching skill tree where earlier nodes unlock stronger ones?
+=== END DEFINITION
+
+=== DEFINITION: character_attributes_affecting_abilities
+NAME: Character Attributes Affecting Abilities
+ALIASES: stats scaling | strength agility intelligence | rpg stats
+GAME_CONTEXT: RPGs, action RPGs, tactical games, and survival games
+MEANING: Defining core numeric stats (Strength, Agility/Dexterity, Intelligence, Vitality, Luck) that dynamically scale weapon damage, max HP, stamina, movement speed, cooldowns, or dialogue options.
+VISUAL: Clean stat sheet showing base values plus green gear bonuses (`STR: 12 (+3)`), updating derived numbers live when points/gear change.
+BEHAVIOR: Always separates base stats from temporary/equipment modifiers so derived stats recompute accurately whenever anything equips, expires, or levels up (preventing permanent stat-drift bugs).
+RELATIONSHIPS: Connects experience and leveling, equipment with interacting attributes, character classes, and branching dialogue checks.
+NEEDS_TO_WORK: Base vs modifier stat container, derived-stat formula recomputation, and live bindings to combat/movement/UI.
+ASK_IF_UNCLEAR: Which core attributes fit your game best (for example, Strength, Speed, Health, Intelligence), or should stats stay minimal?
+=== END DEFINITION
+
+=== DEFINITION: unlockable_abilities
+NAME: Unlockable Abilities
+ALIASES: new skills | learned powers | metroidvania upgrades | active powers
+GAME_CONTEXT: Metroidvanias, RPGs, platformers, and action-adventure games
+MEANING: Gaining completely new interactive moves over the course of play (double jump, air dash, fireball, grapple hook, wall climb) rather than only raising numbers.
+VISUAL: New glowing ability icon sliding onto the hotbar/HUD paired with a quick popup explaining its key/button.
+BEHAVIOR: Always guards each special move behind an owned/unlocked flag. Unlocking via boss drops, shrines, quests, or skill trees instantly enables its input, animation, cooldown, and world traversal uses.
+RELATIONSHIPS: Connects double jump, wall jump, dash, skill tree, unlocking a new area, and progression.
+NEEDS_TO_WORK: Owned-ability flag registry, input-to-ability gating, unlock popup/tutorial hint, and save persistence.
+ASK_IF_UNCLEAR: Should players start with all abilities unlocked, or earn new moves (like dash or double jump) as they progress?
+=== END DEFINITION
+
+=== DEFINITION: equipment_with_interacting_attributes
+NAME: Equipment with Interacting Attributes
+ALIASES: set bonuses | gear synergy | build crafting | stat combos
+GAME_CONTEXT: Action RPGs, roguelikes, looter games, and tactical strategy games
+MEANING: Weapons, armor, and accessories whose bonuses amplify, transform, or trigger special effects when worn together (e.g., matching set bonuses, or "burn heals you" paired with a fire sword).
+VISUAL: Highlighted matching-set pip counts (`Frost Set 2/4`), glowing synergy icons, and tooltip notes explaining active combos.
+BEHAVIOR: Always evaluates the complete equipped loadout together when recalculating stats or resolving combat hooks—triggering extra effects only when matching combinations or set counts are active.
+RELATIONSHIPS: Expands equipping/unequipping items, armor, weapons, accessories, and status effects that interact.
+NEEDS_TO_WORK: Loadout-level synergy evaluator, set-count tracker, conditional combat-event hooks, and tooltip breakdown.
+ASK_IF_UNCLEAR: Should gear simply add standalone stats (+5 attack, +3 defense), or also unlock special set bonuses/combos when paired?
+=== END DEFINITION
+
+=== DEFINITION: character_classes
+NAME: Character Classes
+ALIASES: hero class | archetype | warrior mage rogue | starting role
+GAME_CONTEXT: RPGs, dungeon crawlers, roguelikes, and team action games
+MEANING: Offering distinct starting roles (Warrior, Archer, Mage, Engineer, Medic) that bundle unique base attributes, starting gear, appearance, and exclusive skills.
+VISUAL: Class selection cards showcasing iconic silhouettes, starter gear, short playstyle summaries, and stat radar/bars.
+BEHAVIOR: Always initializes starting stats, inventory, and allowed skill tree/equipment rules from the chosen class template—creating distinct replayable playstyles from the very first minute.
+RELATIONSHIPS: Connects character attributes, skill tree, equipment, outfits, and character specialization.
+NEEDS_TO_WORK: Class template definitions (stats, starter kit, allowed gear/skills), class-select UI, and run initialization.
+ASK_IF_UNCLEAR: Should everyone start as the same character and customize freely, or choose from distinct starting classes?
+=== END DEFINITION
+
+=== DEFINITION: character_specialization
+NAME: Character Specialization
+ALIASES: subclass | mastery | prestige build | build path
+GAME_CONTEXT: RPGs, strategy, survival, and deep progression games
+MEANING: Focusing a character deeper into one chosen playstyle mid-game (e.g., Warrior specializing into Berserker vs Shield Paladin) unlocking signature perks while sometimes locking rival branches.
+VISUAL: Dramatic class evolution badge, new title prefix, exclusive visual aura/outfit, and locked rival branch indicator.
+BEHAVIOR: Always triggers at a mid-game level/quest milestone, granting tailored passive and active mastery bonuses that sharply distinguish specialized builds from generalists.
+RELATIONSHIPS: Builds upon character classes, skill tree, and permanent choices affecting progression.
+NEEDS_TO_WORK: Milestone specialization gate, mutually exclusive branch locking, mastery bonus registry, and visual/title update.
+ASK_IF_UNCLEAR: Should players be able to unlock every skill eventually, or specialize deeply into one chosen path?
+=== END DEFINITION
+
+=== DEFINITION: companions_with_their_own_abilities
+NAME: Companions with Their Own Abilities
+ALIASES: party members | active pets | follower skills | sidekick powers
+GAME_CONTEXT: RPGs, action-adventure, survival, and squad games
+MEANING: Persistent friendly allies/pets traveling alongside the player who bring distinct active/passive skills (healing, scouting, tanking, unlocking doors) and grow stronger over time.
+VISUAL: Distinct follower trailing smoothly, mini companion portrait/health bar tucked beside the player's HUD, and visual skill cues.
+BEHAVIOR: Always pairs follow/positioning AI with autonomous or player-triggered signature abilities on cooldowns. May track individual companion loyalty/relationships, level up alongside the player, and revive safely after combat.
+RELATIONSHIPS: Extends ally and NPC relationships; connects squad commands, cooldowns, healing/combat roles, and saving.
+NEEDS_TO_WORK: Follower AI & tether logic, companion ability/cooldown slots, optional command triggers, and companion HUD widget.
+ASK_IF_UNCLEAR: Should companions act completely on their own, or let players trigger their special ability with a button?
+=== END DEFINITION
+
+=== DEFINITION: permanent_choices_affecting_progression
+NAME: Permanent Choices Affecting Progression
+ALIASES: irreversible choice | locked path | point of no return choice
+GAME_CONTEXT: Narrative RPGs, roguelikes, survival, and strategy campaigns
+MEANING: Major upgrades, alliances, sacrifices, or story decisions that cannot be casually undone—permanently closing alternate options so choices carry real weight.
+VISUAL: Clear confirmation dialog warning "This choice cannot be undone", locked-out grey icons for rejected paths, and milestone badges.
+BEHAVIOR: Always writes an immutable decision flag into active state and save data, locking competing upgrades/branches/factions for the rest of that playthrough.
+RELATIONSHIPS: Connects dialogue choices with consequences, character specialization, branching missions, multiple endings, and saving.
+NEEDS_TO_WORK: Immutable decision flag store, confirmation warning UI, competing-option lockout checks, and save serialization.
+ASK_IF_UNCLEAR: Should players be able to freely undo/respec major builds and choices, or keep certain decisions permanent per run?
+=== END DEFINITION
+
+=== DEFINITION: scaling_challenges_with_progression
+NAME: Scaling Challenges with Progression
+ALIASES: dynamic difficulty | enemy scaling | level scaling | difficulty curve
+GAME_CONTEXT: Action RPGs, roguelikes, survival, endless runners, and open-world games
+MEANING: Smoothly adjusting enemy strength, counts, trap speed, mission rewards, and boss health upward as the player advances through levels, time, or distance.
+VISUAL: Rising danger skull tiers, wave numbers, enemy level badges matching/exceeding player level, and richer loot drops.
+BEHAVIOR: Always computes challenge stats from a smooth curve (using level, elapsed time, distance, or area tier) while keeping rewards scaled proportionally so progression feels empowering rather than exhausting.
+RELATIONSHIPS: Balances experience and leveling, enemy waves, dynamic missions, economy, and progression.
+NEEDS_TO_WORK: Parametric difficulty scaling formula (HP/damage/speed/spawn rate), capped bounds, and matched reward scaling.
+ASK_IF_UNCLEAR: Should areas keep fixed difficulty (so stronger players crush old zones), or scale enemies upward with the player's level?
+=== END DEFINITION
+
+=== DEFINITION: saving_the_current_game
+NAME: Saving the Current Game
+ALIASES: save game | manual save | write save | checkpoint save
+GAME_CONTEXT: Almost all multi-session RPGs, survival, builder, and campaign games
+MEANING: Capturing a clean snapshot of all essential live game state (distinct from in-memory world persistence) and writing it safely to durable storage so play can resume later.
+VISUAL: Save menu button, tiny spinning floppy/disk icon, and brief "Game Saved" confirmation toast.
+BEHAVIOR: Always serializes structured data (version tag, timestamp, player stats, inventory, position, world edits, quests, relationships, settings) safely without freezing play or leaving half-written corrupted data.
+RELATIONSHIPS: Pairs with loading a saved game; records persistent world changes, NPC relationships, mission progress, inventory, and vehicles.
+NEEDS_TO_WORK: Unified state serializer, save format version header, durable storage write (e.g., localStorage/IndexedDB/file), and confirmation UI.
+ASK_IF_UNCLEAR: Should saving happen only at save points/menus manually, or automatically in the background?
+=== END DEFINITION
+
+=== DEFINITION: loading_a_saved_game
+NAME: Loading a Saved Game
+ALIASES: load game | continue | resume save | restore progress
+GAME_CONTEXT: All games supporting saved progress across sessions
+MEANING: Reading stored save data, validating its structure, clearing old active scene objects cleanly, and restoring exact player, world, quest, and inventory state.
+VISUAL: "Continue" / "Load Game" button on the main menu showing saved thumbnail/info (level, location, playtime, timestamp).
+BEHAVIOR: Always resets temporary scene state before applying saved data (preventing duplicate entities or leftover timers), verifies version compatibility, and falls back gracefully if corrupted.
+RELATIONSHIPS: Pairs with saving the current game, multiple save slots, and handling an incompatible or damaged save.
+NEEDS_TO_WORK: Storage read + validation check, clean scene reset before hydration, exact subsystem restore order, and error fallback UI.
+ASK_IF_UNCLEAR: Should "Continue" jump straight into the active saved spot, or always open the save-slot picker menu?
+=== END DEFINITION
+
+=== DEFINITION: multiple_save_slots
+NAME: Multiple Save Slots
+ALIASES: save slots | separate playthroughs | profile saves
+GAME_CONTEXT: RPGs, strategy, city builders, farming sims, and narrative games
+MEANING: Letting players keep several independent saved games side by side (e.g., Slot 1, Slot 2, Slot 3) for different characters, choices, or family members.
+VISUAL: Clean stacked cards showing slot number, character/level, region, playtime, date, plus Load / Overwrite / Delete buttons (with confirm prompt).
+BEHAVIOR: Always namespaces each slot under its own storage key, guards overwrite/delete actions behind a clear confirmation, and displays empty vs occupied metadata accurately.
+RELATIONSHIPS: Extends saving and loading the current game; pairs with multiple endings and different character classes.
+NEEDS_TO_WORK: Keyed multi-slot storage registry, lightweight metadata summary per slot, and safe delete/overwrite confirmations.
+ASK_IF_UNCLEAR: Is one single save ("Continue") enough, or do you want 3+ separate save slots?
+=== END DEFINITION
+
+=== DEFINITION: autosave
+NAME: Autosave
+ALIASES: automatic save | periodic save | background save
+GAME_CONTEXT: Almost all modern RPGs, survival, builder, and level-based games
+MEANING: Automatically saving progress behind the scenes on smart triggers—entering a new room, finishing a quest, reaching a checkpoint, sleeping, or every few minutes—so crashes never wipe hours of work.
+VISUAL: Discreet corner icon ("Saving...") accompanied by a brief gentle warning ("Don't close during save") if writing large data.
+BEHAVIOR: Always saves into a dedicated autosave slot (never silently overwriting a player's favorite manual slot) and avoids saving mid-fatal-fall or inside impossible soft-lock states.
+RELATIONSHIPS: Extends saving the current game and multiple save slots; triggered by checkpoints, room transitions, and quests.
+NEEDS_TO_WORK: Event/timer trigger rules, safe-moment gate (alive/grounded/unpaused-crash-free), separate autosave key, and tiny UI indicator.
+ASK_IF_UNCLEAR: Should autosave overwrite the main save automatically, or keep a separate backup autosave slot?
+=== END DEFINITION
+
+=== DEFINITION: saving_world_changes
+NAME: Saving World Changes
+ALIASES: serialize world state | chunk saving | persist edits
+GAME_CONTEXT: Sandbox builders, open-world RPGs, survival, and metroidvania games
+MEANING: Writing every recorded live world modification—dug tunnels, built bases, opened chests, broken doors, regrowing crops, moved props—into the save file cleanly.
+VISUAL: Invisible during save; confirmed when reloading places every built wall and empty chest right back where you left them.
+BEHAVIOR: Always saves *deltas* (what changed relative to the base map/seed) rather than giant redundant copies of untouched terrain, keeping save sizes fast and compact even in huge worlds.
+RELATIONSHIPS: Serializes persistent changes to the world and world chunks inside saving the current game.
+NEEDS_TO_WORK: Compact delta serialization per chunk/room, deterministic world object IDs, and clean apply-after-world-load hydration.
+ASK_IF_UNCLEAR: Do we need to save exact block-by-block edits across the whole map, or just major progress flags (chests/doors/bosses)?
+=== END DEFINITION
+
+=== DEFINITION: saving_npc_relationships
+NAME: Saving NPC Relationships
+ALIASES: persist affinity | save reputation | save npc memory
+GAME_CONTEXT: Life sims, farming games, RPGs, and story-driven games
+MEANING: Storing each NPC's affinity score, remembered player deeds, unlocked dialogue flags, and faction reputation standings inside the save file so social history survives restarts.
+VISUAL: Heart meters, faction ranks, and personalized greetings loading identically after restarting the game.
+BEHAVIOR: Always serializes per-NPC ID maps (relationship number, memory tags, met/befriended flags) and faction standing tables cleanly without breaking if new NPCs are added in future updates.
+RELATIONSHIPS: Serializes NPC relationships, NPC memory, and faction reputation into saving the current game.
+NEEDS_TO_WORK: Keyed NPC/faction ID dictionaries, safe defaults for newly added NPCs on older saves, and save/load hooks.
+ASK_IF_UNCLEAR: Should the game save detailed memory of specific past deeds, or just each NPC's overall friendship score?
+=== END DEFINITION
+
+=== DEFINITION: saving_mission_progress
+NAME: Saving Mission Progress
+ALIASES: quest save | save objectives | save story flags
+GAME_CONTEXT: RPGs, adventure, open-world, and multi-mission games
+MEANING: Recording exactly which quests are locked, active, completed, or failed—along with sub-objective counters and permanent branching story flags—inside the save file.
+VISUAL: Quest log and objective markers matching the exact count (`3 / 5 Gems`) and active branch immediately upon loading.
+BEHAVIOR: Always captures active mission IDs, per-step progress values, branch choices, deadlines, and unlocked endings flags atomically so quests never restart awkwardly or stall mid-way.
+RELATIONSHIPS: Serializes quest/mission, multiple objectives, branching missions, and permanent choices inside saving the current game.
+NEEDS_TO_WORK: Quest-state & sub-counter serialization, story-flag store dump, and post-load UI/marker refresh.
+ASK_IF_UNCLEAR: Should saving remember mid-quest step progress, or safely reset uncompleted quests back to their start?
+=== END DEFINITION
+
+=== DEFINITION: persistent_player_inventory
+NAME: Persistent Player Inventory
+ALIASES: saved bag | keep items | inventory persistence
+GAME_CONTEXT: RPGs, survival, farming, crafting, and multi-session games
+MEANING: Preserving every item, stack count, durability, equipped weapon/armor/outfit, currency balance, and ammo counter cleanly across scenes, respawns, and save/load sessions.
+VISUAL: Exact same bag slots, gear worn, stack numbers, and hotbar order appearing on load or entering new levels.
+BEHAVIOR: Always serializes slot indices, item IDs, quantities, and per-instance metadata (durability, custom enchant/mods) while gracefully skipping or migrating retired item IDs if game data changes later.
+RELATIONSHIPS: Serializes inventory, inventory slots, item stacks, durability, equipment, and currency inside saving the current game.
+NEEDS_TO_WORK: Instance-safe slot serializer, equipped-slot sync on load, and missing-item fallback safety.
+ASK_IF_UNCLEAR: Should players keep their exact items across restarts and deaths, or drop/lose certain items on death?
+=== END DEFINITION
+
+=== DEFINITION: restoring_vehicles_and_their_locations
+NAME: Restoring Vehicles and Their Locations
+ALIASES: saved cars | vehicle persistence | parked car restore
+GAME_CONTEXT: Open-world, driving, farming, and survival games
+MEANING: Saving each owned or active vehicle's model, exact parked coordinates/rotation, fuel, health, upgrades, custom paint, and cargo—and spawning it back safely on load.
+VISUAL: Parked truck waiting outside your base with the exact paint, dents, remaining fuel, and crates loaded in the bed after reloading.
+BEHAVIOR: Always restores vehicles cleanly without clipping them halfway inside terrain/walls (applying slight ground-snap safety clearance on load) and restores active occupancy cleanly if saved while riding.
+RELATIONSHIPS: Connects vehicle ownership and storage, vehicle upgrades/customization, vehicle cargo capacity, and saving the current game.
+NEEDS_TO_WORK: Vehicle instance serializer (transform + fuel + HP + mods + cargo), safe ground-clearance placement on load, and garage fallback.
+ASK_IF_UNCLEAR: Should parked vehicles remain exactly where you left them on reload, or always return safely to your garage?
+=== END DEFINITION
+
+=== DEFINITION: handling_incompatible_or_damaged_save
+NAME: Handling an Incompatible or Damaged Save
+ALIASES: corrupt save recovery | save migration | version check | bad save fallback
+GAME_CONTEXT: All games with saving and updates over time
+MEANING: Detecting missing fields, outdated save versions, or corrupted JSON/files on load—migrating older saves forward when possible or failing gracefully without crashing the game.
+VISUAL: Clear friendly message ("Save file is from an older version / damaged") offering Safe Reset, Load Backup, or Cancel instead of a frozen blank screen.
+BEHAVIOR: Always wraps save parsing inside safe validation checks, verifies schema version tags, migrates older formats step-by-step (filling new default fields safely), and optionally keeps a rolling backup copy before overwriting any good save.
+RELATIONSHIPS: Protects saving the current game, loading a saved game, multiple save slots, and autosave.
+NEEDS_TO_WORK: Schema version header, try/catch parse validation, default-value migration pipeline, rolling backup save, and friendly error UI.
+ASK_IF_UNCLEAR: Should the game keep an automatic backup copy of the last good save so players never lose progress if something breaks?
+=== END DEFINITION
