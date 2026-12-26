@@ -147,6 +147,11 @@ class BoxzApp:
             self.pending_format = None
             self.output_format = None
             self.format_request = ""
+        # A quoted replacement is notebook data, even if its words look like
+        # a coding request. Let the conversation layer handle the explicit edit.
+        from ..chat.design_notebook import parse_note_edit
+        if parse_note_edit(message) is not None:
+            return message, None
         is_confirm = bool(_BUILD_CONFIRM.search(message))
         # Mirror the conversation layer's explicit-build rule so those requests
         # cannot reach the planner without a format, even if the target is new.

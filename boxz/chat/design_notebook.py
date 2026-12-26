@@ -115,7 +115,8 @@ class DesignNotebook:
         return True
 
     def edit_note(self, action: str, note_revision: int, replacement: str | None,
-                  turn: int) -> str:
+                  turn: int, *, reading: Mapping[str, Any] | None = None,
+                  language: Mapping[str, Any] | None = None) -> str:
         """Withdraw or replace a source note explicitly, retaining an audit trail."""
         note = next((n for n in self.notes if n.get('revision') == note_revision
                      and not n.get('withdrawn')), None)
@@ -132,7 +133,7 @@ class DesignNotebook:
         note['withdrawn_turn'] = turn
         if replacing:
             # Explicit replacement is a source statement, not inferred intent.
-            self.record(replacement.strip(), turn, explicit=True)
+            self.record(replacement.strip(), turn, reading, language=language, explicit=True)
         else:
             self.revision = new_revision
             self.presented_revision = None
@@ -141,7 +142,7 @@ class DesignNotebook:
         # withdrawn attribute evidence, but never present it as current.
         active_revisions = {n['revision'] for n in self.notes if not n.get('withdrawn')}
         for attribute in self.attributes:
-            if attribute['revision'] not in active_revisions:
+            if attribute['revision'] not in active_revisions and not attribute.get('withdrawn'):
                 attribute['withdrawn'] = True
                 attribute['withdrawn_by'] = new_revision
             attribute['current'] = False

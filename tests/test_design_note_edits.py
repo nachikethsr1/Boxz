@@ -95,6 +95,9 @@ def test_app_edits_notes_without_producing_artifacts(tmp_path, monkeypatch):
     assert 'chef cooks meals' in review['text']
     assert 'shoots blocks' not in review['text']
     assert not list(tmp_path.glob('projects/**/*'))
+    new = app.chat({'message': 'replace note 2 with Build a game where a chef serves food.'})
+    assert 'Replaced note-2' in new['text'] and 'format_choice' not in new
+    assert not list(tmp_path.glob('projects/**/*'))
 
 
 def test_note_history_is_visible_but_not_an_active_requirement():
@@ -108,3 +111,54 @@ def test_note_history_is_visible_but_not_an_active_requirement():
     assert engine.state.design.to_dict() == before
     assert all('shoots blocks' not in r['text'] for r in history.game_specification['requirements'])
     assert engine.handle('build it').reply.outcome == 'unsupported'
+
+
+def test_replacement_interprets_new_text_without_preserving_old_candidates():
+    engine = ConversationEngine(planner=PlannerAdapter())
+    engine.handle('A game where the player shoots blocks.')
+    original = engine.state.design.notes[0]
+    assert original['definition_candidates']
+    engine.handle('replace note 1 with Each bullet does three damage.')
+    replacement = engine.state.design.notes[-1]
+    assert replacement['definition_candidates']
+    assert any('bullet' in m['phrase'] for m in replacement['mentions'])
+    assert not any('block' in m['phrase'] for m in replacement['mentions'])
+    assert replacement['suggestions_status'] == 'unverified'
+    assert 'bullet' in engine.handle('show game specification').text
+
+
+def test_attribute_withdrawal_revision_is_stable_after_subsequent_edits():
+    engine = ConversationEngine(planner=PlannerAdapter())
+    engine.handle('A game where each bullet does one damage.')
+    engine.handle('Each bullet does two damage.')
+    engine.handle('remove note 2')
+    engine.handle('replace note 1 with Each bullet does three damage.')
+    attributes = engine.state.design.attributes
+    assert next(a for a in attributes if a['value'] == 2)['withdrawn_by'] == 3
+    assert next(a for a in attributes if a['value'] == 1)['withdrawn_by'] == 4
+    assert next(a for a in attributes if a['value'] == 3)['current']
+
+
+def test_design_questions_retrieve_older_relevant_notes_instead_of_just_latest_five():
+    engine = ConversationEngine(planner=PlannerAdapter())
+    engine.handle('A game where a chef cooks meals for customers.')
+    engine.handle('Customers wait by the entrance.')
+    engine.handle('The tables are blue.')
+    engine.handle('The kitchen has windows.')
+    engine.handle('The floor is wooden.')
+    engine.handle('The music is quiet.')
+    engine.handle('The door is yellow.')
+    answer = engine.handle('What do the customers do?')
+    assert 'note-1' in answer.text and 'chef cooks' in answer.text
+    assert 'note-2' in answer.text and 'wait' in answer.text
+    assert 'word matches' in answer.text
+    assert 'yellow' not in answer.text
+
+
+def test_question_retrieval_never_uses_withdrawn_notes():
+    engine = ConversationEngine(planner=PlannerAdapter())
+    engine.handle('A game where a chef cooks meals for customers.')
+    engine.handle('replace note 1 with A game where a player collects stars.')
+    answer = engine.handle('What is the game about?')
+    assert 'collects stars' in answer.text
+    assert 'chef' not in answer.text

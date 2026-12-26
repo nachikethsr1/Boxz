@@ -927,7 +927,21 @@ class ConversationEngine:
 
     def _edit_design_note(self, turn: ConversationTurn, message: str,
                           edit: tuple) -> ConversationTurn:
-        turn.text = self.state.design.edit_note(*edit, turn.turn)
+        # Interpret the replacement itself, not the surrounding edit command.
+        # Both definition matches and language relationships remain suggestions.
+        replacement = edit[2] if edit[0] in ("replace", "change") else None
+        reading, language = None, None
+        if replacement and replacement.strip():
+            try:
+                from ..nlp.definitions import interpret_request
+                reading = interpret_request(replacement.strip())
+            except (OSError, UnicodeError, ValueError):
+                turn.trace.append("replacement definition reference unavailable or invalid")
+            parsed = self._understand(replacement.strip(), {})
+            if hasattr(parsed, "to_dict"):
+                language = parsed.to_dict(include_trace=False)
+        turn.text = self.state.design.edit_note(*edit, turn.turn,
+                                                reading=reading, language=language)
         turn.design_notebook = self.state.design.to_dict()
         turn.mode = self.state.mode = "discuss"
         turn.stage = self.state.stage = "specifying" if self.state.design.active else "opening"
@@ -1022,14 +1036,25 @@ class ConversationEngine:
                 return "proceed", ("I've saved that in the game-design notes. "
                                    "I can remember the wording, but the design and "
                                    "skill support have not been fully verified yet.")
-            if re.search(r"\b(?:what|how|summari[sz]e|describe)\b", message, re.I) and re.search(r"\b(?:game|design|block|brick|bullet|upgrade|damage)\b", message, re.I):
-                current_damage = next((a for a in reversed(turn.design_notebook["attributes"])
-                                       if a.get("key") == "bullet_damage" and a.get("current")), None)
-                latest = (f" Your latest stated bullet damage is {current_damage['value']}."
-                          if current_damage else "")
-                return "proceed", ("Here are the design notes I have, in your words (older notes may be revised): " +
-                                   " ".join(note["text"] for note in notes[-5:]) + latest +
-                                   " I haven't verified a complete interpretation yet.")
+            if re.search(r"\b(?:what|how|why|when|where|who|which|does|do|can|is|are|summari[sz]e|describe)\b", message, re.I):
+                from ..plan.game_specification import _words
+                query = _words(message)
+                ranked = [(len(query & _words(note['text'])), index, note)
+                          for index, note in enumerate(notes)]
+                matches = sorted((item for item in ranked if item[0]), key=lambda item: (-item[0], item[1]))[:5]
+                general = bool(re.search(r"\b(?:game|design)\b", message, re.I))
+                if matches or general:
+                    chosen = sorted(matches, key=lambda item: item[1]) if matches else [(0, i, n) for i, n in enumerate(notes[:5])]
+                    current_damage = next((a for a in reversed(turn.design_notebook["attributes"])
+                                           if a.get("key") == "bullet_damage" and a.get("current")), None)
+                    latest = (f" Your latest stated bullet damage is {current_damage['value']}."
+                              if current_damage and re.search(r"\b(?:bullet|damage)\b", message, re.I) else "")
+                    if chosen:
+                        excerpts = " ".join(f"[note-{note['revision']}] {note['text']}" for _, _, note in chosen)
+                        return "proceed", ("Here are potentially relevant design notes in your words (older notes may be revised): " +
+                                           excerpts + latest +
+                                           " These are word matches, not a verified answer; please clarify anything missing.")
+                    return "proceed", "There are no active design notes to answer from yet. Please describe the game."
 
         clarification = getattr(understanding, "clarification", None)
         # A turn that *states a decision* is not asking for help: "the villain is
