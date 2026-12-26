@@ -110,3 +110,5 @@ These are explicit whole-note operations, not general semantic editing: Boxz
 cannot reliably identify which part of a multi-sentence note should change or
 infer all contradictions. Replacement notes do not yet receive definition or
 relationship suggestions until a separate interpretation capability is added.
+Use `show design history` to see withdrawn wording and the revision that
+withdrew it; those entries are not current requirements.

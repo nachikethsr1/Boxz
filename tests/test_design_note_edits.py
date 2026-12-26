@@ -95,3 +95,16 @@ def test_app_edits_notes_without_producing_artifacts(tmp_path, monkeypatch):
     assert 'chef cooks meals' in review['text']
     assert 'shoots blocks' not in review['text']
     assert not list(tmp_path.glob('projects/**/*'))
+
+
+def test_note_history_is_visible_but_not_an_active_requirement():
+    engine = ConversationEngine(planner=PlannerAdapter())
+    engine.handle('A game where the player shoots blocks.')
+    engine.handle('replace note 1 with A game where a chef cooks meals.')
+    before = engine.state.design.to_dict()
+    history = engine.handle('show design history')
+    assert 'note-1' in history.text and 'shoots blocks' in history.text
+    assert history.game_specification['note_history'][0]['withdrawn_by'] == 2
+    assert engine.state.design.to_dict() == before
+    assert all('shoots blocks' not in r['text'] for r in history.game_specification['requirements'])
+    assert engine.handle('build it').reply.outcome == 'unsupported'

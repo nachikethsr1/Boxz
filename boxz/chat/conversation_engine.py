@@ -970,6 +970,16 @@ class ConversationEngine:
             design.presented_revision = design.revision
             turn.game_specification = make_specification(design.to_dict())
             turn.text = render_spec(turn.game_specification)
+        elif action == "history":
+            turn.game_specification = make_specification(design.to_dict())
+            history = turn.game_specification['note_history']
+            if history:
+                lines = ['Withdrawn design notes (history, not active requirements):']
+                lines.extend(f"- note-{note['revision']} (withdrawn in revision {note.get('withdrawn_by')}): {note['text']}"
+                             for note in history)
+                turn.text = "\n".join(lines)
+            else:
+                turn.text = "There are no withdrawn design notes in this notebook."
         elif action == "confirm":
             if design.presented_revision != design.revision:
                 turn.text = "Please use 'show game specification' and review the current notes before confirming."

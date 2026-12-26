@@ -71,6 +71,7 @@ def make_specification(notebook: Mapping[str, Any]) -> dict:
     confirmed = notebook.get('confirmed_revision')
     return {'version': 1, 'revision': revision,
             'requirements': requirements, 'suggested_relationships': relationships,
+            'note_history': [dict(n) for n in notebook.get('notes', []) if n.get('withdrawn')],
             'current_attributes': [dict(a) for a in notebook.get('attributes', []) if a.get('current')],
             'history': [dict(a) for a in notebook.get('attributes', []) if not a.get('current')],
             'notes_confirmed': bool(requirements and confirmed == revision),
@@ -200,6 +201,8 @@ def review_command(message: str) -> str:
     """Recognize explicit notebook commands, never a build or ordinary question."""
     text = re.sub(r'\s+', ' ', (message or '').strip().lower()).strip(' .!?')
     text = re.sub(r'^(?:please |bro[, ]+|can you |could you )+', '', text)
+    if re.fullmatch(r'(?:show|review) (?:my |the )?(?:game )?(?:design |note )?history', text):
+        return 'history'
     if re.fullmatch(r'(?:show|review|summarize|summarise) (?:my |the )?(?:game )?(?:specification|spec|design|design notes)', text):
         return 'show'
     if re.fullmatch(r'(?:confirm|approve) (?:my |the )?(?:game )?(?:specification|spec|design|design notes)', text):
