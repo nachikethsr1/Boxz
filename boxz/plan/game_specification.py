@@ -97,6 +97,8 @@ def _catalog(registry: SkillRegistry) -> tuple[list[dict], list[str]]:
     for skill in registry.all():
         entries.append({'id': skill.id, 'name': skill.name, 'source': 'manifest',
                         'description': skill.description, 'plans': [],
+                        'requires': list(skill.requires), 'provides': list(skill.provides),
+                        'declared_assertions': len(skill.assertions),
                         'classification': 'registered_manifest',
                         '_words': _words(' '.join((skill.id.replace('_', ' '), skill.name, skill.description)))})
     from ..skills.text_registry import DEFAULT_LIBRARIES
@@ -122,6 +124,7 @@ def _catalog(registry: SkillRegistry) -> tuple[list[dict], list[str]]:
             entries.append({'id': skill.id, 'name': fields.get('NAME', skill.id),
                             'source': path.name, 'line': skill.line,
                             'description': description, 'plans': list(plans),
+                            'dependencies': list(skill.dependencies),
                             'classification': 'fixed_plan_pin' if plans else 'text_library_candidate',
                             '_words': _words(' '.join((skill.id.replace('_', ' '), fields.get('NAME', ''), description, fields.get('INPUTS', ''), fields.get('OUTPUTS', ''))))})
     if not LIBRARIES_DIR.is_dir():
@@ -182,11 +185,12 @@ def render_spec(spec: Mapping[str, Any]) -> str:
 def render_assessment(assessment: Mapping[str, Any]) -> str:
     lines = ['Possible related skills (not verified for this game):']
     for item in assessment.get('requirements', []):
-        names = [f"{c['name']} ({c['source']})" for c in item['candidates'][:4]]
+        names = [f"{c['name']} ({c['source']} · {c['id']})" for c in item['candidates'][:4]]
         lines.append(f"- {item['text']}\n  " + ('Candidates: ' + '; '.join(names) if names else 'No close metadata match found.'))
     if assessment.get('catalog_errors'):
         lines.append('Some skill catalog checks were unavailable; this list may be incomplete.')
     lines.append('These are word-overlap leads only. I cannot yet verify the complete design or say that unmatched skills are missing; I will not build a substitute.')
+    lines.append('For manifest IDs, you can use “check skill contracts” followed by the IDs. Text-library entries are not supported by that check.')
     return '\n'.join(lines)
 
 

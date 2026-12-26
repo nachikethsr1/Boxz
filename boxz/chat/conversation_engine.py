@@ -252,6 +252,10 @@ class ConversationEngine:
             turn.trace.append("definition reference unavailable or invalid")
         # These commands operate on the current notebook and must not be added
         # as new design statements, mistaken for a build, or silently confirm it.
+        from ..plan.contract_review import parse_contract_command
+        contract_ids = parse_contract_command(message)
+        if contract_ids is not None:
+            return self._review_contracts(turn, message, contract_ids)
         from ..plan.game_specification import review_command
         review_action = review_command(message)
         if review_action:
@@ -917,6 +921,25 @@ class ConversationEngine:
                                                       "raw_input", ""),
             importance=0.8, turn=turn.turn)
         turn.remembered.append(item)
+
+    def _review_contracts(self, turn: ConversationTurn, message: str,
+                          skill_ids: List[str]) -> ConversationTurn:
+        from ..plan.contract_review import inspect_contracts, render_contracts
+        from ..skills.registry import SkillRegistry
+        registry = getattr(self.planner, "registry", None)
+        if registry is None:
+            registry = SkillRegistry.from_directory()
+        turn.contract_report = inspect_contracts(registry, skill_ids)
+        turn.design_notebook = self.state.design.to_dict()
+        turn.mode = self.state.mode = "discuss"
+        turn.stage = self.state.stage = "specifying" if self.state.design.active else "opening"
+        turn.action = "proceed"
+        turn.text = render_contracts(turn.contract_report)
+        turn.trace.append("checked declared manifest contracts; no code executed")
+        self.state.memory.add_turn("user", message)
+        self.state.memory.add_turn("assistant", turn.text)
+        self.state.next_action = "continue the discussion"
+        return turn
 
     def _review_design(self, turn: ConversationTurn, message: str, action: str) -> ConversationTurn:
         from ..plan.game_specification import (make_specification, assess_skills,

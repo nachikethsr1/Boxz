@@ -76,3 +76,19 @@ infer all entities, relationships, negations, changes, or missing capabilities.
 Review and correction occur through normal conversation and the existing
 notebook; automatic general conflict resolution and tested skill composition
 remain future work.
+
+## Explicit manifest contract checks
+
+`check skill contracts create_player keyboard_controls simple_movement` checks
+those **explicitly named manifest skill IDs** against declared slots, conflicts,
+ordering and the composer's in-memory render. `review skill contracts ...` and
+comma-separated IDs work as well. Skill-search output includes IDs; text-library
+entries cannot be checked by this command. The runtime is included automatically.
+Missing slots report registered providers. A uniquely registered provider may be
+shown as a possible dependency, including transitive dependencies, but is never
+added automatically; ambiguous and absent providers are not guessed.
+
+A successful check is **static only**: it does not run declared assertions or
+JavaScript, check browser behavior, verify gameplay, or establish that the user's
+requirements are met. Suggestions can conflict or otherwise fail. This command
+does not authorize or unblock custom game builds.
