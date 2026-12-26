@@ -1,0 +1,39 @@
+# Game concept definitions
+
+The Basic, Medium and Advanced Definition text files describe 396 game concepts.
+They are reference material, not executable skills, a capability inventory, or
+proof that a game can be generated. The level labels are organizational, not
+hard rules for interpreting a request.
+
+## Interpreting an entry
+
+- `MEANING` and `GAME_CONTEXT` describe a possible sense of a term; check the
+  player's full request and genre before choosing a sense.
+- `ALIASES` are possible phrases, not unique keys or exact-match routing rules.
+  A phrase can legitimately identify multiple concepts. Keep plausible
+  candidates and ask a concise question when context cannot distinguish them
+  and the distinction matters. Do not remove an ordinary meaning just to make
+  aliases unique.
+- `VISUAL` and `BEHAVIOR` are illustrative defaults, not mandatory features or
+  implementation guarantees. Respect explicit user choices. An example can
+  mention one implementation without requiring it for all games.
+- `NEEDS_TO_WORK` describes possible supporting capabilities or implementation
+  ideas, not a list of mandatory dependencies or existing Boxz skills. Check
+  which are essential to the requested version; treat the rest as optional.
+- `RELATIONSHIPS` is explanatory prose, not validated IDs or an executable
+  dependency graph. Names can be ambiguous or refer to concepts not defined in
+  these files. Do not automatically execute or resolve these references.
+- `ASK_IF_UNCLEAR` suggests a question; it is not a requirement to ask when
+  the answer is already clear or can safely be deferred.
+
+## Checking changes
+
+Run `python3 tools/check_definitions.py`. It checks markers, unique IDs and
+required fields across the three files, and reports exact shared aliases with
+source locations. Shared aliases are warnings for contextual review, not
+structural errors. This check does not validate meaning, identify all semantic
+ambiguities, resolve prose relationships, or establish runtime support.
+
+There is currently no definition reader or context-aware integration in Boxz.
+Those require separate implementation, supported-capability checks, and tests;
+these reference files must not be treated as instructions to execute snippets.

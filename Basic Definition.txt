@@ -4,7 +4,7 @@ ALIASES: video game | experience | playable app | match | run
 GAME_CONTEXT: All interactive digital games across 2D and 3D genres
 MEANING: A self-contained interactive system with rules, feedback, and usually goals where one or more players act inside a virtual space.
 VISUAL: Presents a viewport containing a menu, HUD, and active game world styled to match the chosen genre and theme.
-BEHAVIOR: Always runs an active loop that reads input, updates world state, and draws visuals. It may start on a menu, transition through levels or scenes, pause, restart, or end on win and loss conditions.
+BEHAVIOR: Example behavior (not a requirement): runs an active loop that reads input, updates world state, and draws visuals. It may start on a menu, transition through levels or scenes, pause, restart, or end on win and loss conditions.
 RELATIONSHIPS: Contains game scenes, a game world, game objects, objectives, user interface, sound effects, and music; played by one or more players.
 NEEDS_TO_WORK: Main update/render loop, state transitions (menu, playing, paused, game over), input handling, and asset display.
 ASK_IF_UNCLEAR: What genre or core loop should this game have, and is it single-player or multiplayer?
@@ -16,7 +16,7 @@ ALIASES: world | playfield | arena | map | stage environment
 GAME_CONTEXT: Nearly all 2D and 3D games with spatial play
 MEANING: The overall virtual environment where gameplay takes place, holding all spatial objects, terrain, and rules.
 VISUAL: Varies completely by theme and view—a side-scrolling valley, a top-down island, a 3D city, a spaceship corridor, or a flat puzzle board.
-BEHAVIOR: Always defines spatial limits (bounded or endless) and contains active game objects. It may apply global rules such as gravity, lighting, time of day, weather, or scrolling.
+BEHAVIOR: Example behavior (not a requirement): defines spatial limits (bounded or endless) and contains active game objects. It may apply global rules such as gravity, lighting, time of day, weather, or scrolling.
 RELATIONSHIPS: Exists inside a game and one or more game scenes; contains ground, walls, rooms, paths, tiles, boundaries, and characters; viewed through a camera.
 NEEDS_TO_WORK: Coordinate system, object storage/updating, spatial boundaries, optional physics globals (like gravity), and camera viewing.
 ASK_IF_UNCLEAR: Should the world be one fixed screen, a scrolling level, or a large open area to explore?
@@ -28,7 +28,7 @@ ALIASES: scene | screen | view | stage state | room scene
 GAME_CONTEXT: Almost all structured games using scene or screen organization
 MEANING: A distinct self-contained screen or state of a game—such as the title menu, active level, shop screen, or game-over screen.
 VISUAL: Shows only the world, objects, and user interface belonging to that specific phase of the game.
-BEHAVIOR: Always loads when entered, runs its own logic while active, and cleans up or swaps when transitioning to another scene. It may optionally pause in the background while an overlay scene (like a pause menu) sits on top.
+BEHAVIOR: Example behavior (not a requirement): loads when entered, runs its own logic while active, and cleans up or swaps when transitioning to another scene. It may optionally pause in the background while an overlay scene (like a pause menu) sits on top.
 RELATIONSHIPS: Belongs to a game; holds a game world, menu, HUD, camera, and active game objects; transitions triggered by events like win condition, loss condition, pause, or restart.
 NEEDS_TO_WORK: Scene loading/unloading, active scene tracking, and transition triggers between scenes.
 ASK_IF_UNCLEAR: Which screens do you want in the game (for example, just the playable level, or also a title screen, pause menu, and game-over screen)?
@@ -40,7 +40,7 @@ ALIASES: user | gamer | human player | participant
 GAME_CONTEXT: All games
 MEANING: The human (or external controller) interacting with the game through inputs, making choices, and experiencing win or loss outcomes.
 VISUAL: Has no in-world visual of their own unless represented by a player character, cursor, pointer, or vehicle.
-BEHAVIOR: Always provides input via devices such as a keyboard, mouse, or touchscreen and owns session progress like score, lives, or inventory. Multiple players may compete or cooperate on teams.
+BEHAVIOR: Example behavior (not a requirement): provides input via devices such as a keyboard, mouse, or touchscreen and owns session progress like score, lives, or inventory. Multiple players may compete or cooperate on teams.
 RELATIONSHIPS: Controls a player character, vehicle, or pointer; interacts with buttons, menus, and HUD; tracks score, lives, and objective progress.
 NEEDS_TO_WORK: Input reading mapped to actions, session/progress tracking, and feedback via visuals, HUD, and audio.
 ASK_IF_UNCLEAR: Is this a single-player game, or should multiple players be able to play together or against each other?
@@ -52,7 +52,7 @@ ALIASES: hero | avatar | main character | pc | protagonist
 GAME_CONTEXT: Action, platformer, RPG, adventure, shooter, and simulation games where the player embodies an actor
 MEANING: The specific in-world entity controlled directly by a player.
 VISUAL: Flexible across any genre and style—a cartoon jumper, top-down knight, 3D explorer, animal, robot, or simple colored shape.
-BEHAVIOR: Always responds to player input for movement or actions. It usually has a hitbox, collision, and health, and may carry an inventory, wear outfits or armor, use weapons, drive vehicles, or trigger animations.
+BEHAVIOR: Example behavior (not a requirement): responds to player input for movement or actions. It usually has a hitbox, collision, and health, and may carry an inventory, wear outfits or armor, use weapons, drive vehicles, or trigger animations.
 RELATIONSHIPS: Controlled by a player; is a game object belonging to a team; uses movement states, character body, sprite, and animation; interacts with world, items, allies, and enemies.
 NEEDS_TO_WORK: Input-to-action mapping, movement and collision handling, health/state tracking, and visual rendering/animation.
 ASK_IF_UNCLEAR: What should the player character be able to do (move, jump, attack, interact, drive), and what perspective should we see them from?
@@ -64,7 +64,7 @@ ALIASES: npc | townsperson | bot | ai character | background character
 GAME_CONTEXT: RPGs, adventures, life sims, strategy, and open-world games
 MEANING: Any character in the game world controlled by the computer rather than a human player.
 VISUAL: Varies with setting—shopkeepers, villagers, guards, wandering animals, quest givers, or neutral robots.
-BEHAVIOR: Always operates without direct human control. It may stand still, walk along paths, react to proximity, offer dialogue or trades, or act as a friendly ally or hostile enemy depending on its role.
+BEHAVIOR: Example behavior (not a requirement): operates without direct human control. It may stand still, walk along paths, react to proximity, offer dialogue or trades, or act as a friendly ally or hostile enemy depending on its role.
 RELATIONSHIPS: Is a game object; may overlap with ally or enemy depending on team; interacts with the player character via dialogue, triggers, or combat.
 NEEDS_TO_WORK: Computer-driven behavior or idle logic, optional pathing, collision/interaction radius, and optional dialogue or state rules.
 ASK_IF_UNCLEAR: Should this NPC just stand around and talk/trade, follow a routine, or behave like an ally or enemy?
@@ -76,7 +76,7 @@ ALIASES: teammate | companion | friendly unit | helper | sidekick | pet
 GAME_CONTEXT: Action, RPG, strategy, survival, and team-based games
 MEANING: A friendly character on the same team as the player who supports the player's objectives.
 VISUAL: Often distinguished from enemies via team colors, friendly icons, uniforms, or silhouette style.
-BEHAVIOR: Always aligns with the player's team. It may follow the player character, fight enemies, heal, gather resources, hold a position, or be invulnerable or damageable depending on game rules.
+BEHAVIOR: Example behavior (not a requirement): aligns with the player's team. It may follow the player character, fight enemies, heal, gather resources, hold a position, or be invulnerable or damageable depending on game rules.
 RELATIONSHIPS: Is an NPC (or another player in co-op) on the player's team; opposes enemies; may use weapons, armor, movement, and health.
 NEEDS_TO_WORK: Team identification, optional follow/assist AI, collision handling, and optional combat or support abilities.
 ASK_IF_UNCLEAR: Should this ally actively follow and fight alongside the player, or simply help with buffs, healing, or advice?
@@ -88,7 +88,7 @@ ALIASES: foe | monster | bad guy | villain | hostile npc | mob
 GAME_CONTEXT: Action, platformer, shooter, RPG, survival, tower defense, and strategy games
 MEANING: A hostile character controlled by the computer (or rival player) that opposes the player, allies, or objective.
 VISUAL: Styled to stand out as a threat—slimes, goblins, robots, rival soldiers, aliens, or high-contrast abstract hazards.
-BEHAVIOR: Always works against the player's goals. It usually moves via AI (patrol, chase, follow path), collides with targets, deals damage, and may have health so it can be defeated to award score or drop items.
+BEHAVIOR: Example behavior (not a requirement): works against the player's goals. It usually moves via AI (patrol, chase, follow path), collides with targets, deals damage, and may have health so it can be defeated to award score or drop items.
 RELATIONSHIPS: Belongs to an opposing team; interacts with player character, allies, weapons, projectiles, damage, health, score, and dropped items.
 NEEDS_TO_WORK: Automated movement/AI, collision and hitbox handling, attack or contact damage logic, health/defeat tracking, and optional spawning/drops.
 ASK_IF_UNCLEAR: How should this enemy behave—patrol an area, chase the player on sight, shoot from afar, or follow a fixed path?
@@ -100,7 +100,7 @@ ALIASES: faction | side | squad | group | allegiance
 GAME_CONTEXT: Strategy, shooter, sports, MOBA, tower defense, and RPG games
 MEANING: A label or grouping that defines which characters, units, or structures cooperate and which are hostile to one another.
 VISUAL: Often shown through matching colors, uniforms, flags, icons, or health bar colors.
-BEHAVIOR: Always determines friend-versus-foe rules—usually preventing friendly fire (or treating it differently), controlling which targets AI attacks, and tracking shared objectives or score.
+BEHAVIOR: Example behavior (not a requirement): determines friend-versus-foe rules—usually preventing friendly fire (or treating it differently), controlling which targets AI attacks, and tracking shared objectives or score.
 RELATIONSHIPS: Groups players, player characters, allies, enemies, and neutral NPCs; affects damage, collision filters, and win/loss conditions.
 NEEDS_TO_WORK: Team identifier on entities, faction lookup during targeting/damage, and optional shared score or objective tracking.
 ASK_IF_UNCLEAR: Should entities on the same team be unable to hurt each other, and are there only two sides or more (including neutral)?
@@ -112,7 +112,7 @@ ALIASES: entity | actor | object | game item | prefab instance
 GAME_CONTEXT: Nearly all 2D and 3D games
 MEANING: Any discrete thing that exists inside the game world—characters, items, walls, vehicles, projectiles, or invisible triggers.
 VISUAL: May have a visible sprite, model, or shape, or be completely invisible (like a trigger area or spawn point).
-BEHAVIOR: Always holds basic identity and spatial data (such as position, rotation, and scale) and can participate in updates and events. Optional behaviors include physics, collision, health, animation, or input control.
+BEHAVIOR: Example behavior (not a requirement): holds basic identity and spatial data (such as position, rotation, and scale) and can participate in updates and events. Optional behaviors include physics, collision, health, animation, or input control.
 RELATIONSHIPS: Lives inside a game world and game scene; parent concept for player characters, NPCs, obstacles, weapons, items, and vehicles.
 NEEDS_TO_WORK: Object lifecycle (create, update, destroy), transform data (position, rotation, scale), and optional behavior attachment.
 ASK_IF_UNCLEAR: Should this object just sit in the world visually, or should it move, collide, or react when interacted with?
@@ -124,7 +124,7 @@ ALIASES: mode | status | condition | phase | current state
 GAME_CONTEXT: All games and interactive systems
 MEANING: A named condition or set of values describing what the game, an object, or a character is currently doing (such as idle, running, jumping, paused, or locked).
 VISUAL: Often reflected through animation changes, color shifts, icons, or UI screens.
-BEHAVIOR: Always governs which actions and transitions are currently allowed. Changing state happens when an event or rule triggers (for example, pressing jump switches from standing to jumping).
+BEHAVIOR: Example behavior (not a requirement): governs which actions and transitions are currently allowed. Changing state happens when an event or rule triggers (for example, pressing jump switches from standing to jumping).
 RELATIONSHIPS: Belongs to a game, game scene, character, door, tile, or object; changes are driven by events and inputs; reflected by animations and HUD.
 NEEDS_TO_WORK: State storage per entity or game, rules for valid state transitions, and state-dependent behavior execution.
 ASK_IF_UNCLEAR: What distinct states should this thing have, and what triggers it to switch between them?
@@ -136,7 +136,7 @@ ALIASES: trigger | signal | action notice | game event | happening
 GAME_CONTEXT: All games
 MEANING: A specific moment when something happens in the game—such as a button click, collision, taking damage, collecting an item, or a timer finishing.
 VISUAL: Not visible directly, though its effects are often shown with particles, sound effects, UI popups, or state changes.
-BEHAVIOR: Always fires when its condition occurs and notifies any systems listening to it to react (updating score, playing sound, reducing health, opening a door, or ending the game).
+BEHAVIOR: Example behavior (not a requirement): fires when its condition occurs and notifies any systems listening to it to react (updating score, playing sound, reducing health, opening a door, or ending the game).
 RELATIONSHIPS: Connects inputs (key press, mouse click, tap), collisions, trigger areas, and timers to changes in state, health, score, sound effects, and scenes.
 NEEDS_TO_WORK: Event detection/dispatching and reactions/listeners linked to gameplay outcomes.
 ASK_IF_UNCLEAR: What should happen right when this event occurs (for example, play a sound, give points, open something, or spawn an object)?
@@ -148,7 +148,7 @@ ALIASES: location | spot | place | point | placement
 GAME_CONTEXT: All spatial 2D and 3D games
 MEANING: The exact spot where an object, character, or camera is located inside world space or screen space.
 VISUAL: Determines where a visual object appears on screen relative to everything else.
-BEHAVIOR: Always expressed using coordinates. Changing position over time creates movement; comparing two positions lets the game measure distance and direction.
+BEHAVIOR: Example behavior (not a requirement): expressed using coordinates. Changing position over time creates movement; comparing two positions lets the game measure distance and direction.
 RELATIONSHIPS: Defined by coordinates in world space or screen space; belongs to every game object, tile, grid cell, and camera.
 NEEDS_TO_WORK: Numeric coordinate storage (2D X/Y or 3D X/Y/Z) and updating position on movement or placement.
 ASK_IF_UNCLEAR: Should this object stay at a fixed position, snap to a grid cell, or move smoothly across the world?
@@ -160,7 +160,7 @@ ALIASES: coords | x y | x y z | vector | grid index
 GAME_CONTEXT: All 2D, 3D, and grid-based games
 MEANING: A set of numbers (such as X and Y in 2D, or X, Y, Z in 3D, or row/column on a grid) that precisely specify a location.
 VISUAL: Usually hidden during play, though sometimes shown on debug overlays, minimaps, or strategy grids.
-BEHAVIOR: Always provides exact math references for placement, movement, distance, collision, and camera positioning. Axis direction (such as whether Y points up or down) depends on the coordinate system.
+BEHAVIOR: Example behavior (not a requirement): provides exact math references for placement, movement, distance, collision, and camera positioning. Axis direction (such as whether Y points up or down) depends on the coordinate system.
 RELATIONSHIPS: Defines position, size, and direction in world space, screen space, or inside a grid.
 NEEDS_TO_WORK: Consistent numeric vector representation and conversion between world, screen, and grid coordinates when needed.
 ASK_IF_UNCLEAR: Are you thinking in smooth 2D pixels/units, 3D space, or grid rows and columns?
@@ -172,7 +172,7 @@ ALIASES: range | gap | spacing | reach | how far
 GAME_CONTEXT: All spatial games—especially combat, stealth, strategy, racing, and puzzles
 MEANING: The measured space between two positions, objects, or points.
 VISUAL: Usually invisible, though some games show range circles, dotted lines, or distance counters (like meters traveled).
-BEHAVIOR: Always calculated from two positions (straight-line, or grid-step distance in board/tile games). Used to check attack range, enemy detection radius, pickup reach, sound falloff, or score progress.
+BEHAVIOR: Example behavior (not a requirement): calculated from two positions (straight-line, or grid-step distance in board/tile games). Used to check attack range, enemy detection radius, pickup reach, sound falloff, or score progress.
 RELATIONSHIPS: Computed from positions and coordinates; used by weapons, enemies, trigger areas, cameras, and objectives.
 NEEDS_TO_WORK: Distance calculation between two points and comparison against range thresholds.
 ASK_IF_UNCLEAR: Should distance be measured straight-line through space or counted in grid tiles/steps?
@@ -184,7 +184,7 @@ ALIASES: heading | facing | aim | vector | orientation direction
 GAME_CONTEXT: All spatial games
 MEANING: Which way an object, character, movement, or attack is pointing or traveling (such as left, right, up, down, forward, or an angle).
 VISUAL: Shown by where a sprite faces, a rotated character model, a crosshair, or an arrow indicator.
-BEHAVIOR: Always guides velocity, aiming, raycasts, and one-way rules (like a one-way platform or facing cone). Can be restricted (2-way, 4-way, 8-way) or continuous (360-degree angle).
+BEHAVIOR: Example behavior (not a requirement): guides velocity, aiming, raycasts, and one-way rules (like a one-way platform or facing cone). Can be restricted (2-way, 4-way, 8-way) or continuous (360-degree angle).
 RELATIONSHIPS: Connected to rotation, position, coordinates, steering, melee attacks, ranged attacks, and projectiles.
 NEEDS_TO_WORK: Direction representation (cardinal label, angle, or normalized vector) and mapping inputs or targets to facing/movement direction.
 ASK_IF_UNCLEAR: Should movement or aiming be locked to 4/8 directions, or free in any 360-degree angle?
@@ -196,7 +196,7 @@ ALIASES: angle | tilt | spin | turning | facing angle
 GAME_CONTEXT: All 2D and 3D games involving turning, aiming, steering, or spinning
 MEANING: The angular orientation of an object around a center or axis.
 VISUAL: Turns a sprite, turret, vehicle, wheel, or 3D model to tilt or face a new angle.
-BEHAVIOR: Always adjusts how an object points and often affects its local forward direction and rotated hitbox. In 2D it is a single angle; in 3D it spans three axes (pitch, yaw, roll).
+BEHAVIOR: Example behavior (not a requirement): adjusts how an object points and often affects its local forward direction and rotated hitbox. In 2D it is a single angle; in 3D it spans three axes (pitch, yaw, roll).
 RELATIONSHIPS: Related to direction and steering; applied to game objects, wheels, turrets, cameras, and projectiles.
 NEEDS_TO_WORK: Angle storage, pivot point handling, and visual (and optional hitbox) rotation updates.
 ASK_IF_UNCLEAR: Should the object rotate smoothly toward where it moves or aims, snap to fixed angles, or simply flip left/right?
@@ -208,7 +208,7 @@ ALIASES: zoom factor | stretch | multiplier | resize | scaling
 GAME_CONTEXT: All 2D and 3D games
 MEANING: A multiplier that makes an object, sprite, UI element, or camera view larger or smaller relative to its original size.
 VISUAL: Enlarges, shrinks, stretches, or mirrors (with negative scale) sprites, models, and HUD elements.
-BEHAVIOR: Always changes rendered dimensions by a factor (for example, 2x size or 0.5x size) and may optionally resize hitboxes and collision shapes proportionally.
+BEHAVIOR: Example behavior (not a requirement): changes rendered dimensions by a factor (for example, 2x size or 0.5x size) and may optionally resize hitboxes and collision shapes proportionally.
 RELATIONSHIPS: Closely tied to size; applied to game objects, sprites, UI, and cameras.
 NEEDS_TO_WORK: Transform scale multipliers and consistent sync between visual scale and collision size when desired.
 ASK_IF_UNCLEAR: Should resizing change both the visual look and the collision hitbox, or only the visual appearance?
@@ -220,7 +220,7 @@ ALIASES: dimensions | width and height | extent | footprint | volume
 GAME_CONTEXT: All 2D, 3D, and grid-based games
 MEANING: The actual physical or visual dimensions of an object, tile, room, or screen (such as width and height in 2D, or width/height/depth in 3D).
 VISUAL: Determines how much space an object fills visually relative to characters, tiles, and the camera frame.
-BEHAVIOR: Always governs spatial footprint, spacing on a grid, bounding collision dimensions, and UI layout alignment.
+BEHAVIOR: Example behavior (not a requirement): governs spatial footprint, spacing on a grid, bounding collision dimensions, and UI layout alignment.
 RELATIONSHIPS: Works with scale, grid cell, hitbox, sprite, and screen space.
 NEEDS_TO_WORK: Dimension tracking (width/height or 3D bounds) and alignment with collision and grid spacing.
 ASK_IF_UNCLEAR: Should this object fit neatly inside one grid tile, or span multiple tiles or custom dimensions?
@@ -232,7 +232,7 @@ ALIASES: tile grid | board grid | matrix | map grid | cell layout
 GAME_CONTEXT: Farming, strategy, puzzle, board, RPG, sandbox, and city-building games
 MEANING: A structured lattice of evenly spaced rows and columns (or hexes) that organizes a game world, map, or inventory into discrete cells.
 VISUAL: Usually invisible in finished action games, or subtly outlined with lines, checkerboard shading, or placement highlights in strategy, puzzle, and building games.
-BEHAVIOR: Always maps row/column indices to world positions and lets the game look up what occupies each cell, check neighbors, snap placed objects, and compute grid-based pathfinding.
+BEHAVIOR: Example behavior (not a requirement): maps row/column indices to world positions and lets the game look up what occupies each cell, check neighbors, snap placed objects, and compute grid-based pathfinding.
 RELATIONSHIPS: Made of grid cells; holds tiles, building blocks, puzzle blocks, floor tiles, soil tiles, or inventory slots.
 NEEDS_TO_WORK: Cell size and dimensions, row/column lookup storage, neighbor queries, and world-to-grid coordinate conversion.
 ASK_IF_UNCLEAR: Do you want a square grid or a hex grid, and should players see the grid lines while playing?
@@ -244,7 +244,7 @@ ALIASES: cell | square | slot | grid space | matrix spot
 GAME_CONTEXT: Grid-based games, tilemaps, inventories, and building tools
 MEANING: A single discrete unit or compartment inside a grid.
 VISUAL: A single square, rectangle, or hexagon—often highlighted when hovered, selected, or valid for placement.
-BEHAVIOR: Always has a unique row/column index and can track whether it is empty, blocked, or occupied by a tile, object, character, or item.
+BEHAVIOR: Example behavior (not a requirement): has a unique row/column index and can track whether it is empty, blocked, or occupied by a tile, object, character, or item.
 RELATIONSHIPS: Belongs to a grid; hosts tiles, board-game tiles, soil tiles, blocks, or inventory items.
 NEEDS_TO_WORK: Per-cell occupancy/state storage, coordinate mapping, and optional hover/selection highlighting.
 ASK_IF_UNCLEAR: Can only one object occupy a grid cell at a time, or can things stack (like a floor tile plus a character)?
@@ -256,7 +256,7 @@ ALIASES: game space | map space | level space | world coordinates
 GAME_CONTEXT: Almost all 2D and 3D games, especially those with scrolling or cameras
 MEANING: The shared coordinate system of the entire game world, independent of what the player's screen is currently showing.
 VISUAL: Not seen directly as a box; only the portion captured by the camera is drawn on screen.
-BEHAVIOR: Always keeps objects positioned consistently relative to each other even when the camera moves, zooms, or rotates.
+BEHAVIOR: Example behavior (not a requirement): keeps objects positioned consistently relative to each other even when the camera moves, zooms, or rotates.
 RELATIONSHIPS: Contrasts with screen space; viewed through a camera; holds positions and coordinates for game objects, terrain, and projectiles.
 NEEDS_TO_WORK: Consistent global coordinate system and camera transform math to project world space onto screen space.
 ASK_IF_UNCLEAR: Should the entire world fit inside one screen, or be larger than the screen with a moving camera?
@@ -268,7 +268,7 @@ ALIASES: viewport space | ui space | display coordinates | window space
 GAME_CONTEXT: All games with a display window, HUD, or pointer input
 MEANING: The 2D coordinate system representing actual pixels or layout positions on the player's display screen, regardless of where the camera is looking.
 VISUAL: Where the HUD, health bar, score counter, menus, buttons, and cursor appear—staying pinned in place while the world scrolls underneath.
-BEHAVIOR: Always maps directly to display corners/edges (such as top-left or bottom-center) and adapts to screen resolution or aspect ratio.
+BEHAVIOR: Example behavior (not a requirement): maps directly to display corners/edges (such as top-left or bottom-center) and adapts to screen resolution or aspect ratio.
 RELATIONSHIPS: Contrasts with world space; anchors user interface, menus, HUD, buttons, and mouse/touch pointer positions.
 NEEDS_TO_WORK: Screen-anchored layout positioning and conversion to world space when clicking or tapping in-world objects.
 ASK_IF_UNCLEAR: Should this element stay locked to a corner of the screen, or move with the game world?
@@ -280,7 +280,7 @@ ALIASES: viewport | view | screen view | lens | follow cam
 GAME_CONTEXT: All 2D scrolling games and all 3D games
 MEANING: The virtual lens or window that decides which part of the game world is currently visible on the player's screen.
 VISUAL: Invisible itself, but defines framing, zoom level, angle (top-down, side-view, first-person, third-person), and visual effects like screen shake.
-BEHAVIOR: Always projects a region of world space onto screen space. It may stay fixed, smoothly follow the player character, clamp inside world boundaries, zoom in/out, look ahead in the movement direction, or shake on heavy hits.
+BEHAVIOR: Example behavior (not a requirement): projects a region of world space onto screen space. It may stay fixed, smoothly follow the player character, clamp inside world boundaries, zoom in/out, look ahead in the movement direction, or shake on heavy hits.
 RELATIONSHIPS: Views the game world; often follows a player character or vehicle; respects boundaries; transforms world space to screen space.
 NEEDS_TO_WORK: View transform (position, zoom, optional rotation), target following, and optional boundary clamping or screen shake.
 ASK_IF_UNCLEAR: Should the camera stay still, smoothly follow the player, or let the player move/rotate it manually?
@@ -292,7 +292,7 @@ ALIASES: terrain | earth | land | base surface | outdoor floor
 GAME_CONTEXT: Platformers, action, exploration, racing, survival, and strategy games
 MEANING: The primary outdoor or base supporting surface of the game world where characters, vehicles, obstacles, and buildings rest.
 VISUAL: Varies with theme and view—grass-topped dirt layers in side-scrollers, textured asphalt/grass planes in top-down, or rolling 3D hills and valleys.
-BEHAVIOR: Always prevents gravity-affected entities from falling indefinitely via solid collision. It may optionally vary in elevation (slopes, hills), provide surface friction (ice, mud, sand), or be diggable/deformable.
+BEHAVIOR: Example behavior (not a requirement): prevents gravity-affected entities from falling indefinitely via solid collision. It may optionally vary in elevation (slopes, hills), provide surface friction (ice, mud, sand), or be diggable/deformable.
 RELATIONSHIPS: Supports player characters, NPCs, vehicles, obstacles, buildings, and paths; pairs with floor indoors and walls vertically.
 NEEDS_TO_WORK: Supporting collision surface or terrain height queries, grounding checks, and visual tiling/rendering.
 ASK_IF_UNCLEAR: Should the ground be flat or have hills and slopes, and should different ground types affect movement speed?
@@ -304,7 +304,7 @@ ALIASES: indoor ground | room floor | bottom surface | decking | stage floor
 GAME_CONTEXT: Indoor levels, house builders, dungeon crawlers, RPGs, and multi-story buildings
 MEANING: The walkable horizontal surface inside a room, building, or enclosed level (or a numbered story in a multi-level building).
 VISUAL: Wood planks, ceramic squares, stone flagstones, carpet, or metal grating suited to the interior style.
-BEHAVIOR: Always supports walking and object placement inside a structure. In multi-story games, it may also separate vertical levels connected by stairs, ramps, or ladders.
+BEHAVIOR: Example behavior (not a requirement): supports walking and object placement inside a structure. In multi-story games, it may also separate vertical levels connected by stairs, ramps, or ladders.
 RELATIONSHIPS: Sits inside a room bounded by walls, doors, and windows; commonly composed of floor tiles.
 NEEDS_TO_WORK: Walkable surface definition, optional room/story layering, and visual rendering.
 ASK_IF_UNCLEAR: Is this a single flat indoor floor, or a building with multiple vertical floors players can climb between?
@@ -316,7 +316,7 @@ ALIASES: barrier | partition | brick wall | boundary wall | vertical blocker
 GAME_CONTEXT: Platformers, top-down adventures, mazes, shooters, house builders, and strategy games
 MEANING: A vertical solid barrier that blocks movement, divides rooms, or protects an area.
 VISUAL: Stone, brick, wood, hedge, concrete, metal, or stylized blocks depending on the camera angle and theme.
-BEHAVIOR: Always blocks movement via solid collision. Depending on the game, it may also block projectiles, block line of sight, allow wall-jumping or climbing, or take damage if destructible.
+BEHAVIOR: Example behavior (not a requirement): blocks movement via solid collision. Depending on the game, it may also block projectiles, block line of sight, allow wall-jumping or climbing, or take damage if destructible.
 RELATIONSHIPS: Connects with floor, ground, doors, windows, and other walls to form rooms or boundaries; interacts with collision and projectiles.
 NEEDS_TO_WORK: Solid collision blocking, placement/alignment, and optional projectile/sight blocking or destructibility.
 ASK_IF_UNCLEAR: Should this wall only block walking, or should it also block shots, hide what is behind it, or be breakable?
@@ -340,7 +340,7 @@ ALIASES: chamber | interior | house room | dungeon room | enclosure
 GAME_CONTEXT: Dungeon crawlers, house builders, RPGs, escape games, and metroidvanias
 MEANING: An enclosed interior space framed by walls and a floor, often serving a specific function or acting as a gameplay zone.
 VISUAL: A bounded space containing floor tiles, walls, doors, windows, furniture, lighting, or enemies.
-BEHAVIOR: Always groups a contained area logically and spatially. It may lock doors during combat, hide contents until explored (fog of war), trigger a camera pan when entered, or represent a functional zone (like a kitchen or boss room).
+BEHAVIOR: Example behavior (not a requirement): groups a contained area logically and spatially. It may lock doors during combat, hide contents until explored (fog of war), trigger a camera pan when entered, or represent a functional zone (like a kitchen or boss room).
 RELATIONSHIPS: Built from floor, walls, doors, and windows; sits inside a game world or building; contains game objects, NPCs, items, or triggers.
 NEEDS_TO_WORK: Enclosed area definition, entry/exit detection, and optional room-based camera, lighting, or encounter triggers.
 ASK_IF_UNCLEAR: Should entering a room shift the camera or reveal it dynamically, or is the whole layout visible at once?
@@ -352,7 +352,7 @@ ALIASES: gate | doorway | entrance | exit | portal door | hatch
 GAME_CONTEXT: Platformers, RPGs, dungeon crawlers, puzzle, escape, and house-building games
 MEANING: An interactive opening in a wall that controls passage between rooms, areas, or scenes.
 VISUAL: Wooden doors, iron gates, sliding sci-fi panels, archways, or locked padlocked doors shown open or closed.
-BEHAVIOR: Always switches between blocking and allowing passage (or teleports between linked scenes/rooms). It may start unlocked, require a key, trigger from a button/switch, close behind the player, or swing/slide with animation.
+BEHAVIOR: Example behavior (not a requirement): switches between blocking and allowing passage (or teleports between linked scenes/rooms). It may start unlocked, require a key, trigger from a button/switch, close behind the player, or swing/slide with animation.
 RELATIONSHIPS: Sits in a wall connecting two rooms or game scenes; may require a key item; reacts to player interaction or trigger areas.
 NEEDS_TO_WORK: Open/closed/locked state tracking, conditional collision toggling, interaction trigger, and optional scene or teleport linking.
 ASK_IF_UNCLEAR: Should the door open automatically when touched, need a button press, require a key, or load a new room/level?
@@ -364,7 +364,7 @@ ALIASES: glass pane | viewport window | wall opening | skylight
 GAME_CONTEXT: House builders, stealth, action, shooter, and atmospheric exploration games
 MEANING: An opening in a wall—often covered with transparent or breakable glass—that lets light or sight pass through.
 VISUAL: Framed square or arched glass panes showing outside scenery, reflections, or indoor light beams.
-BEHAVIOR: Always allows vision or visual transparency through a wall. It is often solid to characters (blocking walking), though in some games players can jump through, vault over, shoot through, or shatter the glass.
+BEHAVIOR: Example behavior (not a requirement): allows vision or visual transparency through a wall. It is often solid to characters (blocking walking), though in some games players can jump through, vault over, shoot through, or shatter the glass.
 RELATIONSHIPS: Mounted inside a wall inside a room; may be destructible (like a destructible block) or block/allow projectiles.
 NEEDS_TO_WORK: Wall placement, transparency rendering, and optional collision, breakability, or vault interaction.
 ASK_IF_UNCLEAR: Is this window purely decorative/see-through, or should players be able to break, shoot through, or climb through it?
@@ -376,7 +376,7 @@ ALIASES: blocker | barrier | hurdle | rock | prop hazard | roadblock
 GAME_CONTEXT: Endless runners, racing, platformers, shooters, and action games
 MEANING: Any object placed in the player's or vehicle's path that forces dodging, jumping, steering around, or breaking through.
 VISUAL: Rocks, logs, traffic cones, crates, fences, spikes, or pillars styled to match the environment.
-BEHAVIOR: Always impedes progress on contact—either by solid blocking, slowing movement, knocking back, damaging health, or ending a run depending on the game design.
+BEHAVIOR: Example behavior (not a requirement): impedes progress on contact—either by solid blocking, slowing movement, knocking back, damaging health, or ending a run depending on the game design.
 RELATIONSHIPS: Sits on ground, paths, or platforms; collides with player characters, enemies, and vehicles; may be static, moving, or destructible.
 NEEDS_TO_WORK: Collision detection, contact response (block, slow, bounce, or damage), and placement or spawning rules.
 ASK_IF_UNCLEAR: Should hitting this obstacle just stop or slow the player down, or should it deal damage or cause a game over?
@@ -388,7 +388,7 @@ ALIASES: border | world edge | invisible wall | map limit | out of bounds
 GAME_CONTEXT: All bounded 2D and 3D games
 MEANING: The invisible or visible outer limit defining where the playable game world ends.
 VISUAL: Can be completely invisible, or shown as cliffs, dense forests, fences, oceans, glowing energy walls, or the edges of the screen.
-BEHAVIOR: Always enforces what happens when an entity tries to leave the play area—commonly stopping movement, clamping position, bouncing back, wrapping around to the opposite side, or triggering damage/loss condition.
+BEHAVIOR: Example behavior (not a requirement): enforces what happens when an entity tries to leave the play area—commonly stopping movement, clamping position, bouncing back, wrapping around to the opposite side, or triggering damage/loss condition.
 RELATIONSHIPS: Encloses the game world and guides camera limits; interacts with player characters, vehicles, projectiles, and enemies.
 NEEDS_TO_WORK: Spatial bounds checking and chosen out-of-bounds rule (clamp, block, wrap, destroy, or lose).
 ASK_IF_UNCLEAR: What should happen at the edge of the map—stop the player, wrap around to the other side, or count as falling out/losing?
@@ -400,7 +400,7 @@ ALIASES: backdrop | skybox | scenery | far layer | bg
 GAME_CONTEXT: All 2D and 3D games
 MEANING: The non-interactive distant visual layer drawn behind the playable world to establish mood, theme, and depth.
 VISUAL: Solid colors, gradients, distant mountains, clouds, city skylines, stars, dungeon arches, or scrolling parallax layers.
-BEHAVIOR: Always renders behind active game objects without colliding with them. In scrolling 2D games, it may use parallax scrolling (moving slower than the foreground) to create depth.
+BEHAVIOR: Example behavior (not a requirement): renders behind active game objects without colliding with them. In scrolling 2D games, it may use parallax scrolling (moving slower than the foreground) to create depth.
 RELATIONSHIPS: Visually frames the game world behind ground, platforms, and characters; responds to camera movement if parallax or skybox is used.
 NEEDS_TO_WORK: Layered rendering order behind foreground objects and optional parallax scrolling or skybox rotation.
 ASK_IF_UNCLEAR: Should the background be a simple color/gradient, a static picture, or layered scenery that scrolls slowly behind the action?
@@ -412,7 +412,7 @@ ALIASES: liquid | pond | river | ocean | lake | pool | sea
 GAME_CONTEXT: Platformers, adventures, RPGs, farming, survival, and racing games
 MEANING: A liquid environmental zone whose gameplay rules differ greatly depending on the game genre.
 VISUAL: Blue, teal, or stylized translucent liquid with optional ripples, waves, foam, reflections, or surface shimmer.
-BEHAVIOR: Always behaves differently from dry ground—depending on the game it may slow movement, allow swimming (with optional oxygen/breath timer), act as an impassable barrier, hydrate soil tiles, push objects with a current, or deal damage/instant defeat (like deep pits).
+BEHAVIOR: Example behavior (not a requirement): behaves differently from dry ground—depending on the game it may slow movement, allow swimming (with optional oxygen/breath timer), act as an impassable barrier, hydrate soil tiles, push objects with a current, or deal damage/instant defeat (like deep pits).
 RELATIONSHIPS: Sits inside the game world alongside ground and walls; interacts with player characters, vehicles, swimming state, and sometimes water tiles.
 NEEDS_TO_WORK: Overlap/zone detection, custom physics or state switch (slow, swim, float, block, or hazard), and animated/translucent rendering.
 ASK_IF_UNCLEAR: In your game, should water be something the player can swim in, a slowing puddle, an impassable wall, or deadly like a pit?
@@ -424,7 +424,7 @@ ALIASES: magma | molten rock | fire pit | deadly liquid | hot pool
 GAME_CONTEXT: Platformers, action-adventure, dungeon crawlers, survival, and sandbox games
 MEANING: A hazardous molten liquid that typically deals heavy damage or causes instant defeat on contact.
 VISUAL: Bright glowing orange, red, and yellow liquid with dark crust patches, rising bubbles, glow, or embers.
-BEHAVIOR: Always acts as a severe hazard on overlap or contact—usually dealing high damage over time, triggering instant death/loss condition, knocking the character upward/back, or lighting entities on fire.
+BEHAVIOR: Example behavior (not a requirement): acts as a severe hazard on overlap or contact—usually dealing high damage over time, triggering instant death/loss condition, knocking the character upward/back, or lighting entities on fire.
 RELATIONSHIPS: Contrasts with dry ground and water; interacts via collision/trigger areas with health, damage, status conditions, and respawn/loss conditions.
 NEEDS_TO_WORK: Hazard overlap detection, damage-over-time or instant defeat rule, and bright animated visual feedback.
 ASK_IF_UNCLEAR: Should touching lava kill the player instantly, or drain health quickly while letting them jump back out?
@@ -436,7 +436,7 @@ ALIASES: tile | square | map piece | grid square | cell block
 GAME_CONTEXT: Tile-based 2D and isometric games across many genres
 MEANING: A reusable, uniform square (or hex) building piece snapped into a grid to build maps, levels, floors, or boards cleanly and efficiently.
 VISUAL: A small image or flat textured shape from a tileset matching the game's art style (pixel art, painted, flat vector, or 3D).
-BEHAVIOR: Always occupies a cell inside a grid and draws at that cell's coordinates. Depending on its specific type, it may be walkable, solid, interactive, decorative, or animated.
+BEHAVIOR: Example behavior (not a requirement): occupies a cell inside a grid and draws at that cell's coordinates. Depending on its specific type, it may be walkable, solid, interactive, decorative, or animated.
 RELATIONSHIPS: Parent concept for soil tile, floor tile, ground tile, wall tile, map tile, board-game tile, path tile, and water tile; lives inside a grid cell.
 NEEDS_TO_WORK: Tilemap/grid storage, tileset visual rendering, and per-tile type properties.
 ASK_IF_UNCLEAR: What role should this tile play—decoration, walkable floor, solid wall, farming soil, or a board-game space?
@@ -448,7 +448,7 @@ ALIASES: dirt plot | crop square | planting tile | farm bed | tilled soil
 GAME_CONTEXT: Farming, gardening, and life-simulation games
 MEANING: A grid cell of earth that tracks preparation and moisture states so crops or plants can grow on it.
 VISUAL: Changes appearance by state—dry brown dirt, furrowed tilled lines, dark damp watered soil, or covered by crops/weeds.
-BEHAVIOR: Always stores its farming state inside the grid. Players interact with it using tools or seeds to till, plant, water, fertilize, and harvest; it may dry out over time or grow weeds if left empty.
+BEHAVIOR: Example behavior (not a requirement): stores its farming state inside the grid. Players interact with it using tools or seeds to till, plant, water, fertilize, and harvest; it may dry out over time or grow weeds if left empty.
 RELATIONSHIPS: Specialization of tile; part of a grid and ground; interacted with by player character, items (tools/seeds), and crops.
 NEEDS_TO_WORK: Per-tile state machine, visual state swapping, targeted tile interaction, and optional time-based drying/growth.
 ASK_IF_UNCLEAR: Should players need to till and water the soil before planting, or just click to plant directly?
@@ -460,9 +460,9 @@ ALIASES: indoor tile | room tile | flooring | wood tile | carpet square
 GAME_CONTEXT: House-building, interior design, life-sim, and base-building games
 MEANING: A placeable interior surface piece that players pick, swap, or arrange to decorate and cover a room's floor.
 VISUAL: Wood planks, ceramic kitchen squares, marble, tatami, rugs, or patterned tiles viewed from top-down, isometric, or 3D.
-BEHAVIOR: Always forms a walkable indoor surface and lets furniture sit on top. Usually swappable or removable during building mode; may optionally affect footstep sounds or value/style scores.
+BEHAVIOR: Example behavior (not a requirement): forms a walkable indoor surface and lets furniture sit on top. Usually swappable or removable during building mode; may optionally affect footstep sounds or value/style scores.
 RELATIONSHIPS: Specialization of tile; composes a floor inside a room; connects to walls and furniture items.
-NEEDS_TO_WORK: Grid placement/replacement in build mode, tileset variety selection, and walkable layer rendering.
+NEEDS_TO_WORK: A visible floor surface and the intended movement/collision rules. Optional: build-mode placement or replacement, multiple styles, furniture support, and footstep sounds.
 ASK_IF_UNCLEAR: Should players be able to buy, swap, and paint these floor tiles during play, or are they fixed by the level?
 === END DEFINITION
 
@@ -472,7 +472,7 @@ ALIASES: terrain tile | grass tile | dirt block | floor block | stage tile
 GAME_CONTEXT: 2D tile-based side-scrolling platformers
 MEANING: A solid terrain tile assembled in rows and layers to form walkable ground, hills, and thick platforms.
 VISUAL: Styled edge-aware tiles—grassy top edges, dirt centers, rocky undersides, and corner caps matching the biome.
-BEHAVIOR: Always blocks movement solidly from all sides (or top/sides depending on layout) so characters can stand on top and jump between gaps. Usually immovable and indestructible unless explicitly made breakable.
+BEHAVIOR: Example behavior (not a requirement): blocks movement solidly from all sides (or top/sides depending on layout) so characters can stand on top and jump between gaps. Usually immovable and indestructible unless explicitly made breakable.
 RELATIONSHIPS: Specialization of tile; composes ground and fixed platforms; interacts with collision, player character, and enemies.
 NEEDS_TO_WORK: Grid-aligned solid collision, tilemap rendering, and optional auto-tiling for clean edges/corners.
 ASK_IF_UNCLEAR: Should the ground tiles stay fixed and indestructible, or should players be able to dig or break them?
@@ -484,7 +484,7 @@ ALIASES: brick tile | solid wall square | maze wall | dungeon wall
 GAME_CONTEXT: Top-down RPGs, mazes, dungeon crawlers, shooters, and strategy games
 MEANING: A solid grid cell forming impenetrable walls, maze corridors, or room borders.
 VISUAL: Raised bricks, stone blocks, hedges, cliffs, or dark outlines drawn with height or shading so players clearly read them as blocking.
-BEHAVIOR: Always blocks movement through solid collision and usually blocks projectiles and line of sight. May optionally be destructible (turning into a floor tile when broken) or reveal secrets.
+BEHAVIOR: Example behavior (not a requirement): blocks movement through solid collision and usually blocks projectiles and line of sight. May optionally be destructible (turning into a floor tile when broken) or reveal secrets.
 RELATIONSHIPS: Specialization of tile; forms walls around rooms and paths; collides with characters and projectiles.
 NEEDS_TO_WORK: Grid-based solid collision flags, visual rendering, and optional sight/projectile blocking.
 ASK_IF_UNCLEAR: Should these wall tiles block bullets and vision too, or only block character movement?
@@ -496,7 +496,7 @@ ALIASES: overworld tile | world tile | terrain hex | biome square
 GAME_CONTEXT: Strategy games, RPG overworlds, exploration maps, and 4X games
 MEANING: A macro-scale terrain cell representing an entire region type—like forest, desert, mountain, plains, or city—on a larger map.
 VISUAL: Simplified iconic art viewed from high overhead or angled 3D (trees, dunes, peaks, grasslands, towns).
-BEHAVIOR: Always describes terrain properties for units moving through or occupying it—such as movement cost, defense bonus, passability, resource yield, or random encounter chance.
+BEHAVIOR: Example behavior (not a requirement): describes terrain properties for units moving through or occupying it—such as movement cost, defense bonus, passability, resource yield, or random encounter chance.
 RELATIONSHIPS: Specialization of tile; forms a large grid world map; interacts with teams, units, paths, and objectives.
 NEEDS_TO_WORK: Per-tile terrain metadata, movement cost/passability rules, and map rendering with optional fog of war.
 ASK_IF_UNCLEAR: Should different map tile types change how fast units move or give bonuses like defense or resources?
@@ -508,7 +508,7 @@ ALIASES: board space | space | board square | hex space | playing square
 GAME_CONTEXT: Board games, turn-based tabletop games, and party games
 MEANING: A discrete numbered, colored, or icon-marked space where playing pieces stand and special turn rules trigger.
 VISUAL: Distinct bordered squares, circles, or hexagons arranged in a loop, track, or grid with icons, numbers, or colors.
-BEHAVIOR: Always links to neighboring spaces for valid turns and tracks occupying tokens. Landing on or passing it may award/deduct currency or score, trigger mini-events, skip a turn, or grant an item.
+BEHAVIOR: Example behavior (not a requirement): links to neighboring spaces for valid turns and tracks occupying tokens. Landing on or passing it may award/deduct currency or score, trigger mini-events, skip a turn, or grant an item.
 RELATIONSHIPS: Specialization of tile; connected in a board layout; holds player pieces/tokens; triggers events, score, currency, or win/loss rules.
 NEEDS_TO_WORK: Node/adjacency connections, turn-based piece placement, and landing/passing event triggers.
 ASK_IF_UNCLEAR: Are the board tiles arranged in a loop/track (like a race board) or a full grid, and what special spaces do you want?
@@ -520,7 +520,7 @@ ALIASES: road tile | track tile | lane square | walkway tile
 GAME_CONTEXT: Tower defense, top-down RPGs, city builders, and tile-based racing or puzzle games
 MEANING: A tile specifically marking walkable roads, trails, or enemy routes across a map.
 VISUAL: Cobblestones, dirt paths, asphalt lanes, or arrow-marked walkways with auto-connected corners and intersections.
-BEHAVIOR: Always represents travelable ground. In tower defense it usually blocks tower placement while guiding enemy waves; in city builders it boosts travel speed or connects buildings.
+BEHAVIOR: Example behavior (not a requirement): represents travelable ground. In tower defense it usually blocks tower placement while guiding enemy waves; in city builders it boosts travel speed or connects buildings.
 RELATIONSHIPS: Specialization of tile; connects together to form a path; contrasts with wall tiles and buildable ground.
 NEEDS_TO_WORK: Route/connectivity flags, visual tiling, and optional pathfinding priority or placement restrictions.
 ASK_IF_UNCLEAR: Is this path just for looks and easy walking, or should enemies follow it while players are blocked from building on it?
@@ -532,7 +532,7 @@ ALIASES: river tile | sea tile | pond square | ocean cell
 GAME_CONTEXT: Top-down RPGs, farming, strategy, puzzle, and tile-based adventure games
 MEANING: A single grid cell filled with water that applies liquid rules to that specific square.
 VISUAL: Blue/teal tile, often animated with drifting ripples, shoreline edges where it meets land, or foam.
-BEHAVIOR: Always marks that grid cell as water—which may block walking, allow swimming/boats, slow movement, supply hydration to nearby soil tiles, or act as a hazard depending on the game.
+BEHAVIOR: Example behavior (not a requirement): marks that grid cell as water—which may block walking, allow swimming/boats, slow movement, supply hydration to nearby soil tiles, or act as a hazard depending on the game.
 RELATIONSHIPS: Specialization of tile and tile-based version of water; borders ground tiles, path tiles, or bridges.
 NEEDS_TO_WORK: Liquid tile flag, per-tile rule handling (block, swim, slow, or hazard), and optional animated/shoreline visuals.
 ASK_IF_UNCLEAR: Should water tiles block characters like a wall, require swimming/a boat, or hurt the player?
@@ -544,7 +544,7 @@ ALIASES: voxel | crafting block | cube | build block | material block
 GAME_CONTEXT: Sandbox, voxel, survival crafting, and creative construction games
 MEANING: A modular placeable and removable block players use to build structures, walls, bridges, or terrain freely.
 VISUAL: Cubes in 3D or squares in 2D textured as wood, stone, brick, dirt, glass, or metal.
-BEHAVIOR: Always snaps to a grid cell, supports solid collision (unless non-solid/decorative), and can usually be placed or broken by the player. Breaking it may drop a matching item pickup or resource.
+BEHAVIOR: Example behavior (not a requirement): snaps to a grid cell, supports solid collision (unless non-solid/decorative), and can usually be placed or broken by the player. Breaking it may drop a matching item pickup or resource.
 RELATIONSHIPS: Can form ground, walls, platforms, or rooms; converts into an item/resource when mined; interacts with inventory and tools.
 NEEDS_TO_WORK: Dynamic grid add/remove, material/type catalog, collision refresh on edit, and optional item-drop linking.
 ASK_IF_UNCLEAR: Should players need to gather blocks before placing them, or can they place unlimited blocks freely?
@@ -556,7 +556,7 @@ ALIASES: breakable block | fragile crate | cracked brick | smash block
 GAME_CONTEXT: Platformers, action-adventure, arcade, puzzle, and sandbox games
 MEANING: A solid block designed to break, shatter, or disappear when hit by attacks, explosions, bumps, or tools.
 VISUAL: Often visually hinted with cracks, lighter coloring, question marks, or wooden crate seams so players know it can break.
-BEHAVIOR: Always acts solid until its hit count or health reaches zero, then destroys itself. On breaking, it may award score, drop a collectible/item, open a secret path, or trigger particle effects and sound.
+BEHAVIOR: Example behavior (not a requirement): acts solid until its hit count or health reaches zero, then destroys itself. On breaking, it may award score, drop a collectible/item, open a secret path, or trigger particle effects and sound.
 RELATIONSHIPS: Combines solid object and health/damage concepts; may drop items or resources; awards score.
 NEEDS_TO_WORK: Hit/damage detection, destruction state/animation, collision removal when broken, and optional loot/reward spawning.
 ASK_IF_UNCLEAR: How should this block break—in one hit from any attack/bump, with a specific tool, or after taking multiple hits?
@@ -568,7 +568,7 @@ ALIASES: drop block | tetromino | stacking piece | gravity piece
 GAME_CONTEXT: Falling-block arcade puzzles, match puzzles, and stacking games
 MEANING: A block or multi-block shape that descends down a board under steady gravity while the player shifts, rotates, or stacks it.
 VISUAL: Bright, high-contrast solid colors or glowing geometric shapes arranged on a vertical playfield grid.
-BEHAVIOR: Always falls step-by-step or smoothly until hitting the bottom or resting on previously placed blocks, then locks in place. Often completes rows or color matches to clear lines and increase score; stacking to the top usually triggers a loss condition.
+BEHAVIOR: Example behavior (not a requirement): falls step-by-step or smoothly until hitting the bottom or resting on previously placed blocks, then locks in place. Often completes rows or color matches to clear lines and increase score; stacking to the top usually triggers a loss condition.
 RELATIONSHIPS: Moves inside a grid; interacts with keyboard/touch controls, score, speed progression, and loss condition.
 NEEDS_TO_WORK: Vertical playfield grid, timed downward drop, player shift/rotate input, lock-on-land logic, line/match clearing, and top-out detection.
 ASK_IF_UNCLEAR: Do you want classic rotating multi-tile shapes that clear full lines, or single colored blocks that match 3+ in a row?
@@ -580,7 +580,7 @@ ALIASES: static platform | solid ledge | immovable stage | stationary platform
 GAME_CONTEXT: 2D and 3D platformers, action-adventure, and vertical climbers
 MEANING: A raised, permanently anchored surface that never moves and supports characters standing on top.
 VISUAL: Stone ledges, floating islands, steel beams, wooden planks, or stylized blocks matching the level theme.
-BEHAVIOR: Always stays at its placed position and blocks movement via solid collision from all directions (unless paired with one-way rules). Characters land and stand safely on its top face.
+BEHAVIOR: Example behavior (not a requirement): stays at its placed position and blocks movement via solid collision from all directions (unless paired with one-way rules). Characters land and stand safely on its top face.
 RELATIONSHIPS: Part of platforms/traversal; works with ground, jumping, falling, standing, and collision.
 NEEDS_TO_WORK: Static solid collision bounds, gravity/standing detection, and level layout placement.
 ASK_IF_UNCLEAR: Should the player be blocked from underneath this platform, or able to jump up through it?
@@ -592,7 +592,7 @@ ALIASES: sliding platform | elevator | lift | traveling ledge | mover
 GAME_CONTEXT: 2D and 3D platformers, puzzle, and action-adventure games
 MEANING: An elevated surface that travels back and forth or along a set path while carrying standing characters with it.
 VISUAL: Platform styled with rails, pulleys, glowing trim, gears, or arrows hinting at movement direction.
-BEHAVIOR: Always moves along a defined path (horizontal, vertical, loop, or waypoints) and carries any entity standing on top without letting it slip off. May wait briefly at endpoints or activate only when stepped on or triggered by a switch.
+BEHAVIOR: Example behavior (not a requirement): moves along a defined path (horizontal, vertical, loop, or waypoints) and carries any entity standing on top without letting it slip off. May wait briefly at endpoints or activate only when stepped on or triggered by a switch.
 RELATIONSHIPS: Extends fixed platform; connects to collision, standing, movement, and trigger events.
 NEEDS_TO_WORK: Waypoint/path motion over time, moving collision body updates, and passenger carry synchronization.
 ASK_IF_UNCLEAR: Should this platform move continuously by itself, or only start moving when the player steps on it or flips a switch?
@@ -604,7 +604,7 @@ ALIASES: jump-through platform | passthrough ledge | drop-through platform | thi
 GAME_CONTEXT: 2D side-scrolling platformers, fighting games, and vertical climbers
 MEANING: A thin elevated platform that lets characters jump up through it from below while catching them solidly when falling from above.
 VISUAL: Usually thinner or visually lighter than solid platforms—scaffolding, thin boards, clouds, or dashed bars.
-BEHAVIOR: Always disables collision from below and enables top-surface collision when a falling entity crosses downward past its top edge. May optionally let the player press down (or down + jump) to drop back through it.
+BEHAVIOR: Example behavior (not a requirement): disables collision from below and enables top-surface collision when a falling entity crosses downward past its top edge. May optionally let the player press down (or down + jump) to drop back through it.
 RELATIONSHIPS: Specialized platform; relies on collision, jumping, falling, and standing.
 NEEDS_TO_WORK: Directional (top-only) collision check, grounded state support, and optional drop-through input.
 ASK_IF_UNCLEAR: Should the player also be able to drop back down through it by pressing down?
@@ -616,7 +616,7 @@ ALIASES: vanishing platform | timed platform | disappearing ledge | blinking blo
 GAME_CONTEXT: Platformers, obstacle courses, and timing-based action games
 MEANING: A platform that appears and disappears on a timer or vanishes shortly after being used, forcing quick movement.
 VISUAL: Often translucent, shimmering, blinking, cracked, or styled with countdown bars/lights to warn players before it vanishes.
-BEHAVIOR: Always cycles between solid/visible and gone/non-solid—either on a repeating rhythm or triggered once stepped on. Usually gives a short warning flash/shake before disappearing and may optionally respawn after a few seconds.
+BEHAVIOR: Example behavior (not a requirement): cycles between solid/visible and gone/non-solid—either on a repeating rhythm or triggered once stepped on. Usually gives a short warning flash/shake before disappearing and may optionally respawn after a few seconds.
 RELATIONSHIPS: Specialized platform; uses state, timer, collision toggling, and optional audio/visual warning cues.
 NEEDS_TO_WORK: Visible/solid state toggling, timer countdowns, warning feedback, and optional respawn cycle.
 ASK_IF_UNCLEAR: Should this platform disappear shortly after you step on it, or blink on and off on a steady timer?
@@ -628,7 +628,7 @@ ALIASES: crumbling platform | collapsing ledge | drop bridge | unstable floor
 GAME_CONTEXT: 2D and 3D platformers and adventure games
 MEANING: A platform that stays still until a character stands on it, then shakes briefly and plunges downward under gravity.
 VISUAL: Loose stones, cracked wooden ledges, hanging bridges, or unstable metal plates that rattle and drop dust when stepped on.
-BEHAVIOR: Always detects weight/landing from above, plays a brief delay/warning shake, then switches to falling downward (removing support). It may optionally break at the bottom or respawn at its original position after a cooldown.
+BEHAVIOR: Example behavior (not a requirement): detects weight/landing from above, plays a brief delay/warning shake, then switches to falling downward (removing support). It may optionally break at the bottom or respawn at its original position after a cooldown.
 RELATIONSHIPS: Specialized platform; combines temporary platform, gravity/falling, timer, collision, and standing.
 NEEDS_TO_WORK: Landing trigger, delay timer with visual warning, dynamic downward falling state, and optional respawn/reset.
 ASK_IF_UNCLEAR: Should the falling platform come back after a few seconds, or stay gone for the rest of the level?
@@ -640,7 +640,7 @@ ALIASES: spring pad | trampoline | jump pad | bounce pad | mushroom bounce
 GAME_CONTEXT: Platformers, endless climbers, arcade games, and 3D obstacle courses
 MEANING: A surface that automatically launches characters or objects high into the air when landed on.
 VISUAL: Coiled springs, trampolines, glowing energy pads, elastic webs, or cartoon bouncy mushrooms that squash and stretch.
-BEHAVIOR: Always detects contact from above (or along a facing axis) and applies a strong upward/directional bounce velocity. May bounce higher if the player holds jump, play a boing sound effect, and trigger a spring animation.
+BEHAVIOR: Example behavior (not a requirement): detects contact from above (or along a facing axis) and applies a strong upward/directional bounce velocity. May bounce higher if the player holds jump, play a boing sound effect, and trigger a spring animation.
 RELATIONSHIPS: Specialized platform; modifies jumping/falling velocity via collision; triggers sound effect and animation.
 NEEDS_TO_WORK: Contact detection, instant upward/directional velocity impulse, and visual squash/spring feedback.
 ASK_IF_UNCLEAR: Should the bounce always launch to the same height, or jump higher if the player holds the jump button?
@@ -652,7 +652,7 @@ ALIASES: angled surface | incline | downhill platform | hillside ledge
 GAME_CONTEXT: 2D/3D platformers, physics racers, and skateboarding/snowboarding games
 MEANING: An angled walkable or drivable surface connecting lower and higher elevations smoothly without steps.
 VISUAL: Angled grass hills, wooden wedges, diagonal stone ramps, or tilted metal girders.
-BEHAVIOR: Always adjusts entity vertical height smoothly as they move horizontally along its incline. Depending on game feel, gravity may slow uphill climbs, speed up downhill runs, or let characters slide when crouching.
+BEHAVIOR: Example behavior (not a requirement): adjusts entity vertical height smoothly as they move horizontally along its incline. Depending on game feel, gravity may slow uphill climbs, speed up downhill runs, or let characters slide when crouching.
 RELATIONSHIPS: Connects ground and higher platforms; related to ramp; interacts with movement, standing, speed, and collision.
 NEEDS_TO_WORK: Angled/diagonal collision math, smooth height snapping (preventing bouncing down slopes), and optional slope speed/slide modifiers.
 ASK_IF_UNCLEAR: Should slopes feel purely walkable, or should players gain speed sliding downhill?
@@ -664,7 +664,7 @@ ALIASES: climbing ladder | rope ladder | rungs | climbable wall
 GAME_CONTEXT: 2D side-scrollers, dungeon crawlers, survival, and 3D exploration games
 MEANING: A vertical climbable structure connecting different heights so characters can move straight up and down between floors or platforms.
 VISUAL: Wooden or metal rungs, hanging ropes, vines, or industrial shafts mounted vertically.
-BEHAVIOR: Always allows entering a climbing state on overlap + up/down input. While climbing, gravity is suspended so the character moves vertically; jumping off or reaching the top/bottom exits climbing.
+BEHAVIOR: Example behavior (not a requirement): allows entering a climbing state on overlap + up/down input. While climbing, gravity is suspended so the character moves vertically; jumping off or reaching the top/bottom exits climbing.
 RELATIONSHIPS: Connects lower ground/floor to upper platforms or ledges; activates climbing state and disables normal falling.
 NEEDS_TO_WORK: Overlap/trigger detection, gravity override while climbing, vertical up/down input handling, and clean top/bottom dismount.
 ASK_IF_UNCLEAR: Can players jump sideways off the ladder at any time, or only get off at the top and bottom?
@@ -688,7 +688,7 @@ ALIASES: footbridge | crossing | overpass | wooden bridge | plank bridge
 GAME_CONTEXT: RPGs, platformers, strategy, survival, and puzzle games
 MEANING: A walkable span built across water, lava, gaps, or lower terrain so characters or vehicles can cross safely.
 VISUAL: Wooden planks, rope suspensions, stone arches, or steel girders spanning an opening.
-BEHAVIOR: Always provides safe solid passage above a hazard or impassable area. In some games it is fixed, while in others it can be raised/lowered by switches, built from resources, or collapse/break after crossing.
+BEHAVIOR: Example behavior (not a requirement): provides safe solid passage above a hazard or impassable area. In some games it is fixed, while in others it can be raised/lowered by switches, built from resources, or collapse/break after crossing.
 RELATIONSHIPS: Spans water, lava, or gaps between ground areas; may use path tiles, collision layering, or temporary/falling platform behaviors.
 NEEDS_TO_WORK: Safe surface collision overriding underlying hazard/water rules, plus optional switch, build, or collapse states.
 ASK_IF_UNCLEAR: Is this bridge always safe to cross, or should it be raised with a switch, built by the player, or break behind them?
@@ -700,7 +700,7 @@ ALIASES: jump ramp | launch ramp | driveway ramp | vehicle slope
 GAME_CONTEXT: Racing, vehicle stunt, 3D action, and wheelchair/accessible building games
 MEANING: An inclined plane used to smoothly bridge elevation changes or launch vehicles and moving characters into the air.
 VISUAL: Angled concrete, metal, wooden, or earthen wedge often painted with chevrons or stripes in stunt/racing games.
-BEHAVIOR: Always guides moving entities smoothly upward along its angle. At speed, reaching its top edge can launch characters or vehicles into a jump/airborne arc.
+BEHAVIOR: Example behavior (not a requirement): guides moving entities smoothly upward along its angle. At speed, reaching its top edge can launch characters or vehicles into a jump/airborne arc.
 RELATIONSHIPS: Similar to sloped platform; interacts with vehicles, cars, speed, jumping, and gravity/falling.
 NEEDS_TO_WORK: Smooth angled collision surface, speed-to-angle preservation on exit, and airtime physics if launching.
 ASK_IF_UNCLEAR: Is this ramp just for walking/driving smoothly to a higher level, or for launching vehicles into jumps?
@@ -712,7 +712,7 @@ ALIASES: cliff edge | overhang | lip | platform edge | handhold
 GAME_CONTEXT: 2D and 3D platformers, climbing, and action-adventure games
 MEANING: The narrow protruding edge of a platform, wall, or cliff that players stand on, avoid falling off, or grab onto during climbs.
 VISUAL: Visually accented edge on rock faces, buildings, or platform rims showing where solid ground ends.
-BEHAVIOR: Always marks the boundary between grounded support and falling into open space. In some games, jumping near a ledge allows automatic ledge-grabbing or mantling up onto the top surface.
+BEHAVIOR: Example behavior (not a requirement): marks the boundary between grounded support and falling into open space. In some games, jumping near a ledge allows automatic ledge-grabbing or mantling up onto the top surface.
 RELATIONSHIPS: Edge of ground, walls, or platforms; interacts with standing, jumping, falling, and climbing.
 NEEDS_TO_WORK: Accurate edge/corner collision, and optional ledge-grab trigger and mantle-up animation/movement.
 ASK_IF_UNCLEAR: Should players be able to grab and pull themselves up onto ledges, or simply land on top of them?
@@ -724,7 +724,7 @@ ALIASES: idle | grounded | resting | still | on ground
 GAME_CONTEXT: All character-based games
 MEANING: The default resting state where a character is upright, supported by ground or a platform, and not currently moving horizontally or vertically.
 VISUAL: Upright idle pose, often with subtle breathing, blinking, or gentle sway animation.
-BEHAVIOR: Always marks the character as grounded (enabling jumps or ground-only attacks) with zero horizontal movement velocity. Transitions cleanly into walking, running, jumping, crouching, or attacking on input.
+BEHAVIOR: Example behavior (not a requirement): marks the character as grounded (enabling jumps or ground-only attacks) with zero horizontal movement velocity. Transitions cleanly into walking, running, jumping, crouching, or attacking on input.
 RELATIONSHIPS: Part of character states and movement; requires ground, floor, or platform support; linked to idle animation.
 NEEDS_TO_WORK: Grounded check flag, zero-velocity idle state, and transitions to active movement/action states.
 ASK_IF_UNCLEAR: Should standing trigger a special idle animation or slowly recover health/stamina if the player stays still?
@@ -736,7 +736,7 @@ ALIASES: walk | strolling | pacing | moving normally
 GAME_CONTEXT: Almost all character-based 2D and 3D games
 MEANING: Standard, steady ground movement along a surface at a base controlled speed.
 VISUAL: Looping stride or step animation facing the movement direction (with optional footsteps/dust puffs).
-BEHAVIOR: Always moves the character across ground or floor at its default speed while staying grounded. Usually allows stopping quickly, turning easily, and transitioning into running, jumping, or attacking.
+BEHAVIOR: Example behavior (not a requirement): moves the character across ground or floor at its default speed while staying grounded. Usually allows stopping quickly, turning easily, and transitioning into running, jumping, or attacking.
 RELATIONSHIPS: Part of character movement; contrasts with running and crouching; uses speed, direction, and walking animation.
 NEEDS_TO_WORK: Input-driven velocity at base speed, facing direction update, collision resolution, and walk animation switching.
 ASK_IF_UNCLEAR: Should walking be the character's default speed, with a separate sprint button for running?
@@ -748,7 +748,7 @@ ALIASES: sprint | dash run | fast movement | jogging | hustle
 GAME_CONTEXT: Platformers, action-adventure, RPGs, survival, and 3D exploration games
 MEANING: Fast ground movement—either the default quick pace (like in many platformers) or a faster sprint activated by holding a key or button.
 VISUAL: Leaning forward pose, faster pumping stride animation, and optional speed lines or dust clouds behind feet.
-BEHAVIOR: Always moves the character faster than walking, often with wider momentum or longer jump distance. If optional sprint rules apply, it may consume stamina or make more noise (alerting enemies).
+BEHAVIOR: Example behavior (not a requirement): moves the character faster than walking, often with wider momentum or longer jump distance. If optional sprint rules apply, it may consume stamina or make more noise (alerting enemies).
 RELATIONSHIPS: Faster tier of walking; interacts with speed, acceleration, jumping, animation, and optional stamina/sound rules.
 NEEDS_TO_WORK: Higher speed cap/multiplier, optional sprint input and stamina drain, and animation switching.
 ASK_IF_UNCLEAR: Should the character always run at full speed, or hold a button to sprint (with or without stamina)?
@@ -760,7 +760,7 @@ ALIASES: jump | leap | hop | vault | spring up
 GAME_CONTEXT: 2D/3D platformers, action games, runners, and exploration games
 MEANING: Launching a character upward against gravity to clear gaps, avoid hazards, or reach higher platforms.
 VISUAL: Upward-stretched rising pose, tucked mid-air apex, and optional take-off dust puff.
-BEHAVIOR: Always applies an instant upward velocity impulse when allowed (normally while grounded). Optional variations include variable jump height (holding longer jumps higher), double-jump, coyote time (brief grace period after leaving a ledge), or wall-jumping.
+BEHAVIOR: Example behavior (not a requirement): applies an instant upward velocity impulse when allowed (normally while grounded). Optional variations include variable jump height (holding longer jumps higher), double-jump, coyote time (brief grace period after leaving a ledge), or wall-jumping.
 RELATIONSHIPS: Starts from standing, walking, or running; leads into falling; interacts with ground, platforms, gravity, and bouncy platforms.
 NEEDS_TO_WORK: Grounded/jump-allowance check, upward velocity impulse, gravity pull, and optional double-jump or variable-height rules.
 ASK_IF_UNCLEAR: Should players get a single jump, a double-jump, or variable height depending on how long they hold the button?
@@ -772,7 +772,7 @@ ALIASES: drop | descend | airborne downward | gravity drop
 GAME_CONTEXT: Platformers, action, puzzle, and 3D games with gravity
 MEANING: Downward movement caused by gravity whenever a character or object has no solid surface underneath it.
 VISUAL: Arms-up or coat-billowing descending animation, often moving faster as fall time increases.
-BEHAVIOR: Always accelerates downward (usually capped at a terminal speed) until landing on ground, a platform, or liquid. Optional rules include fall damage on hard landings, air steering control, or defeat when falling into a bottomless pit.
+BEHAVIOR: Example behavior (not a requirement): accelerates downward (usually capped at a terminal speed) until landing on ground, a platform, or liquid. Optional rules include fall damage on hard landings, air steering control, or defeat when falling into a bottomless pit.
 RELATIONSHIPS: Follows jumping or stepping off a ledge; interacts with ground, platforms, water, loss condition, and optional damage.
 NEEDS_TO_WORK: Gravity acceleration, max fall speed cap, landing collision detection, and optional fall-damage or out-of-bounds checks.
 ASK_IF_UNCLEAR: Should falling from high places cause fall damage, or should characters always land safely?
@@ -784,7 +784,7 @@ ALIASES: swim | paddling | diving | underwater movement
 GAME_CONTEXT: Platformers, adventures, RPGs, and survival games with enterable water
 MEANING: Character movement inside or across water where gravity and controls differ from dry land.
 VISUAL: Horizontal kicking/stroking animation, rising bubbles, surface splashes, or slightly tinted underwater lighting.
-BEHAVIOR: Always replaces standard walking/gravity physics while overlapping water—usually offering buoyancy/floating, slower speed, 360-degree underwater steering (or tap-to-swim upward), and optionally a breath/oxygen timer that causes damage if emptied.
+BEHAVIOR: Example behavior (not a requirement): replaces standard walking/gravity physics while overlapping water—usually offering buoyancy/floating, slower speed, 360-degree underwater steering (or tap-to-swim upward), and optionally a breath/oxygen timer that causes damage if emptied.
 RELATIONSHIPS: Active inside water or water tiles; interacts with speed, gravity override, animation, and optional oxygen/health rules.
 NEEDS_TO_WORK: Water-state entry/exit detection, modified buoyancy/movement physics, swimming animation, and optional oxygen meter.
 ASK_IF_UNCLEAR: Should swimming let you swim freely underwater with an oxygen meter, or just paddle across the top surface?
@@ -796,7 +796,7 @@ ALIASES: climb | scaling | clambering | ascending ladder | scrambling
 GAME_CONTEXT: Platformers, adventures, survival, and 3D exploration games
 MEANING: Moving vertically or across climbable surfaces such as ladders, ropes, vines, or rough walls.
 VISUAL: Hand-over-hand reaching animation facing the ladder or wall surface.
-BEHAVIOR: Always temporarily suspends normal gravity so the player controls upward/downward (and sometimes sideways) motion while attached. May optionally consume stamina (in free-climbing games) or allow jumping away to dismount.
+BEHAVIOR: Example behavior (not a requirement): temporarily suspends normal gravity so the player controls upward/downward (and sometimes sideways) motion while attached. May optionally consume stamina (in free-climbing games) or allow jumping away to dismount.
 RELATIONSHIPS: Triggered by ladders, vines, ledges, or climbable walls; replaces falling/walking temporarily.
 NEEDS_TO_WORK: Climbable surface detection, gravity suspension, vertical/surface-aligned movement, and clean dismount logic.
 ASK_IF_UNCLEAR: Should climbing work only on ladders/vines, or should the player be able to climb any flat wall?
@@ -808,7 +808,7 @@ ALIASES: flight | gliding | hovering | soaring | airborne flight
 GAME_CONTEXT: Shoot-'em-ups, 3D exploration, sandbox creative modes, fantasy/sci-fi games
 MEANING: Free movement through the air ignoring ground support and usually overriding normal gravity.
 VISUAL: Wing flapping, jetpack flames, hovering tilt, or smooth forward banking for ships and planes.
-BEHAVIOR: Always allows controlling height and horizontal direction in open space. Variants include full 3D/2D free flight, hovering with a fuel/stamina meter, flap-to-rise arcade flight, or gentle gliding downward.
+BEHAVIOR: Example behavior (not a requirement): allows controlling height and horizontal direction in open space. Variants include full 3D/2D free flight, hovering with a fuel/stamina meter, flap-to-rise arcade flight, or gentle gliding downward.
 RELATIONSHIPS: Contrast to walking/falling; used by flying characters, vehicles, or winged players; interacts with boundaries and obstacles.
 NEEDS_TO_WORK: Gravity override or lift physics, multi-axis input controls, animation/banking visuals, and optional fuel/stamina limits.
 ASK_IF_UNCLEAR: Should flying be completely free in any direction, tap-to-flap upward, or a limited hover/glide?
@@ -820,7 +820,7 @@ ALIASES: duck | ducking | squat | stealth crouch | sneak
 GAME_CONTEXT: Platformers, shooters, stealth, and action-adventure games
 MEANING: Lowering the character's posture close to the ground to duck under attacks, fit through low gaps, sneak, or hide behind cover.
 VISUAL: Compact bent-knee or ducked sprite/model pose visibly shorter than standing.
-BEHAVIOR: Always shrinks the character's visual height and usually shrinks its hitbox. Often slows movement speed (or locks position in place), hides behind low obstacles/cover, enables sliding while running, or triggers drop-through on one-way platforms.
+BEHAVIOR: Example behavior (not a requirement): shrinks the character's visual height and usually shrinks its hitbox. Often slows movement speed (or locks position in place), hides behind low obstacles/cover, enables sliding while running, or triggers drop-through on one-way platforms.
 RELATIONSHIPS: Contrasts with standing and running; modifies hitbox, speed, animation, and stealth visibility.
 NEEDS_TO_WORK: Crouch input handling, hitbox height reduction (plus ceiling check before standing back up), speed modifier, and crouch animation.
 ASK_IF_UNCLEAR: Should crouching let the character move slowly while ducked, slide forward, or just duck in place?
@@ -832,7 +832,7 @@ ALIASES: velocity | move speed | pace | rate | fastness
 GAME_CONTEXT: All games with movement, projectiles, or timers
 MEANING: How fast an object, character, vehicle, or projectile changes position over time.
 VISUAL: Communicated through how quickly things cross the screen plus motion blur, trails, or speedometer UI.
-BEHAVIOR: Always multiplies movement direction per unit of time (units per second). May stay constant (arcade style), ramp up with acceleration, or be temporarily buffed/debuffed by power-ups, surfaces, or status conditions.
+BEHAVIOR: Example behavior (not a requirement): multiplies movement direction per unit of time (units per second). May stay constant (arcade style), ramp up with acceleration, or be temporarily buffed/debuffed by power-ups, surfaces, or status conditions.
 RELATIONSHIPS: Drives walking, running, swimming, driving, and projectiles; works with direction, acceleration, and steering.
 NEEDS_TO_WORK: Numeric speed property applied consistently with frame time (delta time), plus optional temporary modifiers.
 ASK_IF_UNCLEAR: Should speed stay constant while holding a key, or build up gradually and slow down when released?
@@ -844,7 +844,7 @@ ALIASES: accel | ramp up | momentum | pickup | thrust
 GAME_CONTEXT: Racing games, physics platformers, space shooters, and realistic character games
 MEANING: How quickly an entity's speed increases (or slows down/decelerates) when starting, braking, or changing direction.
 VISUAL: Felt through smooth starts, weighty turns, skidding dust, or engine revving effects.
-BEHAVIOR: Always adjusts current velocity gradually toward a target speed rather than snapping instantly. Low acceleration feels slippery or heavy (like a car or ice); high acceleration feels crisp and snappy (like an arcade platformer).
+BEHAVIOR: Example behavior (not a requirement): adjusts current velocity gradually toward a target speed rather than snapping instantly. Low acceleration feels slippery or heavy (like a car or ice); high acceleration feels crisp and snappy (like an arcade platformer).
 RELATIONSHIPS: Modifies speed over time; closely linked to cars, vehicles, engines, and platformer feel.
 NEEDS_TO_WORK: Velocity-over-time update rules for accelerating, decelerating/friction, and max speed capping.
 ASK_IF_UNCLEAR: Should movement feel instant and snappy, or have smooth momentum where things take a moment to speed up and stop?
@@ -856,7 +856,7 @@ ALIASES: turning | handling | bank control | veer | direct
 GAME_CONTEXT: Racing, driving, flight, boat, and 3D movement games
 MEANING: How smoothly or sharply a moving entity (usually a vehicle) changes its facing direction and travel path.
 VISUAL: Front wheels turning, car chassis leaning, or aircraft banking left/right.
-BEHAVIOR: Always rotates heading angle based on player or AI input. Arcade steering turns instantly and crisply; realistic steering depends on speed, traction, drifting, and tire grip.
+BEHAVIOR: Example behavior (not a requirement): rotates heading angle based on player or AI input. Arcade steering turns instantly and crisply; realistic steering depends on speed, traction, drifting, and tire grip.
 RELATIONSHIPS: Controls direction and rotation for vehicles, cars, bicycles, motorbikes, and steering wheels; interacts with speed and friction.
 NEEDS_TO_WORK: Angular input mapping, heading rotation updates, and velocity alignment/drift tuning.
 ASK_IF_UNCLEAR: Should steering turn sharply like a simple arcade game, or depend on speed with drifting/sliding around corners?
@@ -868,7 +868,7 @@ ALIASES: hit detection | impact | touch | bump | overlap | physics contact
 GAME_CONTEXT: Nearly all 2D and 3D games
 MEANING: Detecting when two objects' shapes touch or overlap, and running the matching physical or gameplay response.
 VISUAL: Invisible mathematically; shown through stopping, bouncing, hit sparks, sound effects, or taking damage.
-BEHAVIOR: Always compares object hitboxes/bounds. Responses vary by pair type: solid blocking (stopping movement), physics bouncing, or non-blocking trigger overlap (such as picking up a coin or entering water).
+BEHAVIOR: Example behavior (not a requirement): compares object hitboxes/bounds. Responses vary by pair type: solid blocking (stopping movement), physics bouncing, or non-blocking trigger overlap (such as picking up a coin or entering water).
 RELATIONSHIPS: Connects solid objects, trigger areas, hitboxes, characters, walls, platforms, obstacles, projectiles, and items.
 NEEDS_TO_WORK: Shape intersection detection, layer/category filtering, solid separation math, and overlap event callbacks.
 ASK_IF_UNCLEAR: When these two things touch, should they physically stop/bounce, or pass through and trigger an effect (like damage or pickup)?
@@ -880,7 +880,7 @@ ALIASES: solid | blocker | collidable | hard body | barrier object
 GAME_CONTEXT: All spatial games with physical blocking
 MEANING: An object that physically prevents other solid entities from passing through its occupied space.
 VISUAL: Typically looks sturdy and opaque—walls, crates, rocks, vehicles, locked doors, or ground tiles.
-BEHAVIOR: Always participates in solid collision resolution so actors stop flush against its edges rather than clipping through. May be static (immovable) or dynamic (pushable/thrown by physics).
+BEHAVIOR: Example behavior (not a requirement): participates in solid collision resolution so actors stop flush against its edges rather than clipping through. May be static (immovable) or dynamic (pushable/thrown by physics).
 RELATIONSHIPS: Contrasts with trigger area and non-solid background decor; uses hitbox and collision.
 NEEDS_TO_WORK: Solid collision flag, positional separation/blocking math, and optional rigid-body push physics.
 ASK_IF_UNCLEAR: Should this object stay completely immovable when bumped, or should players/physics be able to push it around?
@@ -892,7 +892,7 @@ ALIASES: sensor | zone | overlap box | invisible trigger | detector volume
 GAME_CONTEXT: Almost all 2D and 3D games
 MEANING: A non-solid region that lets objects pass right through while firing an event on enter, stay, or exit.
 VISUAL: Usually completely invisible during play (sometimes glowing floor rings, finish lines, or checkpoint flags hint at where it sits).
-BEHAVIOR: Always detects overlap without physically blocking movement. Fires events such as starting a cutscene, playing sound, spawning enemies, opening a door, marking a checkpoint, or applying water/lava rules.
+BEHAVIOR: Example behavior (not a requirement): detects overlap without physically blocking movement. Fires events such as starting a cutscene, playing sound, spawning enemies, opening a door, marking a checkpoint, or applying water/lava rules.
 RELATIONSHIPS: Contrasts with solid object; drives events, scenes, objectives, checkpoints, water, and traps.
 NEEDS_TO_WORK: Non-blocking overlap detection and enter/stay/exit event triggers.
 ASK_IF_UNCLEAR: Should this zone trigger every time someone steps inside, or only once?
@@ -904,7 +904,7 @@ ALIASES: collision box | bounding box | hurtbox | collider | hit shape
 GAME_CONTEXT: Action, fighting, platformer, shooter, and physics games
 MEANING: The simplified invisible geometric shape (rectangle, circle, capsule, or mesh) used for accurate and fast collision or attack checks.
 VISUAL: Hidden from players in normal play; rarely identical pixel-for-pixel to the sprite (often slightly smaller for fair dodging).
-BEHAVIOR: Always moves/scales with its parent object and checks overlaps against other hitboxes. Combat games often separate hurtboxes (where you can be hit) from attack hitboxes (the weapon swing area).
+BEHAVIOR: Example behavior (not a requirement): moves/scales with its parent object and checks overlaps against other hitboxes. Combat games often separate hurtboxes (where you can be hit) from attack hitboxes (the weapon swing area).
 RELATIONSHIPS: Attached to characters, sprites, walls, projectiles, and melee attacks; used by collision and damage.
 NEEDS_TO_WORK: Simple geometric shape definitions linked to parent transforms, offset/size tuning, and overlap math.
 ASK_IF_UNCLEAR: Should the hitbox fit tightly around the visible sprite, or be slightly forgiving so dodging feels fair?
@@ -916,7 +916,7 @@ ALIASES: hp | hit points | vitality | health points | life meter
 GAME_CONTEXT: Action, adventure, RPG, shooter, survival, and strategy games
 MEANING: A numeric value tracking how much damage an entity or structure can take before defeat or destruction.
 VISUAL: Often shown via a health bar, hearts, numeric counter, or progressive cracked/damaged visual states.
-BEHAVIOR: Always tracks current value (and usually a max value), drops when taking damage, rises when healed, and fires defeat/destruction when hitting zero.
+BEHAVIOR: Example behavior (not a requirement): tracks current value (and usually a max value), drops when taking damage, rises when healed, and fires defeat/destruction when hitting zero.
 RELATIONSHIPS: Belongs to player character, allies, enemies, vehicles, or destructible blocks; shown on HUD/health bar; connects to damage, healing, death, and lives.
 NEEDS_TO_WORK: Current/max numeric storage, clamping between 0 and max, change listeners for UI, and zero-value defeat trigger.
 ASK_IF_UNCLEAR: Should health be tracked as a number (like 100 HP) or a small number of hearts/hits?
@@ -928,7 +928,7 @@ ALIASES: hurt | harm | hit value | attack power | dmg
 GAME_CONTEXT: Combat, survival, action, RPG, and hazard-based games
 MEANING: A numeric deduction applied to an entity's health, armor, or durability when hit by attacks, hazards, or crashes.
 VISUAL: Frequently paired with hit flashes, floating numbers, screen shake, sparks, or hurt animations.
-BEHAVIOR: Always subtracts from a target unless blocked by invincibility or armor. May come as single hits, damage over time (like fire/poison/lava), or scaled by attack type and critical hits.
+BEHAVIOR: Example behavior (not a requirement): subtracts from a target unless blocked by invincibility or armor. May come as single hits, damage over time (like fire/poison/lava), or scaled by attack type and critical hits.
 RELATIONSHIPS: Caused by weapons, projectiles, melee attacks, enemies, lava, or collisions; reduced by armor/shield; lowers health.
 NEEDS_TO_WORK: Damage amount calculation (with armor/resistance modifiers), health subtraction, and optional hit feedback/knockback.
 ASK_IF_UNCLEAR: Should damage come in instant bursts per hit, continuous damage over time, or vary by weak spots/armor?
@@ -940,7 +940,7 @@ ALIASES: heal | restore health | recovery | hp regen | cure
 GAME_CONTEXT: RPGs, action, adventure, survival, and platformer games
 MEANING: Restoring lost health (or recovering status conditions) so a damaged character can keep fighting or surviving.
 VISUAL: Often shown with green sparkles, heart/plus icons, soft glow effects, or rising green numbers.
-BEHAVIOR: Always increases current health up to the maximum cap. May happen instantly (potions, food, medkits), steadily over time (regeneration, resting), or from an ally's ability.
+BEHAVIOR: Example behavior (not a requirement): increases current health up to the maximum cap. May happen instantly (potions, food, medkits), steadily over time (regeneration, resting), or from an ally's ability.
 RELATIONSHIPS: Restores health; often triggered by consumable items, allies, checkpoints, or safe zones.
 NEEDS_TO_WORK: Health increment capped at max health, optional timed regeneration tick, and visual/audio feedback.
 ASK_IF_UNCLEAR: Should healing come from collectible items, standing in safe spots, or automatic health regeneration over time?
@@ -952,7 +952,7 @@ ALIASES: death | ko | destroyed | eliminated | fainted | wiped out
 GAME_CONTEXT: Combat, platformer, action, survival, and strategy games
 MEANING: What happens when a character, enemy, or destructible object loses all health or suffers an instant-fail hazard.
 VISUAL: Death animation, puff of smoke, ragdoll, fade-out, explosion, or screen-dimming collapse.
-BEHAVIOR: Always stops normal active behavior for that entity. For enemies/objects it removes them and may award score or drop items; for players it deducts a life (if lives exist) and triggers either respawn or a loss condition.
+BEHAVIOR: Example behavior (not a requirement): stops normal active behavior for that entity. For enemies/objects it removes them and may award score or drop items; for players it deducts a life (if lives exist) and triggers either respawn or a loss condition.
 RELATIONSHIPS: Triggered by health reaching zero or instant hazards (like lava); links to lives, respawn, loss condition, score, and dropped items.
 NEEDS_TO_WORK: Defeat state transition, removal/animation handling, reward drops (for enemies), and respawn/game-over routing (for players).
 ASK_IF_UNCLEAR: When defeated, should the player respawn at a checkpoint, lose a life, or go straight to Game Over?
@@ -964,7 +964,7 @@ ALIASES: revive | reset position | return | come back | spawn again
 GAME_CONTEXT: Platformers, shooters, action, survival, and multiplayer games
 MEANING: Returning a defeated player, enemy, or item back into play at a safe location with reset stats.
 VISUAL: Flash/fade-in effect, beam of light, blinking invincibility frames, or reappearing at a checkpoint/base.
-BEHAVIOR: Always resets position to a spawn point or last checkpoint, restores health, and optionally grants brief invincibility. Can happen immediately, after a countdown delay, or only while lives remain.
+BEHAVIOR: Example behavior (not a requirement): resets position to a spawn point or last checkpoint, restores health, and optionally grants brief invincibility. Can happen immediately, after a countdown delay, or only while lives remain.
 RELATIONSHIPS: Follows death or defeat; uses checkpoint or spawn point; restores health and often triggers temporary invincibility.
 NEEDS_TO_WORK: Spawn/checkpoint position storage, optional respawn delay timer, state/health reset, and temporary spawn protection.
 ASK_IF_UNCLEAR: Should players respawn at the very start of the level, at the last checkpoint, or right near where they fell?
@@ -976,7 +976,7 @@ ALIASES: i-frames | invulnerable | god mode | hurt immunity | damage shield
 GAME_CONTEXT: Platformers, action, fighting, arcade, and shooter games
 MEANING: A temporary (or permanent) state where a character cannot take damage from attacks or hazards.
 VISUAL: Rapid sprite blinking/flashing, translucent shimmer, rainbow/golden aura, or protective glowing shell.
-BEHAVIOR: Always blocks incoming damage during its duration. Commonly triggers briefly right after taking a hit ("i-frames") or after respawn to prevent unfair rapid hits, or via a special power-up item.
+BEHAVIOR: Example behavior (not a requirement): blocks incoming damage during its duration. Commonly triggers briefly right after taking a hit ("i-frames") or after respawn to prevent unfair rapid hits, or via a special power-up item.
 RELATIONSHIPS: Modifies damage reception and health; commonly linked to damage, respawn, and consumable/power-up items.
 NEEDS_TO_WORK: Active immunity flag, duration countdown timer, damage-skip check, and clear blinking/aura feedback.
 ASK_IF_UNCLEAR: Do you want brief invincibility blinking after getting hit so players don't die in one second, or only from a special power-up?
@@ -988,7 +988,7 @@ ALIASES: debuff | buff | effect | poison | burn | stun | freeze | slow
 GAME_CONTEXT: RPGs, action, strategy, survival, and MOBA games
 MEANING: A temporary gameplay effect applied to a character that alters stats, controls, appearance, or health over time.
 VISUAL: Icons near the health bar, color tinting (purple for poison, blue for frozen, orange for burning), or floating particles.
-BEHAVIOR: Always tracks a specific effect type and duration (or stack count). Harmful effects may drain health, slow speed, or stop movement (stun/freeze); helpful buffs may raise speed, damage, or defense.
+BEHAVIOR: Example behavior (not a requirement): tracks a specific effect type and duration (or stack count). Harmful effects may drain health, slow speed, or stop movement (stun/freeze); helpful buffs may raise speed, damage, or defense.
 RELATIONSHIPS: Applied by attacks, weapons, lava, water, or consumable items; affects speed, damage, health, or movement states.
 NEEDS_TO_WORK: Active effect list per entity, duration timers, periodic tick or stat-modifier application, and visual icon/tint feedback.
 ASK_IF_UNCLEAR: Should attacks just deal direct damage, or also apply effects like burning, poison, slowing, or freezing?
@@ -1000,7 +1000,7 @@ ALIASES: recharge | wait time | attack delay | fire rate limit | ability timer
 GAME_CONTEXT: Action, shooter, RPG, tower defense, and strategy games
 MEANING: A short required wait period after using an attack, ability, weapon, or action before it can be used again.
 VISUAL: Often shown as a filling radial dial, dimming icon, reloading bar, or numeric countdown on the HUD.
-BEHAVIOR: Always blocks re-triggering the linked action until the timer finishes counting down to zero. Controls balance and pacing (such as gun fire rate, dash frequency, or sword swing speed).
+BEHAVIOR: Example behavior (not a requirement): blocks re-triggering the linked action until the timer finishes counting down to zero. Controls balance and pacing (such as gun fire rate, dash frequency, or sword swing speed).
 RELATIONSHIPS: Governs weapons, guns, swords, melee/ranged attacks, jumping/dashing, and special abilities; related to timer and HUD.
 NEEDS_TO_WORK: Per-action timer tracking, action-blocking check while active, and optional HUD fill/indicator.
 ASK_IF_UNCLEAR: Should this action be usable rapidly with every click, or have a short cooldown between uses?
@@ -1012,7 +1012,7 @@ ALIASES: arms | gear | combat item | fighter tool | armament
 GAME_CONTEXT: Action, RPG, shooter, platformer, survival, and strategy games
 MEANING: Any tool or equipped object designed primarily to inflict damage, knockback, or status conditions on targets.
 VISUAL: Ranges from medieval swords and bows to modern guns, sci-fi lasers, or magic staffs depending on theme.
-BEHAVIOR: Always executes an attack pattern (melee or ranged) when triggered, typically constrained by cooldown and optional ammo or durability. May be equipped from inventory or permanently held by a character or turret.
+BEHAVIOR: Example behavior (not a requirement): executes an attack pattern (melee or ranged) when triggered, typically constrained by cooldown and optional ammo or durability. May be equipped from inventory or permanently held by a character or turret.
 RELATIONSHIPS: Parent concept for sword, gun, bow; often an item inside an inventory; used by player character, allies, and enemies; deals damage.
 NEEDS_TO_WORK: Equip/active reference, attack input trigger, cooldown handling, and melee/ranged hit detection.
 ASK_IF_UNCLEAR: Should the weapon be melee (close-range swing), ranged (shooting projectiles), or switchable between multiple weapons?
@@ -1024,7 +1024,7 @@ ALIASES: blade | saber | katana | dagger | melee blade
 GAME_CONTEXT: Fantasy, action, RPG, adventure, and platformer games
 MEANING: A handheld bladed melee weapon swung or thrust to hit nearby enemies or breakable objects.
 VISUAL: Pixel broadsword, steel knight blade, glowing laser sword, curved saber, or cartoon dagger matching the game's art style.
-BEHAVIOR: Always triggers a short-range melee attack inside an arc or box in front of the wielder. May deal damage, apply knockback, break destructible blocks, chain into combos, or block incoming hits.
+BEHAVIOR: Example behavior (not a requirement): triggers a short-range melee attack inside an arc or box in front of the wielder. May deal damage, apply knockback, break destructible blocks, chain into combos, or block incoming hits.
 RELATIONSHIPS: Specialization of weapon and commonly an item/inventory item; performs melee attacks; interacts with enemies, destructible blocks, damage, and knockback.
 NEEDS_TO_WORK: Attack trigger and cooldown, short-range swing hitbox, damage/knockback application, and swing animation.
 ASK_IF_UNCLEAR: Should the sword swing once per click/press, chain into combos, or also deflect enemy attacks?
@@ -1036,7 +1036,7 @@ ALIASES: firearm | blaster | pistol | rifle | shooter | cannon
 GAME_CONTEXT: Shooters, action, platformers, survival, and sci-fi/modern games
 MEANING: A ranged weapon that attacks along an aim direction by firing bullets/projectiles or instant raycast shots.
 VISUAL: Pistols, rifles, water blasters, laser cannons, or mounted turrets styled for the setting.
-BEHAVIOR: Always attacks along a direction when triggered, limited by cooldown (fire rate). Often uses ammunition and reloading; may support recoil, spread, automatic fire, or muzzle flashes.
+BEHAVIOR: Example behavior (not a requirement): attacks along a direction when triggered, limited by cooldown (fire rate). Often uses ammunition and reloading; may support recoil, spread, automatic fire, or muzzle flashes.
 RELATIONSHIPS: Specialization of weapon and often an inventory item; performs ranged attacks; fires bullets or projectiles; connects to ammunition and reloading.
 NEEDS_TO_WORK: Aim direction handling, fire-rate cooldown, projectile spawning or instant hit check, and optional ammo/reload management.
 ASK_IF_UNCLEAR: Should the gun fire visible traveling bullets or hit instantly, and should it need ammo and reloading?
@@ -1048,7 +1048,7 @@ ALIASES: longbow | crossbow | archery weapon | sling
 GAME_CONTEXT: Fantasy, RPG, adventure, platformer, and survival games
 MEANING: A ranged weapon that launches arrows—often letting players hold to charge shot power and range.
 VISUAL: Wooden recurve bow, glowing elf bow, mechanical crossbow, or stylized cartoon slingshot.
-BEHAVIOR: Always fires an arrow projectile along the aim line. Unlike many guns, it often supports charging (pulling back longer gives higher speed, flatter arc, and extra damage) and consumes arrow ammunition.
+BEHAVIOR: Example behavior (not a requirement): fires an arrow projectile along the aim line. Unlike many guns, it often supports charging (pulling back longer gives higher speed, flatter arc, and extra damage) and consumes arrow ammunition.
 RELATIONSHIPS: Specialization of weapon and often an inventory item; performs ranged attacks; launches arrows; uses ammunition.
 NEEDS_TO_WORK: Aiming, optional draw/charge timer affecting launch speed and damage, arrow spawning, and ammo check.
 ASK_IF_UNCLEAR: Should players tap to shoot instantly or hold the button to draw back and charge a stronger shot?
@@ -1060,7 +1060,7 @@ ALIASES: bolt | dart | bow shot | shaft
 GAME_CONTEXT: Fantasy, action-adventure, RPG, archery, and tower defense games
 MEANING: A pointed projectile shot by a bow, crossbow, or trap that travels through the air—often curving downward with gravity.
 VISUAL: Thin wooden or energy shaft with a sharp tip and feathered tail pointing along its direction of flight.
-BEHAVIOR: Always launches with speed and rotates to match its flight direction. Usually arcs gently downward under gravity, deals damage on impact, and may stick briefly into walls or enemies before disappearing.
+BEHAVIOR: Example behavior (not a requirement): launches with speed and rotates to match its flight direction. Usually arcs gently downward under gravity, deals damage on impact, and may stick briefly into walls or enemies before disappearing.
 RELATIONSHIPS: Specialization of projectile; launched by a bow or trap; counts as ammunition; deals damage on collision.
 NEEDS_TO_WORK: Projectile motion with optional gravity arc, velocity-aligned rotation, collision/damage handling, and cleanup/sticking.
 ASK_IF_UNCLEAR: Should arrows fly straight like lasers, or drop downward with gravity as they travel?
@@ -1072,7 +1072,7 @@ ALIASES: round | shot | pellet | shell | plasma bolt
 GAME_CONTEXT: Shooters, action, twin-stick, platformer, and arcade games
 MEANING: A small, fast-moving projectile fired from a gun that travels along a straight line until hitting something or expiring.
 VISUAL: Tiny glowing streaks, metal slugs, bright yellow pellets, or laser dashes suited to visibility against the background.
-BEHAVIOR: Always moves very fast along its firing direction without heavy gravity drop. On collision with an enemy, wall, or shield, it applies damage (or sparks) and disappears; it despawns outside boundaries or after a short lifetime.
+BEHAVIOR: Example behavior (not a requirement): moves very fast along its firing direction without heavy gravity drop. On collision with an enemy, wall, or shield, it applies damage (or sparks) and disappears; it despawns outside boundaries or after a short lifetime.
 RELATIONSHIPS: Specialization of projectile; launched by a gun; tracked as ammunition; applies damage and optional knockback.
 NEEDS_TO_WORK: High-speed straight-line movement, collision checks (avoiding tunneling through thin walls), damage trigger, and despawn cleanup.
 ASK_IF_UNCLEAR: Should bullets move fast enough to see and dodge, or hit almost instantaneously?
@@ -1084,7 +1084,7 @@ ALIASES: thrown object | missile | fireball | rocket | shot | energy ball
 GAME_CONTEXT: Shooters, RPGs, platformers, tower defense, and arcade games
 MEANING: Any independently moving object launched into the world to travel along a path and hit targets from a distance.
 VISUAL: Fireballs, arrows, bullets, rockets, throwing knives, magic orbs, or glowing beams.
-BEHAVIOR: Always moves on its own after spawning—straight, arcing under gravity, bouncing, or homing toward a target. On contact, it triggers damage, explosions, knockback, or status conditions, then usually destroys itself (unless piercing).
+BEHAVIOR: Example behavior (not a requirement): moves on its own after spawning—straight, arcing under gravity, bouncing, or homing toward a target. On contact, it triggers damage, explosions, knockback, or status conditions, then usually destroys itself (unless piercing).
 RELATIONSHIPS: Parent concept for arrow and bullet; created by guns, bows, enemies, or towers; uses collision, speed, direction, and damage.
 NEEDS_TO_WORK: Spawn with velocity, per-frame travel update, hit/wall collision, impact effect, and lifetime/bounds cleanup.
 ASK_IF_UNCLEAR: Should this projectile travel straight, arc with gravity, bounce off walls, or chase/home toward enemies?
@@ -1096,7 +1096,7 @@ ALIASES: close attack | slash | strike | punch | swing | hit
 GAME_CONTEXT: Action, platformer, RPG, fighting, and beat-'em-up games
 MEANING: A close-range attack delivered directly adjacent to the attacker using a limb, sword, club, or claw.
 VISUAL: Weapon swing arc, punch motion, claw slash, dust swoosh, or glowing smear effect.
-BEHAVIOR: Always activates a brief attack hitbox near the character (respecting facing direction and cooldown). Hits any opposing targets inside that zone once per swing, applying damage and optional knockback.
+BEHAVIOR: Example behavior (not a requirement): activates a brief attack hitbox near the character (respecting facing direction and cooldown). Hits any opposing targets inside that zone once per swing, applying damage and optional knockback.
 RELATIONSHIPS: Performed by swords, fists, enemies, and player characters; contrasts with ranged attack; uses hitbox, cooldown, damage, and knockback.
 NEEDS_TO_WORK: Brief directional hitbox activation, hit-once-per-swing tracking, cooldown gate, and swing visual/animation.
 ASK_IF_UNCLEAR: Should the melee attack hit only directly in front of the character, or swing in a wide arc around them?
@@ -1108,7 +1108,7 @@ ALIASES: shooting | firing | casting | throw | distant attack
 GAME_CONTEXT: Shooters, action, RPG, tower defense, and strategy games
 MEANING: Attacking a target from a distance without touching it directly—by launching a projectile or checking instant line of sight.
 VISUAL: Aiming posture, muzzle flash, bow draw, magic cast glow, followed by a traveling projectile or instant beam.
-BEHAVIOR: Always checks aim direction, cooldown, and optional ammo before firing. May spawn a projectile or cast an instant hit line (raycast) up to a maximum distance.
+BEHAVIOR: Example behavior (not a requirement): checks aim direction, cooldown, and optional ammo before firing. May spawn a projectile or cast an instant hit line (raycast) up to a maximum distance.
 RELATIONSHIPS: Performed by guns, bows, turrets, enemies, and players; contrasts with melee attack; uses projectiles, direction, cooldown, and ammunition.
 NEEDS_TO_WORK: Aim vector computation, cooldown/ammo check, projectile spawn or raycast check, and target damage trigger.
 ASK_IF_UNCLEAR: Should ranged attacks aim with the mouse/touch pointer, toward the nearest enemy automatically, or in the direction the character faces?
@@ -1120,7 +1120,7 @@ ALIASES: reload | refill mag | restock ammo | recharge weapon
 GAME_CONTEXT: Shooters, survival, action, and tactical games
 MEANING: The timed process of refilling a weapon's active magazine or clip from reserve ammunition (or recharging it automatically).
 VISUAL: Weapon lowering/spinning animation, clicking sound, and a small filling reload bar or spinning circle on the HUD.
-BEHAVIOR: Always pauses firing for a set duration, then refills the weapon's current shot count up to its magazine cap (subtracting from reserve ammo if reserve is finite). Triggered manually by a key or automatically when empty.
+BEHAVIOR: Example behavior (not a requirement): pauses firing for a set duration, then refills the weapon's current shot count up to its magazine cap (subtracting from reserve ammo if reserve is finite). Triggered manually by a key or automatically when empty.
 RELATIONSHIPS: Connects gun, ammunition, cooldown, HUD, and player input.
 NEEDS_TO_WORK: Magazine vs reserve counters, reload delay timer, fire blocking while reloading, and progress indicator.
 ASK_IF_UNCLEAR: Should reloading take a short timed pause using limited reserve ammo, or refill automatically for free when empty?
@@ -1132,7 +1132,7 @@ ALIASES: ammo | bullets count | arrows count | charges | clips | rounds
 GAME_CONTEXT: Shooters, archery, survival, and action games
 MEANING: The consumable supply count required by ranged weapons to fire shots.
 VISUAL: Numbers like "12 / 60" on the HUD, small bullet/arrow icons, or glowing energy pips.
-BEHAVIOR: Always decreases when a weapon fires (or reloads) and prevents firing when depleted (unless infinite ammo is enabled). Replenished by pickups, chests, shops, or crafting.
+BEHAVIOR: Example behavior (not a requirement): decreases when a weapon fires (or reloads) and prevents firing when depleted (unless infinite ammo is enabled). Replenished by pickups, chests, shops, or crafting.
 RELATIONSHIPS: Used by guns, bows, projectiles, and reloading; can be an item/inventory item or collectible; displayed on HUD.
 NEEDS_TO_WORK: Ammo counter storage (current/max/reserve), decrement on fire, empty check, and pickup replenishment.
 ASK_IF_UNCLEAR: Should players have unlimited ammo, limited ammo refilled by pickups, or magazines that reload from a finite reserve?
@@ -1144,7 +1144,7 @@ ALIASES: pushback | recoil hit | stagger | launch back | impulse
 GAME_CONTEXT: Platformers, fighting, action RPG, and shooter games
 MEANING: A sudden physical push applied away from an attacker or hazard when an entity takes a hit.
 VISUAL: Target sliding, hopping backward, or bouncing off screen slightly with hit flash and dust.
-BEHAVIOR: Always adds a directional velocity impulse away from the hit source (and often a slight upward pop in side-scrollers). Briefly overrides normal movement control so hits feel weighty and help separate colliding bodies.
+BEHAVIOR: Example behavior (not a requirement): adds a directional velocity impulse away from the hit source (and often a slight upward pop in side-scrollers). Briefly overrides normal movement control so hits feel weighty and help separate colliding bodies.
 RELATIONSHIPS: Often paired with damage, melee attacks, projectiles, collisions, and invincibility.
 NEEDS_TO_WORK: Impulse direction/strength calculation, brief movement-override timer, and solid wall clamping so targets aren't pushed inside walls.
 ASK_IF_UNCLEAR: Should getting hit knock characters backward noticeably, or keep them planted in place?
@@ -1156,7 +1156,7 @@ ALIASES: object | thing | gear | asset | inventory object
 GAME_CONTEXT: RPGs, adventure, farming, survival, crafting, and puzzle games
 MEANING: Any distinct, identifiable object that can exist in the world, be stored in an inventory, traded, equipped, or consumed.
 VISUAL: Small recognizable world icon or thumbnail matching the art style—potions, coins, keys, swords, seeds, food, or tools.
-BEHAVIOR: Always has a name/type and optional properties such as stackability, value, weight, equip slot, or use effect. It may exist as a world pickup, dropped item, chest reward, or inventory entry.
+BEHAVIOR: Example behavior (not a requirement): has a name/type and optional properties such as stackability, value, weight, equip slot, or use effect. It may exist as a world pickup, dropped item, chest reward, or inventory entry.
 RELATIONSHIPS: Parent concept for weapons, consumables, keys, currency, outfits, armor, and resources; stored in inventories, slots, and stacks.
 NEEDS_TO_WORK: Item data definition (ID, name, icon, category, rules) shared across world pickups and inventory storage.
 ASK_IF_UNCLEAR: What should players be able to do with this item—just collect it, use it once, equip it, or trade/craft with it?
@@ -1168,7 +1168,7 @@ ALIASES: bag | backpack | pack | item list | hotbar | storage
 GAME_CONTEXT: RPGs, survival, farming, adventure, and crafting games
 MEANING: A container belonging to the player (or a character/chest) that holds collected items while they aren't lying in the world.
 VISUAL: A grid panel of boxes, a bottom quick-access hotbar, or a simple scrollable list opened with a key or button.
-BEHAVIOR: Always tracks owned items and quantities, checks capacity (fixed slots, weight limit, or unlimited), and supports adding, removing, using, equipping, or dropping items.
+BEHAVIOR: Example behavior (not a requirement): tracks owned items and quantities, checks capacity (fixed slots, weight limit, or unlimited), and supports adding, removing, using, equipping, or dropping items.
 RELATIONSHIPS: Made of inventory slots; contains items and item stacks; owned by player character or chests; part of user interface.
 NEEDS_TO_WORK: Container storage data, add/remove/find logic, capacity checks, and UI panel to inspect and interact with items.
 ASK_IF_UNCLEAR: Do you want a tiny always-visible hotbar (like 5 slots), a full bag grid you open with a button, or unlimited automatic collection?
@@ -1180,7 +1180,7 @@ ALIASES: slot | bag space | item box | hotbar square | gear slot
 GAME_CONTEXT: Games with a visible grid inventory, hotbar, or equipment screen
 MEANING: One individual square or compartment inside an inventory or equipment panel that holds one item type (or one item stack).
 VISUAL: Bordered UI box showing an item icon, optional stack count number in a corner, and a highlight outline when selected or hovered.
-BEHAVIOR: Always tracks either empty or a reference to an item/stack. Specialized equipment slots (helmet, armor, weapon) accept only matching item categories.
+BEHAVIOR: Example behavior (not a requirement): tracks either empty or a reference to an item/stack. Specialized equipment slots (helmet, armor, weapon) accept only matching item categories.
 RELATIONSHIPS: Belongs to an inventory; holds an item or item stack; interacted with by mouse click, tap, or keyboard number keys.
 NEEDS_TO_WORK: Single-slot storage, type-filter option (for gear slots), selection state, and UI icon/count rendering.
 ASK_IF_UNCLEAR: Should slots accept any item, or do you want dedicated slots for weapons, armor, and outfits?
@@ -1192,7 +1192,7 @@ ALIASES: stack | bundle | pile | quantity group
 GAME_CONTEXT: Survival, RPG, farming, crafting, and inventory-heavy games
 MEANING: Grouping multiple identical items together inside a single inventory slot with a shared count number.
 VISUAL: Single item icon inside a slot with a small quantity number (like "x12" or "99") overlaid.
-BEHAVIOR: Always tracks item type plus current quantity (and usually a max stack size). Adding more merges up to the limit before spilling into a new slot; splitting or using decrements the count and empties the slot at zero.
+BEHAVIOR: Example behavior (not a requirement): tracks item type plus current quantity (and usually a max stack size). Adding more merges up to the limit before spilling into a new slot; splitting or using decrements the count and empties the slot at zero.
 RELATIONSHIPS: Lives inside an inventory slot; represents multiple copies of a stackable item (like arrows, resources, or potions).
 NEEDS_TO_WORK: Quantity tracking, max stack limit checking, merge-on-pickup logic, and split/decrement handling.
 ASK_IF_UNCLEAR: Should identical items stack in one slot (up to a limit like 99), or take a separate slot each?
@@ -1204,7 +1204,7 @@ ALIASES: coin | star | gem | token | pickup | shiny | bonus item
 GAME_CONTEXT: Platformers, endless runners, arcade, puzzle, and adventure games
 MEANING: A rewarding object placed around levels for players to gather—often granting score, currency, lives, or progress toward an objective.
 VISUAL: Bright, appealing, easily spotted shapes—spinning gold coins, glowing gems, stars, berries, or floating notes, often gently bobbing.
-BEHAVIOR: Always detects player overlap via a trigger area, plays a satisfying sound/sparkle, removes itself, and immediately grants its reward (score, currency, or objective count) without always entering a bag.
+BEHAVIOR: Example behavior (not a requirement): detects player overlap via a trigger area, plays a satisfying sound/sparkle, removes itself, and immediately grants its reward (score, currency, or objective count) without always entering a bag.
 RELATIONSHIPS: Specialized item pickup; increases score, currency, or objective counters; interacts with collision/trigger areas and sound effects.
 NEEDS_TO_WORK: Overlap pickup trigger, immediate reward increment, disappearance/effect playback, and optional HUD counter update.
 ASK_IF_UNCLEAR: Should collecting these just boost score/currency immediately, or store inside an inventory bag?
@@ -1216,7 +1216,7 @@ ALIASES: pickup | grab | lootable | world item | collectable trigger
 GAME_CONTEXT: Action, RPG, survival, shooter, and platformer games
 MEANING: An interactive instance of an item sitting in the game world ready to be grabbed by walking over it or pressing an interact button.
 VISUAL: World sprite/icon hovering slightly above ground, sometimes with a glow ring, shadow, or floating button prompt ("Press E").
-BEHAVIOR: Always transfers its item (or instant effect, like healing/ammo) to the player when triggered—either automatically on contact or via manual press. If an inventory is full, it stays on the ground.
+BEHAVIOR: Example behavior (not a requirement): transfers its item (or instant effect, like healing/ammo) to the player when triggered—either automatically on contact or via manual press. If an inventory is full, it stays on the ground.
 RELATIONSHIPS: World representation of an item, collectible, or dropped item; moves into inventory or applies instant consumable/currency effects.
 NEEDS_TO_WORK: World presence with overlap/proximity check, auto-or-manual pickup rule, inventory-space check, and world removal on pickup.
 ASK_IF_UNCLEAR: Should items be picked up automatically by walking over them, or only when the player presses a button?
@@ -1228,7 +1228,7 @@ ALIASES: material | wood | stone | metal | ore | supply | crop yield
 GAME_CONTEXT: Strategy, city-builder, survival, crafting, and farming games
 MEANING: Raw materials or gathered supplies spent to build structures, craft items, train units, or pay upkeep.
 VISUAL: Both world nodes (trees, rocks, ore veins, crops) and clean HUD icons with running totals.
-BEHAVIOR: Always accumulates from gathering, mining, farming, or timed production, and subtracts when spending on buildings, crafting, or upgrades. Usually shown as counters rather than wearing or equipping.
+BEHAVIOR: Example behavior (not a requirement): accumulates from gathering, mining, farming, or timed production, and subtracts when spending on buildings, crafting, or upgrades. Usually shown as counters rather than wearing or equipping.
 RELATIONSHIPS: Can be stored as items or dedicated global counters; spent on buildings, items, and upgrades; displayed on HUD.
 NEEDS_TO_WORK: Named numeric counters or inventory stacks, gather/spend math, insufficient-resource checks, and HUD display.
 ASK_IF_UNCLEAR: Should resources sit in the player's inventory bag, or just be tracked as simple global totals at the top of the screen?
@@ -1240,7 +1240,7 @@ ALIASES: money | gold | coins | cash | credits | gems | dollars
 GAME_CONTEXT: Almost all RPGs, arcade, mobile, Tycoon, strategy, and shop-based games
 MEANING: The numeric medium of exchange players earn and spend in shops to buy items, upgrades, outfits, or buildings.
 VISUAL: Coin, bill, gem, or credit icons paired with a clear number on the HUD or shop screen.
-BEHAVIOR: Always tracks a non-negative balance that grows from collectibles, defeated enemies, quests, or sales, and decreases when purchasing things. Prevents buying when the player cannot afford the price.
+BEHAVIOR: Example behavior (not a requirement): tracks a non-negative balance that grows from collectibles, defeated enemies, quests, or sales, and decreases when purchasing things. Prevents buying when the player cannot afford the price.
 RELATIONSHIPS: Often earned via collectibles or defeated enemies; spent in menus/shops for items, outfits, weapons, or upgrades; shown on HUD.
 NEEDS_TO_WORK: Balance storage, earn/spend transactions with affordability validation, and HUD display.
 ASK_IF_UNCLEAR: Is there just one currency (like coins), or multiple currencies (like normal coins and rare gems)?
@@ -1252,7 +1252,7 @@ ALIASES: passkey | keycard | unlock token | golden key | badge
 GAME_CONTEXT: Adventure, dungeon crawler, platformer, puzzle, and escape games
 MEANING: A special progression item required to unlock matching doors, chests, gates, or barriers.
 VISUAL: Classic metal keys, color-coded plastic keycards (red/blue/yellow), glowing runes, or digital passcodes.
-BEHAVIOR: Always satisfies a lock check on a matching door or chest. Depending on game design, it may be consumed on use (single-use key) or kept permanently (master key / color-coded card).
+BEHAVIOR: Example behavior (not a requirement): satisfies a lock check on a matching door or chest. Depending on game design, it may be consumed on use (single-use key) or kept permanently (master key / color-coded card).
 RELATIONSHIPS: Specialization of item; stored in inventory or key counter; unlocks doors or chests.
 NEEDS_TO_WORK: Key identifier/color matching, ownership check on locked objects, and single-use vs reusable consumption rule.
 ASK_IF_UNCLEAR: Should each key work once and disappear after opening one door, or stay in the player's bag to open matching doors forever?
@@ -1264,7 +1264,7 @@ ALIASES: treasure chest | loot box | crate | reward box | safe
 GAME_CONTEXT: RPGs, dungeon crawlers, adventure, platformer, and survival games
 MEANING: A container placed in the world that stores items, currency, or rewards and opens when interacted with.
 VISUAL: Wooden/iron treasure boxes, sci-fi supply crates, or glowing reward pods with distinct closed vs open visuals.
-BEHAVIOR: Always tracks closed/open (and optionally locked) state. Interacting with it—either automatically or with a key/button—switches it to open and spawns dropped items, awards currency, or inserts loot directly into inventory.
+BEHAVIOR: Example behavior (not a requirement): tracks closed/open (and optionally locked) state. Interacting with it—either automatically or with a key/button—switches it to open and spawns dropped items, awards currency, or inserts loot directly into inventory.
 RELATIONSHIPS: Contains items, currency, or collectibles; may require a key; spawns dropped items or item pickups; updates state and sound effect.
 NEEDS_TO_WORK: Open/closed/locked state, interaction trigger, loot table/contents list, and reward delivery.
 ASK_IF_UNCLEAR: Should chests pop open automatically when touched, need a button press, or require a key to unlock?
@@ -1276,7 +1276,7 @@ ALIASES: potion | food | medkit | power-up | single-use item | elixir
 GAME_CONTEXT: RPGs, survival, platformers, action, and arcade games
 MEANING: An item that disappears after being used once (or a set number of charges) to trigger an immediate gameplay effect.
 VISUAL: Glowing potion bottles, apples/bread, medkits, batteries, or flashing power-up stars.
-BEHAVIOR: Always applies an effect when activated—such as healing health, restoring stamina/ammo, granting temporary invincibility, curing a status condition, or boosting speed—and subtracts one from its count/stack.
+BEHAVIOR: Example behavior (not a requirement): applies an effect when activated—such as healing health, restoring stamina/ammo, granting temporary invincibility, curing a status condition, or boosting speed—and subtracts one from its count/stack.
 RELATIONSHIPS: Specialization of item; stored in inventory or triggered as an instant pickup; modifies health, speed, ammo, or status conditions.
 NEEDS_TO_WORK: Use-item trigger, linked effect logic (instant or timed), and quantity decrement/removal.
 ASK_IF_UNCLEAR: Should using this item happen automatically when picked up, or only when the player chooses to use it from their inventory?
@@ -1288,7 +1288,7 @@ ALIASES: loot drop | ground drop | spilled item | reward drop
 GAME_CONTEXT: Action RPGs, survival, sandbox, shooters, and platformers
 MEANING: An item spawned dynamically into the world—usually when an enemy is defeated, a block breaks, a chest opens, or a player discards something from inventory.
 VISUAL: Small bouncing, spinning, or glowing icon lying on the ground near where it spawned.
-BEHAVIOR: Always appears at a source object's position (often with a small hop/scatter physics motion), waits to be picked up as an item pickup, and may optionally despawn after a timer if ignored.
+BEHAVIOR: Example behavior (not a requirement): appears at a source object's position (often with a small hop/scatter physics motion), waits to be picked up as an item pickup, and may optionally despawn after a timer if ignored.
 RELATIONSHIPS: Created by defeated enemies, destructible blocks, chests, or inventory drop actions; behaves as an item pickup.
 NEEDS_TO_WORK: Dynamic world spawning with optional hop velocity, pickup linkage, and optional expiration timer.
 ASK_IF_UNCLEAR: Should dropped items stay on the ground forever until picked up, or disappear after a while?
@@ -1300,7 +1300,7 @@ ALIASES: costume | skin | suit | apparel | character set | uniform
 GAME_CONTEXT: RPGs, life sims, dress-up, platformers, and multiplayer games
 MEANING: A coordinated wearable set or full character skin that changes a character's visual look and optionally grants bonuses.
 VISUAL: Complete themed clothing sets—knight armor look, spacesuit, summer outfit, ninja costume, or stylized skins rendered on the character.
-BEHAVIOR: Always updates the character's displayed appearance when equipped. It may be purely cosmetic, or optionally add defense, speed, weather resistance, or special abilities.
+BEHAVIOR: Example behavior (not a requirement): updates the character's displayed appearance when equipped. It may be purely cosmetic, or optionally add defense, speed, weather resistance, or special abilities.
 RELATIONSHIPS: Can be an item/inventory item; worn on a character body; groups clothing, helmet, footwear, or accessories; may overlap with armor.
 NEEDS_TO_WORK: Appearance/sprite swapping, equip tracking, and optional stat modifiers if gameplay-affecting.
 ASK_IF_UNCLEAR: Should outfits only change how the character looks, or also give stat bonuses like armor or speed?
@@ -1312,7 +1312,7 @@ ALIASES: shirt | pants | jacket | cloak | dress | garment | wear
 GAME_CONTEXT: Life sims, RPGs, customization, and survival games
 MEANING: Individual wearable pieces (like tops, bottoms, cloaks, or coats) that customize a character's body layers.
 VISUAL: Layered 2D sprites or 3D meshes aligned to the character's torso, arms, or legs matching the game's art style.
-BEHAVIOR: Always attaches visually to a matching body layer when equipped. Often cosmetic, though survival/RPG games may attach warmth, storage pockets, or slight defense values.
+BEHAVIOR: Example behavior (not a requirement): attaches visually to a matching body layer when equipped. Often cosmetic, though survival/RPG games may attach warmth, storage pockets, or slight defense values.
 RELATIONSHIPS: Part of outfits; worn on a character body; stored as items in inventory slots.
 NEEDS_TO_WORK: Layered attachment rendering, slot assignment (top, bottom, cloak), and optional stat hooks.
 ASK_IF_UNCLEAR: Do you want separate clothing slots (shirt, pants, hat), or just simple full-character outfit swaps?
@@ -1324,7 +1324,7 @@ ALIASES: protective gear | defense | vest | chestplate | plate | mail
 GAME_CONTEXT: RPGs, action, shooter, survival, and strategy games
 MEANING: Defensive equipment or a protection rating that reduces or absorbs incoming damage before health is lost.
 VISUAL: Metal plates, leather vests, sci-fi exosuits, tactical gear, or an armor icon/bar next to the health bar.
-BEHAVIOR: Always reduces or absorbs incoming damage according to a rule (percentage reduction, flat subtraction, or extra shield bar). May optionally lose durability and break after absorbing hits, or slow movement slightly.
+BEHAVIOR: Example behavior (not a requirement): reduces or absorbs incoming damage according to a rule (percentage reduction, flat subtraction, or extra shield bar). May optionally lose durability and break after absorbing hits, or slow movement slightly.
 RELATIONSHIPS: Can be an item/outfit; includes helmet and shield; modifies damage applied to health.
 NEEDS_TO_WORK: Defense/armor calculation before health loss, equip state, and optional durability/breakage or UI armor meter.
 ASK_IF_UNCLEAR: Should armor reduce damage by an amount per hit, act like an extra bar that breaks first, or wear out over time?
@@ -1336,7 +1336,7 @@ ALIASES: headgear | hat | crown | hard hat | visor | mask
 GAME_CONTEXT: RPGs, shooters, action, racing, and character-customization games
 MEANING: Wearable head gear that customizes a character's silhouette and may protect against damage or hazards.
 VISUAL: Knight helmets, biker helmets, wizard hats, caps, crowns, or astronaut visors rendered atop the character's head.
-BEHAVIOR: Always visually attaches to the head slot/position. May be purely decorative (a hat) or function as armor (extra defense or headshot protection).
+BEHAVIOR: Example behavior (not a requirement): visually attaches to the head slot/position. May be purely decorative (a hat) or function as armor (extra defense or headshot protection).
 RELATIONSHIPS: Specialized clothing/armor/accessory worn on the character body; often an inventory item.
 NEEDS_TO_WORK: Head-layer attachment/sprite sync, equip slot handling, and optional defense modifier.
 ASK_IF_UNCLEAR: Is this helmet purely cosmetic, or should it give extra armor/protection?
@@ -1348,7 +1348,7 @@ ALIASES: boots | shoes | sneakers | sandals | greaves | skates
 GAME_CONTEXT: RPGs, platformers, adventure, life-sim, and sports games
 MEANING: Wearable items for a character's feet that adjust looks and sometimes movement traits.
 VISUAL: Boots, running shoes, metal greaves, flippers, or glowing hover-boots rendered at the character's feet.
-BEHAVIOR: Always attaches visually to the feet/legs. In gameplay-focused games, footwear may boost speed, increase jump height, prevent slipping on ice, allow walking on hazards, or add armor.
+BEHAVIOR: Example behavior (not a requirement): attaches visually to the feet/legs. In gameplay-focused games, footwear may boost speed, increase jump height, prevent slipping on ice, allow walking on hazards, or add armor.
 RELATIONSHIPS: Specialized clothing/armor worn on character body; may modify walking, running, jumping, or damage rules.
 NEEDS_TO_WORK: Foot-layer rendering, equip slot tracking, and optional movement/surface modifier hooks.
 ASK_IF_UNCLEAR: Should shoes/boots only change appearance, or add perks like faster speed, higher jumps, or ice grip?
@@ -1372,7 +1372,7 @@ ALIASES: trinket | charm | ring | necklace | cape | glasses | amulet
 GAME_CONTEXT: RPGs, dress-up, life sims, roguelikes, and adventure games
 MEANING: An optional extra worn item adding personal flair or specialized passive perks.
 VISUAL: Rings, pendants, glasses, backpacks, scarves, wings, ribbons, or glowing charms.
-BEHAVIOR: Always equips into an accessory slot (or multiple slots). May be purely visual or grant passive effects such as extra health, faster cooldowns, luck, extra jump, or magnet pickup range.
+BEHAVIOR: Example behavior (not a requirement): equips into an accessory slot (or multiple slots). May be purely visual or grant passive effects such as extra health, faster cooldowns, luck, extra jump, or magnet pickup range.
 RELATIONSHIPS: Complementary to outfit, clothing, and armor; stored as items in inventory.
 NEEDS_TO_WORK: Accessory equip slot(s), optional visual attachment, and optional passive stat modifiers.
 ASK_IF_UNCLEAR: Should accessories be decorative only, or grant passive perks (like faster speed or extra health)?
@@ -1384,7 +1384,7 @@ ALIASES: rig | mesh | torso | mannequin | avatar body | anatomy
 GAME_CONTEXT: All character-based 2D and 3D games—especially with customization or animation
 MEANING: The base visual and structural figure of a character onto which clothing, outfits, armor, weapons, and animations attach.
 VISUAL: Proportioned sprites, layered 2D body parts (head, torso, arms, legs), stick figures, or 3D rigged models.
-BEHAVIOR: Always serves as the anchor for attachments (holding a sword, wearing a helmet), animation playback, and alignment with the hitbox.
+BEHAVIOR: Example behavior (not a requirement): serves as the anchor for attachments (holding a sword, wearing a helmet), animation playback, and alignment with the hitbox.
 RELATIONSHIPS: Owned by player character, ally, or enemy; wears clothing, outfits, armor, helmets, footwear, and accessories; driven by sprite/mesh and animation.
 NEEDS_TO_WORK: Base model/sprite hierarchy, attachment anchor points, and synchronization with movement and hitbox.
 ASK_IF_UNCLEAR: Should characters be one simple image/sprite, or made of swappable body parts/layers for gear and outfits?
@@ -1396,7 +1396,7 @@ ALIASES: 2d image | graphic | icon | frame | character graphic
 GAME_CONTEXT: All 2D games (and billboarded elements in 3D games)
 MEANING: A 2D image or animation frame drawn onto the screen to represent a character, tile, item, projectile, or effect.
 VISUAL: Pixel art, hand-drawn illustrations, vector shapes, or flat geometric graphics with transparent backgrounds.
-BEHAVIOR: Always renders at an object's position, rotation, and scale. Can flip horizontally to face left/right, change color tint (such as flashing white on hit), layer in front/behind other sprites, and swap frames for animation.
+BEHAVIOR: Example behavior (not a requirement): renders at an object's position, rotation, and scale. Can flip horizontally to face left/right, change color tint (such as flashing white on hit), layer in front/behind other sprites, and swap frames for animation.
 RELATIONSHIPS: Visual representation of game objects, tiles, characters, items, and UI icons; uses textures, colors, and animations.
 NEEDS_TO_WORK: Image/sheet loading, position/rotation/scale drawing, draw-order layering, and optional flipping/tinting.
 ASK_IF_UNCLEAR: What visual style should the sprites have (for example, pixel art, clean vector/cartoon, or simple placeholder shapes)?
@@ -1408,7 +1408,7 @@ ALIASES: skin image | surface image | pattern | material map | tile graphic
 GAME_CONTEXT: 3D games, terrain/tile systems, and patterned 2D visuals
 MEANING: An image or repeating pattern wrapped onto a surface, shape, block, ground plane, or 3D model to give it visual detail.
 VISUAL: Brick patterns, grass blades, wood grain, asphalt, metal grates, dirt, or fabric weaves.
-BEHAVIOR: Always adds surface appearance without changing physical behavior by itself. May repeat/tile seamlessly across large surfaces or animate (such as scrolling water or lava).
+BEHAVIOR: Example behavior (not a requirement): adds surface appearance without changing physical behavior by itself. May repeat/tile seamlessly across large surfaces or animate (such as scrolling water or lava).
 RELATIONSHIPS: Applied to ground, walls, blocks, tiles, vehicles, and 3D models; paired with color and sprites.
 NEEDS_TO_WORK: Image mapping/tiling onto geometry or surfaces and optional scrolling offset for animated materials.
 ASK_IF_UNCLEAR: Should surfaces use flat solid colors for a clean look, or detailed repeating textures (like brick, wood, or grass)?
@@ -1420,7 +1420,7 @@ ALIASES: tint | hue | palette | shade | paint
 GAME_CONTEXT: All games
 MEANING: The visual hue, brightness, and transparency applied to objects, UI, teams, backgrounds, and effects.
 VISUAL: Solid fills, color palettes, team identifiers (blue vs red), damage flashes (red/white), and mood lighting.
-BEHAVIOR: Always communicates readability, contrast, style, and state—distinguishing foreground from background, marking teams, signaling hazards (like red spikes or lava), or changing dynamically on hits, selection, or power-ups.
+BEHAVIOR: Example behavior (not a requirement): communicates readability, contrast, style, and state—distinguishing foreground from background, marking teams, signaling hazards (like red spikes or lava), or changing dynamically on hits, selection, or power-ups.
 RELATIONSHIPS: Affects sprites, textures, backgrounds, teams, health bars, status conditions, and UI readability.
 NEEDS_TO_WORK: Color values/tint support on rendered visuals and UI elements, plus dynamic tint updates for state feedback.
 ASK_IF_UNCLEAR: Do you have a specific color palette or mood in mind (bright and playful, dark/neon, earthy, retro)?
@@ -1432,7 +1432,7 @@ ALIASES: motion clip | frame sequence | sprite anim | tween | movement cycle
 GAME_CONTEXT: Almost all 2D and 3D games
 MEANING: Changing an object's image frames, pose, position, scale, or rotation smoothly over time to show life and action.
 VISUAL: Walking cycles, jumping poses, sword slashes, coin spins, explosions, bouncy buttons, or opening chests.
-BEHAVIOR: Always plays sequences triggered by states or events (looping for idle/run, playing once for attack/death/explosion). Can also include simple "squash and stretch" or fade effects.
+BEHAVIOR: Example behavior (not a requirement): plays sequences triggered by states or events (looping for idle/run, playing once for attack/death/explosion). Can also include simple "squash and stretch" or fade effects.
 RELATIONSHIPS: Driven by character states (standing, walking, jumping, crouching, swimming) and events (damage, door opening); updates sprites, character bodies, and UI.
 NEEDS_TO_WORK: Frame/keyframe playback over time, looping vs one-shot modes, and state-driven transition switching.
 ASK_IF_UNCLEAR: Do you want full frame-by-frame character animations, or simple snappy effects like tilting, bobbing, and squashing?
@@ -1444,7 +1444,7 @@ ALIASES: transport | ride | craft | machine | mount
 GAME_CONTEXT: Racing, open-world, sandbox, action, simulation, and strategy games
 MEANING: A controllable or AI-driven transport object that moves characters or cargo across land, water, air, or space.
 VISUAL: Cars, buses, bicycles, motorbikes, boats, planes, or futuristic crafts styled to fit the game.
-BEHAVIOR: Always follows movement physics tailored to its type (steering, acceleration, friction, or flying). May allow entering/exiting seats, consume fuel, take crash damage, carry passengers, or mount headlights and horns.
+BEHAVIOR: Example behavior (not a requirement): follows movement physics tailored to its type (steering, acceleration, friction, or flying). May allow entering/exiting seats, consume fuel, take crash damage, carry passengers, or mount headlights and horns.
 RELATIONSHIPS: Parent concept for car, bus, bicycle, and motorbike; uses engine, wheels, tires, steering wheel, fuel, vehicle seats, and headlights.
 NEEDS_TO_WORK: Vehicle movement/steering physics, control routing when occupied, collision handling, and optional enter/exit, fuel, and health systems.
 ASK_IF_UNCLEAR: Can players get in and out of the vehicle during play, or is the entire game spent driving it?
@@ -1456,7 +1456,7 @@ ALIASES: automobile | sedan | race car | buggy | jeep | kart
 GAME_CONTEXT: Racing, driving sims, open-world action, sandbox, and endless driving games
 MEANING: A four-wheeled enclosed land vehicle designed to accelerate, brake, reverse, and steer across roads or terrain.
 VISUAL: Sleek top-down racer, blocky 3D city car, side-view cartoon hill-climber, or detailed off-road truck.
-BEHAVIOR: Always accelerates, brakes, steers, and collides with walls and obstacles. Depending on style, it may drift around turns, boost, burn fuel, flip over in side-view/3D physics, take damage, or open doors for a driver seat.
+BEHAVIOR: Example behavior (not a requirement): accelerates, brakes, steers, and collides with walls and obstacles. Depending on style, it may drift around turns, boost, burn fuel, flip over in side-view/3D physics, take damage, or open doors for a driver seat.
 RELATIONSHIPS: Specialization of vehicle; connects to wheels, tires, steering wheel, engine, headlights, fuel, and vehicle seats.
 NEEDS_TO_WORK: Acceleration/braking/steering logic, road/ground contact, collision response, and optional drifting, fuel, or suspension physics.
 ASK_IF_UNCLEAR: Should the car feel like an easy arcade racer, or realistic physics with drifting, suspension, and flipping?
@@ -1480,7 +1480,7 @@ ALIASES: bike | cycle | pushbike | bmx | mountain bike
 GAME_CONTEXT: Sports, stunt, casual city, racing, and open-world games
 MEANING: A light, two-wheeled human-powered vehicle that relies on pedaling speed, balance, and agile steering.
 VISUAL: Open tubular frame, handlebars, seat, pedals, and two spoked wheels with thin tires.
-BEHAVIOR: Always accelerates via pedaling input (without fuel) and usually handles nimble turning and jumping/bunny-hops. In side-view or 3D physics games, it may tip/balance forward or backward for wheelies and flips.
+BEHAVIOR: Example behavior (not a requirement): accelerates via pedaling input (without fuel) and usually handles nimble turning and jumping/bunny-hops. In side-view or 3D physics games, it may tip/balance forward or backward for wheelies and flips.
 RELATIONSHIPS: Specialization of vehicle; has two wheels, tires, and a vehicle seat; contrasts with motorbikes and cars by using no fuel/engine.
 NEEDS_TO_WORK: Lightweight steering/acceleration physics, optional balance/tilt control, and simple collision/rider attachment.
 ASK_IF_UNCLEAR: Should the bike be easy to ride without tipping over, or include balancing and stunt flips?
@@ -1492,7 +1492,7 @@ ALIASES: motorcycle | dirt bike | scooter | chopper | bike
 GAME_CONTEXT: Racing, stunt/trials, open-world action, and endless riding games
 MEANING: A fast, two-wheeled motorized vehicle combining agile leaning steering with engine power and fuel.
 VISUAL: Sleek or rugged two-wheel chassis with handlebars, engine block, exhaust, headlight, seat, and thicker tires than a bicycle.
-BEHAVIOR: Always accelerates faster and reaches higher speeds than a bicycle, steering via leaning or turning. In physics/trials games, tilting mid-air controls landings and flips; crashing hard can throw the rider or deal damage.
+BEHAVIOR: Example behavior (not a requirement): accelerates faster and reaches higher speeds than a bicycle, steering via leaning or turning. In physics/trials games, tilting mid-air controls landings and flips; crashing hard can throw the rider or deal damage.
 RELATIONSHIPS: Specialization of vehicle; combines bicycle's two-wheel layout with an engine, fuel, headlight, wheels, and tires.
 NEEDS_TO_WORK: Fast acceleration/steering physics, optional mid-air tilt/balance, fuel/engine audio hooks, and crash handling.
 ASK_IF_UNCLEAR: Should this motorbike ride flat from a top-down/behind view, or use side-view balance and stunt physics?
@@ -1504,7 +1504,7 @@ ALIASES: rim | roller | hub | spinner | vehicle wheel
 GAME_CONTEXT: Driving, racing, physics sandbox, and vehicle-building games
 MEANING: A circular rotating assembly mounted on a vehicle that supports its body and rolls along the ground.
 VISUAL: Round rim and spokes (attached to a tire) matching the vehicle style—cartoon discs, alloy rims, or spoked bike wheels.
-BEHAVIOR: Always rotates in proportion to vehicle speed. In simple arcade games it is visual only; in physics games it steers front angles, transfers engine force, bounces on suspension, and can optionally break off or deform.
+BEHAVIOR: Example behavior (not a requirement): rotates in proportion to vehicle speed. In simple arcade games it is visual only; in physics games it steers front angles, transfers engine force, bounces on suspension, and can optionally break off or deform.
 RELATIONSHIPS: Part of cars, buses, bicycles, and motorbikes; holds a tire; touches ground, paths, and ramps.
 NEEDS_TO_WORK: Vehicle parent attachment, speed-driven visual rotation, and optional physics steering/suspension.
 ASK_IF_UNCLEAR: Should the wheels just spin visually on the vehicle, or behave as real physics parts with grip, bounce, and steering?
@@ -1528,7 +1528,7 @@ ALIASES: wheel control | driving wheel | dash wheel | helm
 GAME_CONTEXT: First-person driving sims, cockpit views, and mobile/arcade steering UI
 MEANING: Either the physical rotating wheel inside a vehicle's cockpit or an on-screen touch control players spin to steer left and right.
 VISUAL: Circular gripped ring mounted on a dashboard (3D/interior) or a translucent wheel icon pinned in screen space for touchscreen play.
-BEHAVIOR: Always rotates left/right to reflect steering input and smoothly centers when released. As a touch UI widget, dragging it left/right drives the vehicle's steering angle directly.
+BEHAVIOR: Example behavior (not a requirement): rotates left/right to reflect steering input and smoothly centers when released. As a touch UI widget, dragging it left/right drives the vehicle's steering angle directly.
 RELATIONSHIPS: Controls steering on cars, buses, and vehicles; appears inside cockpits or inside the touchscreen HUD.
 NEEDS_TO_WORK: Input angle mapping (dragging or keyboard sync), smooth return-to-center rotation, and visual rotation update.
 ASK_IF_UNCLEAR: Do you want a visible steering wheel on screen to drag with touch/mouse, or just simple arrow keys/left-right buttons?
@@ -1540,7 +1540,7 @@ ALIASES: motor | powerplant | drive unit | engine block
 GAME_CONTEXT: Racing, driving sims, vehicle builders, and mechanical sandbox games
 MEANING: The power component of a motorized vehicle that drives acceleration, top speed, sound pitch, and fuel consumption.
 VISUAL: Usually hidden inside cars/buses or partially exposed on motorbikes and custom builds; shown as a speed/RPM gauge or engine warning icon on HUD.
-BEHAVIOR: Always determines thrust/acceleration curve and max speed when fuel is available. May stall/cut out when fuel hits zero or damage gets critical, shift gears, and raise sound pitch with speed.
+BEHAVIOR: Example behavior (not a requirement): determines thrust/acceleration curve and max speed when fuel is available. May stall/cut out when fuel hits zero or damage gets critical, shift gears, and raise sound pitch with speed.
 RELATIONSHIPS: Powers cars, buses, and motorbikes; consumes fuel; drives acceleration, speed, and engine sound effects.
 NEEDS_TO_WORK: Acceleration/power parameter curve, fuel/damage gate, and optional gear-shifting or audio pitch link.
 ASK_IF_UNCLEAR: Should the engine just provide simple go/stop speed, or include gears, RPM, fuel drain, and engine damage?
@@ -1552,7 +1552,7 @@ ALIASES: front light | beam | car lamp | high beam | headlight cone
 GAME_CONTEXT: Night driving, horror driving, racing, and open-world games
 MEANING: Front-facing lights mounted on a vehicle that illuminate dark roads and obstacles ahead.
 VISUAL: Glowing white/yellow circles on the front of a car, bus, or motorbike casting soft translucent light cones forward.
-BEHAVIOR: Always moves and rotates with the vehicle's front. May turn on automatically in dark scenes/nighttime or toggle via a player button; optionally lights up dark areas or flickers when damaged.
+BEHAVIOR: Example behavior (not a requirement): moves and rotates with the vehicle's front. May turn on automatically in dark scenes/nighttime or toggle via a player button; optionally lights up dark areas or flickers when damaged.
 RELATIONSHIPS: Mounted on cars, buses, and motorbikes; interacts with background/darkness lighting and visibility.
 NEEDS_TO_WORK: Attached forward light cone/mask visual, optional on/off toggle, and lighting/darkness cutout rendering.
 ASK_IF_UNCLEAR: Should headlights be decorative glowing shapes, or actually cut through darkness so you can see the road at night?
@@ -1564,7 +1564,7 @@ ALIASES: gas | petrol | diesel | energy | battery charge | tank
 GAME_CONTEXT: Driving sims, hill-climb racers, survival, and space/flight games
 MEANING: A limited energy resource consumed by an engine while driving or flying, stopping movement when empty.
 VISUAL: HUD fuel gauge bar/needle, flashing red empty warning icon, and collectible red gas cans in the world.
-BEHAVIOR: Always decreases over time or distance while accelerating/running. Picking up fuel cans or stopping at gas stations refills it; running out either stops the vehicle or triggers a loss condition.
+BEHAVIOR: Example behavior (not a requirement): decreases over time or distance while accelerating/running. Picking up fuel cans or stopping at gas stations refills it; running out either stops the vehicle or triggers a loss condition.
 RELATIONSHIPS: Consumed by vehicle engines (cars, buses, motorbikes); refilled by pickups/consumables; displayed on HUD; may trigger loss condition.
 NEEDS_TO_WORK: Fuel counter (current/max), consumption rate tied to engine use, refill trigger, empty-state stop/lose logic, and HUD gauge.
 ASK_IF_UNCLEAR: Should vehicles have limited fuel that you must refill along the way, or infinite fuel?
@@ -1576,7 +1576,7 @@ ALIASES: driver seat | passenger seat | saddle | cockpit seat | mount point
 GAME_CONTEXT: Open-world, driving, bus/taxi, co-op, and sandbox games
 MEANING: A designated attachment slot on a vehicle that holds the driver (who gets control) or a passenger (who rides along safely).
 VISUAL: Interior seats, bike saddles, or glowing prompt icons ("Press F to Enter") beside an empty door.
-BEHAVIOR: Always tracks empty vs occupied. Moving a player character into the driver seat hands movement controls to the vehicle and locks character position/animation to the seat; exiting restores walking nearby.
+BEHAVIOR: Example behavior (not a requirement): tracks empty vs occupied. Moving a player character into the driver seat hands movement controls to the vehicle and locks character position/animation to the seat; exiting restores walking nearby.
 RELATIONSHIPS: Belongs to vehicles (cars, buses, bicycles, motorbikes); holds player characters, allies, or NPC passengers.
 NEEDS_TO_WORK: Occupancy reference per seat, driver-vs-passenger control routing, enter/exit trigger, and safe exit position check.
 ASK_IF_UNCLEAR: Should the vehicle only have one seat for the player, or extra seats for NPC passengers/allies?
@@ -1588,7 +1588,7 @@ ALIASES: keys | pc controls | keypad | typing input
 GAME_CONTEXT: Desktop/web games played on computers
 MEANING: The primary text and directional input device on desktop computers providing discrete key presses and holds.
 VISUAL: Hardware device outside the screen; sometimes represented in-game as small keycap prompts ("WASD", "SPACE", "E").
-BEHAVIOR: Always emits press, hold, and release signals for specific keys. Lets players bind actions (move, jump, attack, reload, pause, open inventory) simultaneously across multiple keys.
+BEHAVIOR: Example behavior (not a requirement): emits press, hold, and release signals for specific keys. Lets players bind actions (move, jump, attack, reload, pause, open inventory) simultaneously across multiple keys.
 RELATIONSHIPS: Input device used by the player; produces key presses that drive movement, weapons, menus, and buttons.
 NEEDS_TO_WORK: Key state listening (pressed/held/released) and mapping key codes to game actions.
 ASK_IF_UNCLEAR: Which key layout do you prefer—Arrow keys, WASD, or both?
@@ -1600,7 +1600,7 @@ ALIASES: keystroke | button press | tap key | hold key | key input
 GAME_CONTEXT: Desktop/web games
 MEANING: A single detected event when a keyboard key is pushed down, held continuously, or released.
 VISUAL: Invisible itself; optionally shown by keycap highlight hints or immediate character/UI response.
-BEHAVIOR: Always distinguishes three useful phases: just-pressed (great for jumping, shooting once, toggling pause), held down (great for walking, accelerating), and just-released (great for variable jump height or releasing a charged bow).
+BEHAVIOR: Example behavior (not a requirement): distinguishes three useful phases: just-pressed (great for jumping, shooting once, toggling pause), held down (great for walking, accelerating), and just-released (great for variable jump height or releasing a charged bow).
 RELATIONSHIPS: Generated by a keyboard; triggers events, actions, character movement, weapon attacks, pause, and menus.
 NEEDS_TO_WORK: Edge detection for down, hold, and up states mapped to gameplay callbacks.
 ASK_IF_UNCLEAR: Should this action happen once per key tap, or keep repeating while the key is held down?
@@ -1612,7 +1612,7 @@ ALIASES: trackpad | cursor device | desktop pointer device
 GAME_CONTEXT: Desktop/web games—especially shooters, strategy, puzzle, and UI-heavy games
 MEANING: The desktop pointing device used to move a cursor across screen space, aim in world space, scroll, and click buttons or targets.
 VISUAL: Represented on screen by the OS arrow, custom game cursor, or aiming crosshair.
-BEHAVIOR: Always tracks screen position/movement delta and left/right/middle click states plus optional scroll wheel input. Can aim smoothly in 360 degrees or lock inside the window for first-person camera look.
+BEHAVIOR: Example behavior (not a requirement): tracks screen position/movement delta and left/right/middle click states plus optional scroll wheel input. Can aim smoothly in 360 degrees or lock inside the window for first-person camera look.
 RELATIONSHIPS: Used by the player; drives pointer, mouse click, camera look, aiming, buttons, and menus.
 NEEDS_TO_WORK: Pointer coordinate tracking, button press/release listening, and screen-to-world position conversion.
 ASK_IF_UNCLEAR: Should the mouse be used for aiming/clicking in the game world, or only for clicking menus and buttons?
@@ -1624,7 +1624,7 @@ ALIASES: click | left click | right click | double click | mouse press
 GAME_CONTEXT: Desktop/web games using mouse input
 MEANING: Pressing and/or releasing a mouse button to select, attack, shoot, place, drag, or interact at the pointer's position.
 VISUAL: Cursor pulse, ripple effect, button depress state, or immediate world action where clicked.
-BEHAVIOR: Always identifies which button (left, right, middle), press vs release, and exact coordinates. UI elements (buttons/menus) typically consume clicks first so clicking "Pause" doesn't accidentally fire a gun.
+BEHAVIOR: Example behavior (not a requirement): identifies which button (left, right, middle), press vs release, and exact coordinates. UI elements (buttons/menus) typically consume clicks first so clicking "Pause" doesn't accidentally fire a gun.
 RELATIONSHIPS: Generated by a mouse at the pointer position; triggers buttons, menus, ranged/melee attacks, tile interaction, or drag-and-drop.
 NEEDS_TO_WORK: Click event dispatch, UI-first priority gating, and screen/world hit testing under cursor coordinates.
 ASK_IF_UNCLEAR: What should left-click and right-click each do (for example, shoot vs aim, or select vs move)?
@@ -1636,7 +1636,7 @@ ALIASES: touch press | finger tap | screen tap | poke
 GAME_CONTEXT: Mobile, tablet, and touchscreen games
 MEANING: A brief touch and lift by a player's finger at a point on a touchscreen.
 VISUAL: Optional ripple, glow, or button press highlight directly under the tapped point.
-BEHAVIOR: Always registers screen coordinates at touch start and release. Can trigger UI buttons, jump/flap actions, tile selection, or moving/shooting toward the tapped location; long holds or swipes behave differently from quick taps.
+BEHAVIOR: Example behavior (not a requirement): registers screen coordinates at touch start and release. Can trigger UI buttons, jump/flap actions, tile selection, or moving/shooting toward the tapped location; long holds or swipes behave differently from quick taps.
 RELATIONSHIPS: Input generated on a touchscreen; mobile counterpart to mouse click; triggers buttons, events, movement, or attacks.
 NEEDS_TO_WORK: Touch start/end detection, tap-vs-drag/hold timing distinction, and screen-to-world coordinate conversion.
 ASK_IF_UNCLEAR: On mobile, should tapping trigger an action directly where you touch (like shooting/moving there), or tap on-screen buttons?
@@ -1648,7 +1648,7 @@ ALIASES: mobile screen | touch display | touch controls | phone screen
 GAME_CONTEXT: Mobile, tablet, and touch-enabled web games
 MEANING: A display surface that detects one or more simultaneous finger touches directly on top of the game image.
 VISUAL: Shows the game plus optional translucent virtual buttons, joysticks, or steering wheels overlaid in screen space.
-BEHAVIOR: Always tracks single- or multi-touch points (allowing a player to hold "move" with one thumb while tapping "jump" with the other).
+BEHAVIOR: Example behavior (not a requirement): tracks single- or multi-touch points (allowing a player to hold "move" with one thumb while tapping "jump" with the other).
 RELATIONSHIPS: Used by mobile players; generates taps, holds, and drags; interacts with screen space, virtual buttons, and steering wheel UI.
 NEEDS_TO_WORK: Multi-touch pointer tracking, responsive layout scaling, and optional virtual on-screen control widgets.
 ASK_IF_UNCLEAR: Do you want on-screen touch controls (joystick + buttons) added so it works well on phones, or desktop controls only?
@@ -1660,7 +1660,7 @@ ALIASES: cursor | crosshair | reticle | aim point | touch point
 GAME_CONTEXT: All games using mouse, trackpad, or touch targeting
 MEANING: The active X/Y screen marker representing where the player is currently pointing, hovering, aiming, or touching.
 VISUAL: Arrow cursor, targeting crosshair, circle reticle, or hidden/subtle marker on touch devices.
-BEHAVIOR: Always provides a unified screen position (abstracting mouse and touch inputs cleanly). Used to detect hovering over buttons/tiles, aim ranged weapons, select units, or place building blocks.
+BEHAVIOR: Example behavior (not a requirement): provides a unified screen position (abstracting mouse and touch inputs cleanly). Used to detect hovering over buttons/tiles, aim ranged weapons, select units, or place building blocks.
 RELATIONSHIPS: Driven by mouse or touchscreen; operates in screen space and converts into world space for aiming/clicking objects.
 NEEDS_TO_WORK: Unified pointer coordinate tracking, hover/hit testing, and world-space projection through the camera.
 ASK_IF_UNCLEAR: Should the game hide the normal mouse arrow and show a custom aiming crosshair or cursor?
@@ -1672,7 +1672,7 @@ ALIASES: ui button | click button | press button | start button | menu button
 GAME_CONTEXT: Almost all games with menus, HUDs, or mobile touch controls
 MEANING: An interactive visual rectangle or icon in the UI (or occasionally an in-world floor switch) that triggers an action when clicked or tapped.
 VISUAL: Styled label box or icon showing distinct normal, hovered, pressed, and disabled states.
-BEHAVIOR: Always detects pointer overlap plus click/tap (or focus + confirm key). Firing triggers a specific event such as starting the game, pausing, restarting, buying an item, or jumping on mobile.
+BEHAVIOR: Example behavior (not a requirement): detects pointer overlap plus click/tap (or focus + confirm key). Firing triggers a specific event such as starting the game, pausing, restarting, buying an item, or jumping on mobile.
 RELATIONSHIPS: Lives inside a menu, HUD, or user interface in screen space; reacts to mouse click, tap, or key press.
 NEEDS_TO_WORK: Hit bounds in screen space, visual state changes (hover/pressed/disabled), and click callback trigger.
 ASK_IF_UNCLEAR: What buttons do you need on screen (for example, Play, Pause, Restart, Sound toggle, or mobile action buttons)?
@@ -1684,7 +1684,7 @@ ALIASES: ui | interface | overlay | screens | gui
 GAME_CONTEXT: All games
 MEANING: The complete layer of visual elements—menus, buttons, text, icons, gauges, and panels—that inform the player and let them navigate or control the game.
 VISUAL: Drawn in screen space above the game world using cohesive fonts, colors, frames, and icons matching the game's art theme.
-BEHAVIOR: Always renders cleanly above gameplay, adapts to different screen sizes/aspect ratios, and separates clickable UI interactions from clicking things inside the game world.
+BEHAVIOR: Example behavior (not a requirement): renders cleanly above gameplay, adapts to different screen sizes/aspect ratios, and separates clickable UI interactions from clicking things inside the game world.
 RELATIONSHIPS: Parent concept for menu, HUD, button, health bar, and inventory panels; anchored in screen space.
 NEEDS_TO_WORK: Screen-space rendering layer above the world, responsive anchoring, text/icon drawing, and input consumption on interactive widgets.
 ASK_IF_UNCLEAR: Should the UI be minimal and clean (only essential numbers/icons), or include detailed panels like inventories, shops, and settings?
@@ -1696,7 +1696,7 @@ ALIASES: title screen | main menu | pause menu | settings screen | start screen
 GAME_CONTEXT: Almost all structured games
 MEANING: A non-gameplay UI screen or overlay panel giving players choices such as Play, Settings, Level Select, Resume, or Restart.
 VISUAL: Centered layout or clean panel displaying game title, buttons, background art (or dimmed paused gameplay behind it).
-BEHAVIOR: Always interrupts or precedes active gameplay while listening for button clicks, taps, or navigation keys. Choosing an option transitions scenes, changes settings (like volume), or resumes play.
+BEHAVIOR: Example behavior (not a requirement): interrupts or precedes active gameplay while listening for button clicks, taps, or navigation keys. Choosing an option transitions scenes, changes settings (like volume), or resumes play.
 RELATIONSHIPS: Specialization of user interface; sits inside or overlays a game scene; holds buttons; connects to pause, restart, and sound settings.
 NEEDS_TO_WORK: Overlay or scene state, layout/buttons, input gating against underlying gameplay, and transition actions.
 ASK_IF_UNCLEAR: Which menus do you want (main title screen, pause menu, settings, level select, or straight into gameplay)?
@@ -1708,7 +1708,7 @@ ALIASES: hud | game overlay | status bar | stats display | on-screen info
 GAME_CONTEXT: Almost all active games
 MEANING: The persistent, non-blocking overlay drawn during gameplay showing live stats like health, score, timer, lives, currency, or ammo.
 VISUAL: Compact icons, bars, and counters tucked neatly near screen corners/edges so the center action stays clear.
-BEHAVIOR: Always updates dynamically in real time as gameplay values change, while letting gameplay clicks pass through non-button regions.
+BEHAVIOR: Example behavior (not a requirement): updates dynamically in real time as gameplay values change, while letting gameplay clicks pass through non-button regions.
 RELATIONSHIPS: Part of user interface in screen space; displays health bar, score, lives, timer, currency, ammunition, and cooldowns.
 NEEDS_TO_WORK: Live value binding from game state to screen-space text/bars/icons positioned safely at screen edges.
 ASK_IF_UNCLEAR: Which live stats should stay visible on screen while playing (health, score, timer, lives, ammo, coins)?
@@ -1720,7 +1720,7 @@ ALIASES: hp bar | life bar | meter | vitality bar | damage bar
 GAME_CONTEXT: Action, RPG, fighting, shooter, strategy, and platformer games
 MEANING: A horizontal or vertical visual meter showing current health relative to maximum health at a glance.
 VISUAL: Colored fill strip (often green/red/yellow) inside a dark background frame; may sit on the HUD corner or float right above enemies/bosses.
-BEHAVIOR: Always resizes its fill ratio dynamically (`current / max`). May smoothly slide downward when damaged, show a delayed trail bar, shift color at low health, or hide when full on minor enemies.
+BEHAVIOR: Example behavior (not a requirement): resizes its fill ratio dynamically (`current / max`). May smoothly slide downward when damaged, show a delayed trail bar, shift color at low health, or hide when full on minor enemies.
 RELATIONSHIPS: Visual display of health inside the HUD (for players) or anchored in world space (above enemies/vehicles).
 NEEDS_TO_WORK: Ratio scaling from current/max health, layered background/fill drawing, and optional world-to-screen positioning for floating enemy bars.
 ASK_IF_UNCLEAR: Do you want a corner health bar for the player, floating bars above enemies, or simple heart icons?
@@ -1732,7 +1732,7 @@ ALIASES: goal | mission | task | quest | target goal
 GAME_CONTEXT: Almost all games with progression or structured levels
 MEANING: A clear goal telling the player what they need to accomplish to progress or win (such as reach the flag, collect 10 coins, or defeat the boss).
 VISUAL: Brief text line on the HUD, glowing map marker, arrow indicator, flag, or checklist icon.
-BEHAVIOR: Always tracks progress toward completion (boolean done/not-done or numeric count like 4/10). Completing required objectives typically unlocks an exit or triggers a win condition.
+BEHAVIOR: Example behavior (not a requirement): tracks progress toward completion (boolean done/not-done or numeric count like 4/10). Completing required objectives typically unlocks an exit or triggers a win condition.
 RELATIONSHIPS: Feeds into win condition, level progression, HUD, and events (collecting items, defeating enemies, reaching trigger areas).
 NEEDS_TO_WORK: Progress tracking, completion check, optional HUD/marker display, and hook to unlock exits or victory.
 ASK_IF_UNCLEAR: What is the main goal the player needs to complete in each level?
@@ -1744,7 +1744,7 @@ ALIASES: victory | win rule | level clear | beat the game | winning
 GAME_CONTEXT: Structured games with endings or levels (excluding endless score-chasers)
 MEANING: The exact rule determining when the player succeeds and wins a level, match, or entire game.
 VISUAL: Victory screen, trophy/confetti, "You Win!" / "Level Clear!" banner, final score summary, and Next Level / Replay button.
-BEHAVIOR: Always monitors one or more goals (reach exit, defeat all enemies, hit score target, survive timer, destroy enemy base). When met, it pauses/ends active play, plays victory audio, and displays the win screen.
+BEHAVIOR: Example behavior (not a requirement): monitors one or more goals (reach exit, defeat all enemies, hit score target, survive timer, destroy enemy base). When met, it pauses/ends active play, plays victory audio, and displays the win screen.
 RELATIONSHIPS: Depends on objectives, score, enemies, timers, or trigger areas; pairs with loss condition; transitions to next level or menu.
 NEEDS_TO_WORK: Condition monitor, end-of-play state transition, victory UI/sound, and next-level or replay routing.
 ASK_IF_UNCLEAR: How does the player win—reaching a goal/exit, defeating all enemies, hitting a score, or surviving until the timer ends?
@@ -1756,7 +1756,7 @@ ALIASES: game over | lose rule | defeat | fail state | losing
 GAME_CONTEXT: Nearly all structured and arcade games
 MEANING: The exact rule determining when the player fails the level or loses the game.
 VISUAL: Game Over screen/overlay, dimmed background, summary stats (score/time), and Retry / Menu buttons.
-BEHAVIOR: Always monitors failure triggers (health reaching zero with no lives left, timer running out, falling off the world, base destroyed, or puzzle board filling up). Stops active play and offers quick restart.
+BEHAVIOR: Example behavior (not a requirement): monitors failure triggers (health reaching zero with no lives left, timer running out, falling off the world, base destroyed, or puzzle board filling up). Stops active play and offers quick restart.
 RELATIONSHIPS: Driven by health, lives, death/defeat, timer, or boundary hazards; pairs with win condition; links to restart.
 NEEDS_TO_WORK: Failure state check, game-over freeze/screen transition, defeat sound, and clean restart hook.
 ASK_IF_UNCLEAR: What causes a Game Over—running out of health/lives, falling off the level, running out of time, or something else?
@@ -1768,7 +1768,7 @@ ALIASES: extra lives | tries | hearts count | 1-up | chances
 GAME_CONTEXT: Classic platformers, arcade games, shooters, and casual level-based games
 MEANING: The total number of chances/attempts a player has before suffering a true Game Over.
 VISUAL: Small row of character heads, hearts, or "x3" icon counter on the HUD.
-BEHAVIOR: Always starts at a set count (commonly 3). Decrements by 1 on death/defeat; if lives remain, the player respawns instead of losing; if zero remain, triggers loss condition. Bonus lives may be earned via score or pickups.
+BEHAVIOR: Example behavior (not a requirement): starts at a set count (commonly 3). Decrements by 1 on death/defeat; if lives remain, the player respawns instead of losing; if zero remain, triggers loss condition. Bonus lives may be earned via score or pickups.
 RELATIONSHIPS: Sits between death/defeat and loss condition; triggers respawn while positive; displayed on HUD.
 NEEDS_TO_WORK: Integer life counter, decrement on defeat, respawn-vs-gameover branch, and HUD counter display.
 ASK_IF_UNCLEAR: Should the player have a limited number of lives (like 3 tries), or infinite retries at checkpoints?
@@ -1780,7 +1780,7 @@ ALIASES: points | tally | high score | pts | rating
 GAME_CONTEXT: Arcade, puzzle, endless runner, platformer, and competitive games
 MEANING: A numeric value measuring player performance, collectibles gathered, enemies defeated, or distance survived.
 VISUAL: Large readable number in a top corner of the HUD, optional floating "+10" popups, and best/high-score badge.
-BEHAVIOR: Always starts at zero (usually) and increments/decrements on game events. May optionally multiply via combos, save a local high score between sessions, or trigger a win condition at a target number.
+BEHAVIOR: Example behavior (not a requirement): starts at zero (usually) and increments/decrements on game events. May optionally multiply via combos, save a local high score between sessions, or trigger a win condition at a target number.
 RELATIONSHIPS: Updated by collectibles, enemies defeated, puzzle clears, or distance; displayed on HUD; may feed win condition.
 NEEDS_TO_WORK: Numeric counter, event-driven update hooks, UI formatting, and optional high-score persistence.
 ASK_IF_UNCLEAR: What actions should earn points, and should the game track/save a high score?
@@ -1792,7 +1792,7 @@ ALIASES: clock | countdown | stopwatch | time limit | duration
 GAME_CONTEXT: Arcade, racing, puzzle, survival, and timed-challenge games
 MEANING: A live clock that either counts down toward zero (a limit) or counts up from zero (elapsed time).
 VISUAL: Formatted text like "01:30" or "45.2s", progress bar, or pulsing red numbers when time runs low.
-BEHAVIOR: Always advances with real elapsed frame time and pauses properly when the game is paused. Countdown timers fire an event on zero (often win for survival, loss for time trials); count-up timers record finish speed.
+BEHAVIOR: Example behavior (not a requirement): advances with real elapsed frame time and pauses properly when the game is paused. Countdown timers fire an event on zero (often win for survival, loss for time trials); count-up timers record finish speed.
 RELATIONSHIPS: Governs timed objectives, temporary platforms, cooldowns, survival win conditions, or time-limit loss conditions; displayed on HUD.
 NEEDS_TO_WORK: Elapsed/remaining time tracking synchronized with pause state, zero-crossing event, and MM:SS or numeric formatting.
 ASK_IF_UNCLEAR: Do you want a countdown time limit to beat the level, a stopwatch tracking best time, or no timer?
@@ -1804,7 +1804,7 @@ ALIASES: stage | mission | floor | map | wave | round
 GAME_CONTEXT: Almost all progressive games outside single-screen endless sandboxes
 MEANING: A discrete playable stage or challenge with its own layout, enemies, objectives, and rising difficulty.
 VISUAL: Distinct world layout, theme colors/background, and optional title card ("Level 1") or level-select grid.
-BEHAVIOR: Always loads its specific entities and settings, tracks completion against its win condition, and transitions to the next level (or victory screen on the final level).
+BEHAVIOR: Example behavior (not a requirement): loads its specific entities and settings, tracks completion against its win condition, and transitions to the next level (or victory screen on the final level).
 RELATIONSHIPS: Represented inside a game scene and game world; contains checkpoints, objectives, tiles, enemies, and platforms.
 NEEDS_TO_WORK: Level definition/layout data, load/unload lifecycle, progression order, and clean per-level reset.
 ASK_IF_UNCLEAR: Should the game have one endless stage, or multiple handcrafted levels that get harder as you progress?
@@ -1816,7 +1816,7 @@ ALIASES: save flag | waypoint | respawn point | safe marker
 GAME_CONTEXT: Platformers, obstacle courses, racing, and adventure games
 MEANING: A mid-level marker that saves the player's latest progress position so defeating them restarts there instead of the very beginning.
 VISUAL: Flagpole that raises/changes color, glowing lantern, floating beacon, or arch gate showing inactive vs active states.
-BEHAVIOR: Always activates when overlapped by the player character (via a trigger area), updating the active respawn position and playing a visual/audio cue. Usually stays active even if passed again.
+BEHAVIOR: Example behavior (not a requirement): activates when overlapped by the player character (via a trigger area), updating the active respawn position and playing a visual/audio cue. Usually stays active even if passed again.
 RELATIONSHIPS: Lives inside a level; uses a trigger area; updates the respawn position used after death/defeat.
 NEEDS_TO_WORK: Inactive/active state per marker, overlap trigger, saved respawn coordinates, and confirmation feedback.
 ASK_IF_UNCLEAR: Should dying restart the whole level from the beginning, or send the player back to the last checkpoint they touched?
@@ -1828,7 +1828,7 @@ ALIASES: freeze | break | halt | stop play | pause menu toggle
 GAME_CONTEXT: Almost all single-player and local games
 MEANING: Temporarily suspending active gameplay time, movement, physics, and timers while keeping current state intact so the player can resume later.
 VISUAL: Frozen/dimmed game world with a clean overlay menu showing Resume, Restart, Settings, or Quit buttons.
-BEHAVIOR: Always freezes simulation updates (physics, AI, timers) when toggled on (usually via Escape/P or a corner button) while keeping UI interactive. Resuming picks up exactly where play stopped.
+BEHAVIOR: Example behavior (not a requirement): freezes simulation updates (physics, AI, timers) when toggled on (usually via Escape/P or a corner button) while keeping UI interactive. Resuming picks up exactly where play stopped.
 RELATIONSHIPS: Controls game, game scene, timers, and sound effects/music (often lowered or paused); uses menu and buttons.
 NEEDS_TO_WORK: Global paused flag gating physics/AI/timer updates while keeping UI active, plus toggle input and overlay menu.
 ASK_IF_UNCLEAR: Should pausing simply freeze the screen, or open a pause menu with Resume, Restart, and Mute buttons?
@@ -1840,7 +1840,7 @@ ALIASES: retry | reset | play again | start over | reboot level
 GAME_CONTEXT: All games
 MEANING: Resetting the current level or entire game cleanly back to its initial state so the player can try again.
 VISUAL: Button labeled "Restart", "Retry", or "Play Again" on pause, win, or game-over screens.
-BEHAVIOR: Always clears temporary gameplay state—restoring player position, health, score (for full game restart), timer, enemies, items, and level layout—without leaking leftover objects or double-bound listeners.
+BEHAVIOR: Example behavior (not a requirement): clears temporary gameplay state—restoring player position, health, score (for full game restart), timer, enemies, items, and level layout—without leaking leftover objects or double-bound listeners.
 RELATIONSHIPS: Triggered from menu, pause, win condition, or loss condition; resets game scene, level, player character, health, and timer.
 NEEDS_TO_WORK: Clean state-reset or scene-reload routine restoring initial positions, counters, and object states.
 ASK_IF_UNCLEAR: Should clicking Restart reset only the current level, or reset the entire game back to Level 1?
@@ -1852,7 +1852,7 @@ ALIASES: sfx | audio cue | sound | noise | effect audio
 GAME_CONTEXT: Almost all games
 MEANING: Short, one-shot audio clips triggered by specific gameplay events to give immediate tactile feedback.
 VISUAL: No visual of its own, though it often syncs with flashes, jumps, hits, explosions, or pickup sparkles.
-BEHAVIOR: Always plays immediately when its linked event fires (jump pop, sword swoosh, coin ding, button click, hit thud, door creak). Supports overlapping playback, volume control, and mute toggling.
+BEHAVIOR: Example behavior (not a requirement): plays immediately when its linked event fires (jump pop, sword swoosh, coin ding, button click, hit thud, door creak). Supports overlapping playback, volume control, and mute toggling.
 RELATIONSHIPS: Triggered by events, collisions, jumping, weapons, collectibles, buttons, win/loss; controlled by settings/mute alongside music.
 NEEDS_TO_WORK: Audio loading/synthesis, event-triggered playback, overlap handling, and volume/mute control.
 ASK_IF_UNCLEAR: Do you want sound effects for key actions (like jump, hit, coin, win/lose), or silent gameplay for now?
@@ -1864,7 +1864,7 @@ ALIASES: bgm | background music | soundtrack | theme | audio track
 GAME_CONTEXT: Almost all games
 MEANING: Continuous looping background audio that establishes mood, pacing, and atmosphere during menus and gameplay.
 VISUAL: No in-world visual; often paired with a mute/volume button or music icon in menus/HUD.
-BEHAVIOR: Always loops smoothly during a scene and may fade/switch between screens (title theme, action level music, boss music, victory jingle). Respects volume controls and mute toggles; often pauses or softens when paused.
+BEHAVIOR: Example behavior (not a requirement): loops smoothly during a scene and may fade/switch between screens (title theme, action level music, boss music, victory jingle). Respects volume controls and mute toggles; often pauses or softens when paused.
 RELATIONSHIPS: Plays inside game scenes; controlled by menus/settings and pause; complements sound effects.
 NEEDS_TO_WORK: Looping audio track playback, smooth track switching/stopping, browser autoplay unlock on first user input, and volume/mute toggle.
 ASK_IF_UNCLEAR: Should the game include looping background music (and a mute button), or just short sound effects?
