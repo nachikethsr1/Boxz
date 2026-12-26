@@ -160,6 +160,24 @@ class PlannerAdapter:
                 "the additional requirements in that request. Ask for the basic game to try it."))
         from . import tower_defense
         tower_request = self._city_chat_request or message
+        # The definition interpreter identifies this goal, but the reviewed
+        # tower plan has no defendable building. Never silently replace it with
+        # a superficially similar game or discard additional requirements.
+        if not tower_defense.is_request(tower_request):
+            import re
+            from ..nlp.definitions import interpret_building_defense
+            try:
+                defense_reading = interpret_building_defense(tower_request)
+            except (OSError, UnicodeError, ValueError):
+                defense_reading = None
+            if (re.search(r"\b(?:make|build|create|develop|generate)\b", tower_request, re.I)
+                    and defense_reading):
+                return PlannerReply(handled=True, outcome="unsupported", text=(
+                    "I understand that you want a game about protecting a building "
+                    "from enemy units. I can't yet build that specific game reliably. "
+                    "My existing tower-defense prototype places defensive towers "
+                    "along a path; it doesn't implement a building to protect, so "
+                    "I won't substitute it for your request."))
         if tower_defense.matches(tower_request):
             run = tower_defense.build(Path(self.orchestrator.workspace))
             return PlannerReply(handled=True, text=run.message, outcome=run.stage, run=run)

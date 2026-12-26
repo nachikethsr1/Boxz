@@ -4,7 +4,7 @@ from tools.check_definitions import FILES, check
 def test_uploaded_definition_files_are_structurally_valid():
     counts, errors, collisions = check()
     assert not errors
-    assert list(counts.values()) == [156, 120, 120]
+    assert list(counts.values()) == [158, 120, 120]
     # Ambiguous everyday words must not silently select a single meaning.
     assert {entry[0] for entry in collisions['bike']} == {'bicycle', 'motorbike'}
     assert len(collisions['map']) >= 2

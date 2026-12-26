@@ -84,7 +84,7 @@ ASK_IF_UNCLEAR: Should this ally actively follow and fight alongside the player,
 
 === DEFINITION: enemy
 NAME: Enemy
-ALIASES: foe | monster | bad guy | villain | hostile npc | mob
+ALIASES: foe | foes | monster | bad guy | villain | hostile npc | mob | enemies | enemy units | opponent men | opponents men | opponents soldiers | opposing soldiers
 GAME_CONTEXT: Action, platformer, shooter, RPG, survival, tower defense, and strategy games
 MEANING: A hostile character controlled by the computer (or rival player) that opposes the player, allies, or objective.
 VISUAL: Styled to stand out as a threat—slimes, goblins, robots, rival soldiers, aliens, or high-contrast abstract hazards.
@@ -1868,4 +1868,28 @@ BEHAVIOR: Example behavior (not a requirement): loops smoothly during a scene an
 RELATIONSHIPS: Plays inside game scenes; controlled by menus/settings and pause; complements sound effects.
 NEEDS_TO_WORK: Looping audio track playback, smooth track switching/stopping, browser autoplay unlock on first user input, and volume/mute toggle.
 ASK_IF_UNCLEAR: Should the game include looping background music (and a mute button), or just short sound effects?
+=== END DEFINITION
+
+=== DEFINITION: building_structure
+NAME: Building (Structure)
+ALIASES: building | house | base | fort | fortress | structure
+GAME_CONTEXT: Defense, strategy, survival, exploration, and city-building games
+MEANING: A constructed place or structure in the game world, such as a house, fort, base, or tower. Its purpose depends on the request.
+VISUAL: Its shape, size, materials, and appearance depend on the setting and the player's description.
+BEHAVIOR: A building may be a place to enter, build, defend, attack, or use; none of those roles is automatic.
+RELATIONSHIPS: May contain rooms and doors, belong to a team, or be the target of a defend objective. A tower is one possible type, not a synonym for every building.
+NEEDS_TO_WORK: A representation suited to the game; interactions, health, collision, and interiors are optional according to the intended role.
+ASK_IF_UNCLEAR: What kind of building should it be, if its type matters to the game?
+=== END DEFINITION
+
+=== DEFINITION: defend_objective
+NAME: Defend an Objective
+ALIASES: defend | defending | protect | protecting | secure | securing | guard | guarding
+GAME_CONTEXT: Strategy, tower defense, action, survival, and escort games
+MEANING: Keep a person, place, or object safe from an identified threat or attack.
+VISUAL: Depends on what is defended and how the game communicates danger and progress.
+BEHAVIOR: The protected target, threats, and actions available to the player depend on the request; protecting a building does not by itself imply placing defensive towers.
+RELATIONSHIPS: Can involve a building, player, allies, enemy units, health, and a win or loss condition.
+NEEDS_TO_WORK: A target, a relevant threat, and rules that determine how protection succeeds or fails. The method of defense is optional.
+ASK_IF_UNCLEAR: How should the player defend it if that choice is important to the game?
 === END DEFINITION

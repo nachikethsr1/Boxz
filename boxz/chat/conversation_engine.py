@@ -331,6 +331,17 @@ class ConversationEngine:
             # is a dragon?" is concrete *and* hedged, and the hedge is the part
             # that decides whether it may be treated as a commitment.
             return "brainstorm", "hedged: a possibility, not a commitment"
+        # Only an explicit new game request uses the bounded definition-based
+        # defense reader here. It runs on the original text: the older spelling
+        # layer can otherwise turn "opponents men" into "opponents menu".
+        if re.match(r"^(?:(?:please|can you|could you)\s+)*(?:make|build|create|develop|generate)\s+", low) and re.search(r"\bgame\b", low):
+            from ..nlp.definitions import interpret_building_defense
+            try:
+                if interpret_building_defense(text):
+                    return "build", "explicit game request with a recognized defense goal"
+            except (OSError, UnicodeError, ValueError):
+                # Missing or invalid reference files do not break other chat.
+                pass
         task_now = getattr(understanding, "task", "chat") if understanding else "chat"
         # A turn that adds, changes, removes or equips a villain is a change to
         # the design whatever the LUE's task field says: "Add a robot villain."
@@ -990,6 +1001,9 @@ class ConversationEngine:
             return "chat", ("I could not start the build: "
                             f"{type(exc).__name__}: {exc}")
         turn.reply = reply
+        if getattr(reply, "outcome", "") == "unsupported":
+            turn.trace.append("recognized request, but no matching reviewed build is available")
+            return "chat", getattr(reply, "text", "")
         for question in self.state.open_questions:
             self.state.memory.resolve_question(question, "the build started")
         if not getattr(reply, "handled", False):

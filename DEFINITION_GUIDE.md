@@ -1,6 +1,6 @@
 # Game concept definitions
 
-The Basic, Medium and Advanced Definition text files describe 396 game concepts.
+The Basic, Medium and Advanced Definition text files describe 398 game concepts.
 They are reference material, not executable skills, a capability inventory, or
 proof that a game can be generated. The level labels are organizational, not
 hard rules for interpreting a request.
@@ -34,6 +34,10 @@ source locations. Shared aliases are warnings for contextual review, not
 structural errors. This check does not validate meaning, identify all semantic
 ambiguities, resolve prose relationships, or establish runtime support.
 
-There is currently no definition reader or context-aware integration in Boxz.
-Those require separate implementation, supported-capability checks, and tests;
-these reference files must not be treated as instructions to execute snippets.
+`boxz/nlp/definitions.py` reads the files and preserves ambiguous alias
+candidates. Its initial relation interpreter recognizes a narrow explicit
+building-defense phrasing, and the chat/planner path reports that reading
+without substituting the existing tower-defense game. This is a deterministic
+first step, not general semantic understanding, broad contextual disambiguation,
+or a game builder for that request. Relationships remain prose and are not
+verified links. These references must never be executed as instructions.
