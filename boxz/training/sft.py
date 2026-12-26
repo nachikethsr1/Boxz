@@ -217,7 +217,7 @@ class InstructionTuner:
         if not pool:
             return float("nan")
         from ..engine import no_grad
-        from ..data.instructions import encode_example, _render
+        from ..data.instructions import encode_example
 
         total = 0.0
         count = 0
@@ -226,12 +226,10 @@ class InstructionTuner:
             if enc is None:
                 continue
             x, y = enc
-            # index of the answer tokens: everything the mask selected
-            _ids, labels = _render(ex, self.tokenizer)
-            keep = np.array([i for i, lab in enumerate(labels) if lab != self.tokenizer.pad_id])
-            if keep.size == 0:
-                continue
-            keep = keep[keep < len(x)]
+            # Targets are shifted by one position in encode_example. Select
+            # from y, not the unshifted rendered mask: otherwise the first
+            # assistant target is skipped and a masked target can be scored.
+            keep = np.flatnonzero(y != self.tokenizer.pad_id)
             if keep.size == 0:
                 continue
             with no_grad():
