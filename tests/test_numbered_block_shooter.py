@@ -98,3 +98,41 @@ def test_modified_bullet_skill_hash_is_refused():
     registry.skills[shooter.SKILL] = replace(original, fields={**original.fields, 'IMPLEMENTATION': original.fields['IMPLEMENTATION'] + '\n// changed'})
     with pytest.raises(ValueError, match='changed'):
         shooter.reviewed_code(registry)
+
+
+def test_streaming_ui_build_download_is_shooter_after_prior_platformer(tmp_path, monkeypatch):
+    import io
+    import zipfile
+    from boxz.app.server import BoxzApp
+    from boxz.chat.engine import ChatEngine
+    from boxz.config import ModelConfig
+    from boxz.model.transformer import build_model
+    from boxz.tokenizer.bpe import BPETokenizer
+
+    tok = BPETokenizer().train('hello game platformer numbered blocks shooter ' * 80, vocab_size=300)
+    cfg = ModelConfig(vocab_size=tok.vocab_size, n_layer=1, n_head=2, d_model=16, d_ff=32, context_length=128)
+    (tmp_path / 'data').symlink_to(Path(__file__).resolve().parents[1] / 'data', target_is_directory=True)
+    monkeypatch.chdir(tmp_path)
+    app = BoxzApp.__new__(BoxzApp)
+    app.engine = ChatEngine(build_model(cfg, seed=0), tok, use_conversation=True, max_context_tokens=96)
+    app.lock = threading.Lock(); app.artifacts = {}; app.pending_format = None
+    app.output_format = None; app.format_request = ''
+
+    def stream(payload):
+        return list(app.chat_stream(payload))[-1]['final']
+
+    initial = stream({'message': 'Build a platformer game'})
+    assert initial['finish_reason'] == 'format_choice'
+    previous = stream({'message': 'Single HTML file', 'file_format': 'single',
+                       'choice_id': initial['format_choice']['id']})
+    assert previous.get('artifact'), previous
+    choice = stream({'message': 'Build a numbered block shooter prototype'})
+    assert choice['finish_reason'] == 'format_choice'
+    result = stream({'message': 'Single HTML file', 'file_format': 'single',
+                     'choice_id': choice['format_choice']['id']})
+    assert result.get('artifact'), result
+    token = result['artifact']['url'].split('/')[-1][:-4]
+    with zipfile.ZipFile(io.BytesIO(app.artifacts[token])) as archive:
+        html = archive.read('index.html').decode('utf-8')
+    assert 'Numbered Block Shooter' in html and 'createNumberedBlockGame' in html
+    assert 'platformer' not in html.lower()
