@@ -45,6 +45,7 @@ class PlannerReply:
     outcome: str = ""
     decision: Optional[Decision] = None
     run: Optional[RunResult] = None
+    game_review: Optional[dict] = None
 
     def to_dict(self) -> dict:
         return {
@@ -52,6 +53,7 @@ class PlannerReply:
             "outcome": self.outcome,
             "decision": self.decision.to_dict() if self.decision else None,
             "run": self.run.to_dict() if self.run else None,
+            "game_review": self.game_review,
         }
 
 
@@ -93,11 +95,15 @@ class PlannerAdapter:
                     preface = "I understand that you want a game about protecting a building from enemy units. "
             except (OSError, UnicodeError, ValueError):
                 pass
+            from .game_specification import make_specification, assess_skills
+            specification = make_specification(design)
+            skill_check = assess_skills(specification, self.registry)
             return PlannerReply(handled=True, outcome="unsupported", text=(
                 preface + "I have saved your game-design notes, but I can't yet build "
                 "this design reliably or verify that my available skills cover it. "
                 "I won't substitute a generic game or claim the design was built. "
-                "We need to review the requirements and connect the missing parts first."))
+                "You can say 'show game specification' or 'check skills' to review the evidence."),
+                game_review={"specification": specification, "skill_assessment": skill_check})
         # A single reviewed city prototype, not a general executor for the text
         # library. Keep its unsupported requirements explicit and never fall
         # through to an unrelated game when this route cannot satisfy them.

@@ -29,6 +29,8 @@ class DesignNotebook:
     notes: list[dict] = field(default_factory=list)
     attributes: list[dict] = field(default_factory=list)
     revision: int = 0
+    presented_revision: int | None = None
+    confirmed_revision: int | None = None
 
     @property
     def active(self) -> bool:
@@ -38,6 +40,8 @@ class DesignNotebook:
         self.notes.clear()
         self.attributes.clear()
         self.revision = 0
+        self.presented_revision = None
+        self.confirmed_revision = None
 
     def record(self, text: str, turn: int, reading: Mapping[str, Any] | None = None, *, game_context: bool = False, language: Mapping[str, Any] | None = None) -> bool:
         text = (text or '').strip()
@@ -61,6 +65,9 @@ class DesignNotebook:
         if any(n['text'] == text for n in self.notes):
             return False
         self.revision += 1
+        # A changed note invalidates any earlier presentation and confirmation.
+        self.presented_revision = None
+        self.confirmed_revision = None
         candidate_ids, mentions = [], []
         for mention in (reading or {}).get('mentions', []):
             ids = []
@@ -99,6 +106,8 @@ class DesignNotebook:
 
     def to_dict(self) -> dict:
         return {'version': 1, 'revision': self.revision,
+                'presented_revision': self.presented_revision,
+                'confirmed_revision': self.confirmed_revision,
                 'notes': deepcopy(self.notes),
                 'attributes': deepcopy(self.attributes),
                 'interpretation': 'source notes and tentative candidates; not a verified build specification'}
@@ -107,4 +116,6 @@ class DesignNotebook:
     def from_dict(cls, data: Mapping[str, Any]) -> 'DesignNotebook':
         return cls(notes=deepcopy(data.get('notes', [])),
                    attributes=deepcopy(data.get('attributes', [])),
-                   revision=int(data.get('revision', 0)))
+                   revision=int(data.get('revision', 0)),
+                   presented_revision=data.get('presented_revision'),
+                   confirmed_revision=data.get('confirmed_revision'))

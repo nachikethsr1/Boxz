@@ -343,6 +343,8 @@ class ConversationTurn:
     #: Definition candidates are lexical evidence, not a verified plan.
     definition_reading: Optional[Dict[str, Any]] = None
     design_notebook: Optional[Dict[str, Any]] = None
+    game_specification: Optional[Dict[str, Any]] = None
+    skill_assessment: Optional[Dict[str, Any]] = None
     #: Memory items this turn created or changed.
     remembered: List[MemoryItem] = field(default_factory=list)
     reply: Any = None
@@ -364,6 +366,8 @@ class ConversationTurn:
                 "ambiguous": self.ambiguous,
                 "definition_reading": self.definition_reading,
                 "design_notebook": self.design_notebook,
+                "game_specification": self.game_specification,
+                "skill_assessment": self.skill_assessment,
                 "understanding": (self.understanding.to_dict()
                                   if self.understanding is not None else None),
                 "reply": (self.reply.to_dict()

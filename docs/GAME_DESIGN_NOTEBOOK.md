@@ -43,3 +43,36 @@ understanding, visualisation of an arbitrary game, or a complete capability
 inventory. Do not execute any snippets merely because a definition matched.
 The next work is a verified game specification, requirement-to-capability
 mapping, and reviewed game assembly and functional/browser tests.
+
+## Review and skill discovery
+
+Within an active conversation, the user can say:
+
+- `show game specification` — show the full original notes, the latest
+  recognized bullet-damage value and any proposed relationships. Relationships
+  come from the existing language engine, are labeled guesses and may be wrong.
+  Sentences are separate review/search items but retain their full source note.
+- `confirm game specification` — mark the **displayed source-note revision**
+  as reviewed. This requires showing that revision first; new notes invalidate
+  the confirmation. It does not confirm suggested relationships, promote
+  tentative ideas, validate skills, or start a build.
+- `check skills` — search manifest and text-library metadata for possible
+  components. Matching words, including words from inputs/outputs, are only
+  leads. A source-qualified `fixed_plan_pin` means the source passed the
+  existing checks for the named fixed plan, **not** that it works in this
+  custom game. A registered manifest or an unpinned text result is likewise not
+  proof that a feature is implemented or that components are compatible.
+
+The assessment reports source, matching words, and any checked fixed-plan
+provenance in the structured conversation response. A missing lexical match is
+**unknown**, not evidence that no skill exists. If libraries or pin checks are
+unavailable, the report warns it may be incomplete. All requirements remain
+unverified, and no custom build is enabled by confirmation or by these search
+results. The planner includes the same draft specification and skill assessment
+in its guarded build reply.
+
+This is not yet a complete semantic game specification: it cannot reliably
+infer all entities, relationships, negations, changes, or missing capabilities.
+Review and correction occur through normal conversation and the existing
+notebook; automatic general conflict resolution and tested skill composition
+remain future work.

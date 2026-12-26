@@ -250,6 +250,12 @@ class ConversationEngine:
             turn.definition_reading = interpret_request(message)
         except (OSError, UnicodeError, ValueError):
             turn.trace.append("definition reference unavailable or invalid")
+        # These commands operate on the current notebook and must not be added
+        # as new design statements, mistaken for a build, or silently confirm it.
+        from ..plan.game_specification import review_command
+        review_action = review_command(message)
+        if review_action:
+            return self._review_design(turn, message, review_action)
         game_context = bool(state.project or any(role == "user" and re.search(r"\bgame\b", text, re.I)
                                                  for role, text, _ in state.memory.recent))
         language_reading = (understanding.to_dict(include_trace=False)
@@ -912,6 +918,42 @@ class ConversationEngine:
             importance=0.8, turn=turn.turn)
         turn.remembered.append(item)
 
+    def _review_design(self, turn: ConversationTurn, message: str, action: str) -> ConversationTurn:
+        from ..plan.game_specification import (make_specification, assess_skills,
+                                               render_spec, render_assessment)
+        design = self.state.design
+        turn.mode = self.state.mode = "discuss"
+        turn.stage = self.state.stage = "specifying" if design.active else "opening"
+        turn.action = "proceed"
+        if not design.active:
+            turn.text = "I have no game-design notes yet. Describe your game first."
+        elif action == "show":
+            design.presented_revision = design.revision
+            turn.game_specification = make_specification(design.to_dict())
+            turn.text = render_spec(turn.game_specification)
+        elif action == "confirm":
+            if design.presented_revision != design.revision:
+                turn.text = "Please use 'show game specification' and review the current notes before confirming."
+            else:
+                design.confirmed_revision = design.revision
+                turn.game_specification = make_specification(design.to_dict())
+                turn.text = ("Confirmed your source notes for this revision. This does not verify my interpretation or skill support, "
+                             "and it does not start a build. You can still change the design.")
+        else:
+            turn.game_specification = make_specification(design.to_dict())
+            from ..skills.registry import SkillRegistry
+            registry = getattr(self.planner, "registry", None)
+            if registry is None:
+                registry = SkillRegistry.from_directory()
+            turn.skill_assessment = assess_skills(turn.game_specification, registry)
+            turn.text = render_assessment(turn.skill_assessment)
+        turn.design_notebook = design.to_dict()
+        turn.trace.append("reviewed design evidence without executing skills")
+        self.state.memory.add_turn("user", message)
+        self.state.memory.add_turn("assistant", turn.text)
+        self.state.next_action = "continue the discussion"
+        return turn
+
     # ---------------------------------------------------------------- acting
     def _act(self, message: str, understanding: Any, mode: str,
              turn: ConversationTurn, context: Dict[str, Any]) -> Tuple[str, str]:
@@ -1051,6 +1093,9 @@ class ConversationEngine:
             return "chat", ("I could not start the build: "
                             f"{type(exc).__name__}: {exc}")
         turn.reply = reply
+        if getattr(reply, "game_review", None):
+            turn.game_specification = reply.game_review.get("specification")
+            turn.skill_assessment = reply.game_review.get("skill_assessment")
         if getattr(reply, "outcome", "") == "unsupported":
             if self.state.design.active:
                 self.state.stage = turn.stage = "specifying"
