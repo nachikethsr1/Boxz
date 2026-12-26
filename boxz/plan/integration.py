@@ -136,6 +136,15 @@ class PlannerAdapter:
             return PlannerReply(handled=True, outcome="refuse", text=(
                 "I can build a basic brick-breaker game, but cannot promise additional "
                 "requirements in that request. Ask for the basic game to try it."))
+        from . import numbered_block_shooter
+        numbered_request = self._city_chat_request or message
+        if numbered_block_shooter.matches(numbered_request):
+            run = numbered_block_shooter.build(Path(self.orchestrator.workspace))
+            return PlannerReply(handled=True, text=run.message, outcome=run.stage, run=run)
+        if numbered_block_shooter.is_request(numbered_request):
+            return PlannerReply(handled=True, outcome="unsupported", text=(
+                "I can build the fixed numbered-block shooter prototype, but I cannot verify "
+                "extra or changed requirements in that request. I won't substitute it for your design."))
         from . import falling_blocks
         blocks_request = self._city_chat_request or message
         if falling_blocks.matches(blocks_request):

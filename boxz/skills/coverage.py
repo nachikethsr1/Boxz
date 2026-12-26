@@ -20,7 +20,7 @@ ORIGINAL_LIBRARIES = {'skills_basic_medium.txt', 'skills_advanced.txt', 'skills_
 
 
 def report(registry: TextRegistry | None = None) -> dict:
-    from ..plan import gta_city, grid_games, tower_defense, arcade_shooter, turn_based_rpg, racing, dungeon, falling_blocks, brick_breaker, skill_runner
+    from ..plan import gta_city, grid_games, tower_defense, arcade_shooter, turn_based_rpg, racing, dungeon, falling_blocks, brick_breaker, skill_runner, numbered_block_shooter
     from ..coding import text_game
     registry = registry or TextRegistry.load()
     plans = {
@@ -31,6 +31,7 @@ def report(registry: TextRegistry | None = None) -> dict:
         'racing': (list(racing.REVIEWED), lambda: racing.reviewed_code(registry)),
         'turn_based_rpg': (list(turn_based_rpg.REVIEWED), lambda: turn_based_rpg.reviewed_code(registry)),
         'arcade_shooter': (list(arcade_shooter.REVIEWED), lambda: arcade_shooter.reviewed_code(registry)),
+        'numbered_block_shooter': ([numbered_block_shooter.SKILL], lambda: numbered_block_shooter.reviewed_code(registry)),
         'tower_defense': (list(tower_defense.REVIEWED), lambda: tower_defense.reviewed_code(registry)),
         'gta_city': (list(gta_city.REVIEWED), lambda: gta_city.reviewed_code(registry)),
         'platformer_2d': (list(text_game.PLATFORMER_2D), lambda: text_game.load_reviewed_2d(registry)),

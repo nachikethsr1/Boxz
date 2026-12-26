@@ -119,3 +119,22 @@ retrieval, not semantic question answering: matches can be unrelated or miss
 relevant wording, and the response asks for clarification rather than asserting
 a generated interpretation as fact. The latest narrowly recognized bullet
 damage is shown for bullet/damage questions when available.
+
+## Numbered-block shooter prototype
+
+`Build a numbered block shooter prototype` requests one fixed prototype, not a
+custom composition. The web app asks for single-file or split-file output first.
+It contains a bottom-positioned player, shooting and falling numbered blocks,
+initial bullet damage of one, destruction at zero, points and three upgrades
+(damage, bullet speed and reload delay). The bullet spawn function is a
+hash-pinned text skill; the remaining behavior is adapter code. Movement uses
+arrows/A/D or on-screen buttons; hold space or Fire to shoot.
+
+A real headless Chromium regression test exercises both split and single-file
+variants, with controlled game state for hit, damage, destruction, upgrade and
+loss mechanics, and real UI interactions for upgrade, restart and movement.
+This is a limited automated test, not physical-device testing or a guarantee
+for every generated build. The runtime builder reports syntax validation only.
+A request with extra requirements is refused, and an existing custom notebook
+still remains blocked: this prototype does not verify general requirement
+coverage or imply the neural model designed it.
