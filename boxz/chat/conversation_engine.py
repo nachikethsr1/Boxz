@@ -232,8 +232,9 @@ class ConversationEngine:
         state = self.state
         # An explicit new-game request starts a separate design rather than
         # leaking previous confirmed requirements into the new game.
-        from .design_notebook import _NEW
-        if state.design.active and _NEW.search(message or ""):
+        from .design_notebook import _NEW, parse_note_edit
+        note_edit = parse_note_edit(message)
+        if note_edit is None and state.design.active and _NEW.search(message or ""):
             state.reset()
         turn_no = state.memory.next_turn()
         state.turns.append(turn_no)
@@ -252,6 +253,8 @@ class ConversationEngine:
             turn.trace.append("definition reference unavailable or invalid")
         # These commands operate on the current notebook and must not be added
         # as new design statements, mistaken for a build, or silently confirm it.
+        if note_edit is not None:
+            return self._edit_design_note(turn, message, note_edit)
         from ..plan.contract_review import parse_contract_command
         contract_ids = parse_contract_command(message)
         if contract_ids is not None:
@@ -922,6 +925,19 @@ class ConversationEngine:
             importance=0.8, turn=turn.turn)
         turn.remembered.append(item)
 
+    def _edit_design_note(self, turn: ConversationTurn, message: str,
+                          edit: tuple) -> ConversationTurn:
+        turn.text = self.state.design.edit_note(*edit, turn.turn)
+        turn.design_notebook = self.state.design.to_dict()
+        turn.mode = self.state.mode = "discuss"
+        turn.stage = self.state.stage = "specifying" if self.state.design.active else "opening"
+        turn.action = "proceed"
+        turn.trace.append("explicit design note edit; no game built")
+        self.state.memory.add_turn("user", message)
+        self.state.memory.add_turn("assistant", turn.text)
+        self.state.next_action = "continue the discussion"
+        return turn
+
     def _review_contracts(self, turn: ConversationTurn, message: str,
                           skill_ids: List[str]) -> ConversationTurn:
         from ..plan.contract_review import inspect_contracts, render_contracts
@@ -990,8 +1006,8 @@ class ConversationEngine:
             return self._build(message, turn, context)
 
         if turn.design_notebook and turn.design_notebook.get("notes"):
-            notes = turn.design_notebook["notes"]
-            if (notes[-1].get("turn") == turn.turn and
+            notes = [n for n in turn.design_notebook["notes"] if not n.get("withdrawn")]
+            if (notes and notes[-1].get("turn") == turn.turn and
                     "design notebook responds to an otherwise-casual statement" in turn.trace):
                 return "proceed", ("I've saved that in the game-design notes. "
                                    "I can remember the wording, but the design and "

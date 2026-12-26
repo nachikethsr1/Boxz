@@ -81,7 +81,7 @@ remain future work.
 
 `check skill contracts create_player keyboard_controls simple_movement` checks
 those **explicitly named manifest skill IDs** against declared slots, conflicts,
-ordering and the composer's in-memory render. `review skill contracts ...` and
+ordering and the composer's in-memory render. `verify skill contracts ...` and
 comma-separated IDs work as well. Skill-search output includes IDs; text-library
 entries cannot be checked by this command. The runtime is included automatically.
 Missing slots report registered providers. A uniquely registered provider may be
@@ -92,3 +92,21 @@ A successful check is **static only**: it does not run declared assertions or
 JavaScript, check browser behavior, verify gameplay, or establish that the user's
 requirements are met. Suggestions can conflict or otherwise fail. This command
 does not authorize or unblock custom game builds.
+
+## Explicit note corrections
+
+A specification review displays stable note IDs such as `note-2`. Say
+`replace note 2 with Each bullet does three damage.` or `remove note-2` to
+correct a whole source note. A replacement is stored verbatim as a new note;
+the old note stays in history marked withdrawn and is excluded from active
+reviews, skill searches and ordinary notebook summaries. Edits invalidate the
+previous review and confirmation. If a removed note was the latest recognized
+bullet-damage value, the latest remaining recognized value is restored. The
+notebook retains withdrawn history even when all notes are removed, so a later
+custom-build request still cannot fall through to a generic build. Start a new
+game explicitly to clear the notebook.
+
+These are explicit whole-note operations, not general semantic editing: Boxz
+cannot reliably identify which part of a multi-sentence note should change or
+infer all contradictions. Replacement notes do not yet receive definition or
+relationship suggestions until a separate interpretation capability is added.

@@ -36,6 +36,8 @@ def make_specification(notebook: Mapping[str, Any]) -> dict:
     requirements = []
     relationships = []
     for note in notebook.get('notes', []):
+        if note.get('withdrawn'):
+            continue
         revision = note.get('revision')
         source_text = note.get('text', '')
         for action in note.get('relation_suggestions', []):
@@ -168,7 +170,7 @@ def render_spec(spec: Mapping[str, Any]) -> str:
             continue
         seen.add(item['source_note'])
         prefix = 'Possible idea' if item['status'] == 'idea' else 'Your words'
-        lines.append(f"- {prefix}: {item['source_text']}")
+        lines.append(f"- {item['source_note']} — {prefix}: {item['source_text']}")
     if spec.get('suggested_relationships'):
         lines.append('Possible relationships (please check; these are guesses):')
         for relation in spec['suggested_relationships']:

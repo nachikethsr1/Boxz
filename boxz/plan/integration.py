@@ -90,7 +90,7 @@ class PlannerAdapter:
             preface = ""
             try:
                 from ..nlp.definitions import interpret_building_defense
-                source = " ".join(str(note.get("text", "")) for note in design["notes"])
+                source = " ".join(str(note.get("text", "")) for note in design["notes"] if not note.get("withdrawn"))
                 if interpret_building_defense(source):
                     preface = "I understand that you want a game about protecting a building from enemy units. "
             except (OSError, UnicodeError, ValueError):
