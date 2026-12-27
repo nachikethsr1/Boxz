@@ -48,6 +48,8 @@ def main() -> int:
     parser.add_argument('--checkpoint', default='checkpoints/restored-live-sft5m')
     parser.add_argument('--dataset', default='data/experiments/conversation_pilot.jsonl')
     parser.add_argument('--out', required=True, help='new output directory; never the live checkpoint')
+    parser.add_argument('--max-length', type=int, default=128, help='training token limit (clamped to model context)')
+    parser.add_argument('--holdout', type=int, default=5, help='number of development conversations')
     args = parser.parse_args()
     output = Path(args.out).resolve()
     if output.exists():
@@ -59,8 +61,8 @@ def main() -> int:
         if len(allowed) > 2:
             os.sched_setaffinity(0, set(allowed[:2]))
     cfg = SFTConfig(dataset=args.dataset, steps=40, batch_size=2, lr=3e-5,
-                    min_lr=3e-6, warmup_steps=5, max_length=128, eval_interval=20,
-                    holdout=5, replay_ratio=0, seed=17, out_dir=str(output))
+                    min_lr=3e-6, warmup_steps=5, max_length=args.max_length, eval_interval=20,
+                    holdout=args.holdout, replay_ratio=0, seed=17, out_dir=str(output))
     trainer = InstructionTuner(args.checkpoint, cfg)
     base_dev_loss = trainer.evaluate()
     base = sample(args.checkpoint)

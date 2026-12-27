@@ -62,7 +62,10 @@ def load_instruction_file(path: Path) -> List[InstructionExample]:
     # A ``Data.txt`` in the documented ``### role`` format is accepted directly,
     # so a hand-written dataset does not have to be converted first.
     p = Path(path)
-    if p.suffix.lower() == ".txt":
+    # Upload UIs sometimes append .txt to a JSONL filename. Keep ordinary
+    # .txt block files on their existing parser; do not silently interpret a
+    # malformed .jsonl.txt file as unrelated plain text.
+    if p.suffix.lower() == ".txt" and not p.name.lower().endswith('.jsonl.txt'):
         from .prepare_user_data import clean_examples, parse_blocks
 
         records = parse_blocks(p.read_text(encoding="utf-8"))
