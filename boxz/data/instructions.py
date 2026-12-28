@@ -14,6 +14,7 @@ Supported input formats (JSONL, one example per line):
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Tuple
@@ -62,10 +63,11 @@ def load_instruction_file(path: Path) -> List[InstructionExample]:
     # A ``Data.txt`` in the documented ``### role`` format is accepted directly,
     # so a hand-written dataset does not have to be converted first.
     p = Path(path)
-    # Upload UIs sometimes append .txt to a JSONL filename. Keep ordinary
-    # .txt block files on their existing parser; do not silently interpret a
-    # malformed .jsonl.txt file as unrelated plain text.
-    if p.suffix.lower() == ".txt" and not p.name.lower().endswith('.jsonl.txt'):
+    # Uploads may append .txt and a browser duplicate suffix, for example
+    # "training.jsonl (1).txt". Keep ordinary .txt blocks on their existing
+    # parser; malformed JSONL uploads must raise, not become empty text data.
+    is_jsonl_text = bool(re.fullmatch(r'.*\.jsonl(?:\s+\(\d+\))?\.txt', p.name, re.I))
+    if p.suffix.lower() == ".txt" and not is_jsonl_text:
         from .prepare_user_data import clean_examples, parse_blocks
 
         records = parse_blocks(p.read_text(encoding="utf-8"))

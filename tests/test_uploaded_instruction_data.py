@@ -20,3 +20,18 @@ def test_malformed_jsonl_txt_reports_error_instead_of_silent_empty_data(tmp_path
     with pytest.raises(json.JSONDecodeError):
         load_instruction_file(path)
 
+
+
+def test_jsonl_with_numbered_duplicate_suffix_is_loaded(tmp_path):
+    path = tmp_path / 'training.jsonl (1).txt'
+    row = {'messages': [{'role': 'user', 'content': 'Hello'},
+                        {'role': 'assistant', 'content': 'Hi there'}]}
+    path.write_text(json.dumps(row) + '\n', encoding='utf-8')
+    assert load_instruction_file(path)[0].messages == row['messages']
+
+
+def test_bad_numbered_jsonl_upload_fails_loudly(tmp_path):
+    path = tmp_path / 'training.JSONL (2).TXT'
+    path.write_text('not-json\n', encoding='utf-8')
+    with pytest.raises(json.JSONDecodeError):
+        load_instruction_file(path)
